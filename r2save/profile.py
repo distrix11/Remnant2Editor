@@ -27,8 +27,20 @@ CURRENCIES = [
 ]
 CURRENCY_NAMES = {p: n for n, p in CURRENCIES}
 
-# XP at which an archetype is level 10 (observed in real saves; the game caps here).
-ARCHETYPE_MAX_XP = 117125
+# Total XP an archetype needs for each level 0..10 (Remnant 2 wiki, "Archetypes"; level 10 = 117125 matches real
+# saves, and archetype levels in real saves fall between these thresholds). The game caps XP at level 10.
+ARCHETYPE_LEVEL_XP = (0, 5000, 10750, 17565, 25640, 35205, 46545, 59980, 75900, 94770, 117125)
+ARCHETYPE_MAX_XP = ARCHETYPE_LEVEL_XP[-1]
+
+
+def archetype_level_for_xp(xp):
+    """Archetype level (0..10) for a total XP value."""
+    return max(i for i, need in enumerate(ARCHETYPE_LEVEL_XP) if (xp or 0) >= need)
+
+
+def archetype_xp_for_level(level):
+    """Smallest total XP that gives `level` (0..10)."""
+    return ARCHETYPE_LEVEL_XP[max(0, min(10, int(level)))]
 
 _PREFIXES = ("Material_", "Consumable_", "Ring_", "Amulet_", "Weapon_", "Armor_", "Relic_",
              "RelicFragment_", "Mod_", "Gem_", "Trait_", "Archetype_", "Engram_", "Quest_Item_",

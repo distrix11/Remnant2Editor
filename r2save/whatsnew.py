@@ -8,7 +8,10 @@ NOTES = {
     "1.5.4": (
         [
             "Новое: «Добавить трейт…» на вкладке «Трейты» открывает трейты, которых у персонажа ещё нет "
-            "(например, кооперативный Leech), с подсказкой, где их получить в игре.",
+            "(например, кооперативную «Пиявку» — Leech), с подсказкой, где их получить в игре, и поиском.",
+            "Уровень архетипа задаётся ползунком 0–10, редактор сам ставит нужный опыт и показывает, сколько "
+            "осталось до следующего уровня.",
+            "В «Инвентаре» под выбранным предметом показано, где его взять в игре.",
             "Исправлено: подпись «базовый» стояла у многих обычных трейтов; базовые только Vigor, Endurance, "
             "Spirit и Expertise.",
             "Исправлено: трейты Gifted и Barrier считались архетипами и не входили в подсчёт очков трейтов.",
@@ -16,7 +19,10 @@ NOTES = {
         ],
         [
             "New: “Add trait…” on the Traits tab unlocks traits the character does not have yet (for example "
-            "the co-op trait Leech), with a hint where to get them in game.",
+            "the co-op trait Leech), with a hint where to get them in game and a search box.",
+            "Archetype level is set with a 0–10 slider; the editor fills in the XP and shows how much is left "
+            "to the next level.",
+            "Inventory shows where the selected item comes from in game.",
             "Fixed: many ordinary traits were labelled “core”; only Vigor, Endurance, Spirit and Expertise are.",
             "Fixed: the Gifted and Barrier traits were treated as archetypes and left out of the trait point count.",
             "The Where column in World analysis is wider, long location names are no longer cut off.",

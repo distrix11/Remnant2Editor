@@ -161,6 +161,11 @@ def apply(root):
           lightcolor=[("active", RED_HI)], darkcolor=[("active", RED_HI)],
           bordercolor=[("active", RED_GLOW)])
 
+    # slider (archetype level)
+    s.configure("Level.Horizontal.TScale", background=RED_HI, troughcolor=PANEL2, bordercolor=BORDER,
+                lightcolor=RED_HI, darkcolor=RED, sliderthickness=18, gripcount=0)
+    s.map("Level.Horizontal.TScale", background=[("active", RED_GLOW), ("pressed", RED_GLOW)])
+
     # flat text button (fold / unfold a section)
     s.configure("Link.TButton", background=BG, foreground=TEXT, bordercolor=BG, lightcolor=BG, darkcolor=BG,
                 focusthickness=0, padding=(0, 4), relief="flat", font=FONT_B)

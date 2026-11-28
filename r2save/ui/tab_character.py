@@ -35,9 +35,84 @@ class CharacterTab:
             return messagebox.showinfo(TITLE, t("pick_arch"))
         a = self.char.archetypes()[int(sel)]
         if value is None:
-            value = _ask_int(self, t("arch_xp_title"), t("arch_xp_prompt", a.name, ARCHETYPE_MAX_XP),
-                             a.xp, 0, ARCHETYPE_MAX_XP)
-            if value is None:
+            value = self._ask_arch_level(a)
+            if value is None or value == a.xp:
                 return
         old = a.xp
-        self._edit(self.pd, "%s: XP %d → %d" % (a.name, old, value), lambda: a.set_xp(value))
+        desc = "%s: %s %d → %d (XP %d → %d)" % (a.name, t("col_level").lower(), archetype_level_for_xp(old),
+                                                 archetype_level_for_xp(value), old, value)
+        self._edit(self.pd, desc, lambda: a.set_xp(value))
+
+    def _ask_arch_level(self, a):
+        """Pick an archetype level with a slider (0..10); returns the XP to store, or None.
+        Keeping the current level keeps the current XP; another level sets the XP that level starts at."""
+        fmt = lambda n: "{:,}".format(n).replace(",", " ")     # 117 125
+        cur_xp = a.xp or 0
+        cur_lvl = archetype_level_for_xp(cur_xp)
+        result = {"xp": None}
+        win = DarkWindow(self, t("arch_xp_title"), "560x380")
+        body = win.body
+        ttk.Label(body, text=a.name, style="Section.TLabel").pack(anchor="w")
+        ttk.Label(body, text=t("arch_now", cur_lvl, fmt(cur_xp)), style="Muted.TLabel").pack(anchor="w", pady=(2, 10))
+        big = ttk.Label(body, text="", style="Brand.TLabel")
+        big.pack(anchor="w")
+        var = tk.DoubleVar(value=cur_lvl)
+        scale = ttk.Scale(body, from_=0, to=10, orient="horizontal", variable=var, style="Level.Horizontal.TScale")
+        scale.pack(fill="x", pady=(8, 0))
+        ticks = ttk.Frame(body)
+        ticks.pack(fill="x")
+        for i in range(11):
+            ticks.columnconfigure(i, weight=1, uniform="tick")
+            ttk.Label(ticks, text=str(i), style="Muted.TLabel", anchor="center").grid(row=0, column=i, sticky="ew")
+        bar = tk.Canvas(body, height=6, bg=theme.PANEL2, highlightthickness=0, bd=0)
+        bar.pack(fill="x", pady=(12, 4))
+        xp_lbl = ttk.Label(body, text="", justify="left")
+        xp_lbl.pack(anchor="w")
+
+        def xp_for(lvl):
+            return cur_xp if lvl == cur_lvl else archetype_xp_for_level(lvl)
+
+        def update(_v=None):
+            lvl = int(round(var.get()))
+            if abs(var.get() - lvl) > 1e-6:
+                var.set(lvl)                         # snap to whole levels
+            xp = xp_for(lvl)
+            big.config(text=t("arch_level_big", lvl))
+            nxt = t("arch_next", lvl + 1, fmt(ARCHETYPE_LEVEL_XP[lvl + 1] - xp)) if lvl < 10 else t("arch_max_reached")
+            xp_lbl.config(text="XP: %s / %s   ·   %s" % (fmt(xp), fmt(ARCHETYPE_MAX_XP), nxt))
+            bar.update_idletasks()
+            w = bar.winfo_width()
+            bar.delete("all")
+            bar.create_rectangle(0, 0, int(w * xp / float(ARCHETYPE_MAX_XP)), 6, fill=theme.RED_HI, outline="")
+        scale.configure(command=update)
+        bar.bind("<Configure>", update)
+
+        def exact():
+            v = _ask_int(win, t("arch_xp_title"), t("arch_xp_prompt", a.name, ARCHETYPE_MAX_XP),
+                         xp_for(int(round(var.get()))), 0, ARCHETYPE_MAX_XP)
+            if v is not None:
+                result["xp"] = v
+                win.destroy()
+
+        def ok():
+            result["xp"] = xp_for(int(round(var.get())))
+            win.destroy()
+
+        ttk.Label(body, text=t("arch_slider_note"), style="Muted.TLabel", wraplength=520,
+                  justify="left").pack(anchor="w", pady=(10, 0))
+        btns = ttk.Frame(body)
+        btns.pack(fill="x", side="bottom", pady=(12, 0))
+        ttk.Button(btns, text=t("arch_exact"), command=exact).pack(side="left")
+        ttk.Button(btns, text=t("cancel"), command=win.destroy).pack(side="right")
+        ttk.Button(btns, text="OK", style="Accent.TButton", command=ok).pack(side="right", padx=(0, 8))
+        win.bind("<Return>", lambda e: ok())
+        for key, step in (("<Left>", -1), ("<Right>", 1)):
+            win.bind(key, lambda e, s=step: (var.set(max(0, min(10, int(round(var.get())) + s))), update()))
+        update()
+        win.update_idletasks()
+        need = win.winfo_reqheight()
+        if need > win.winfo_height():
+            win.geometry("%dx%d" % (max(560, win.winfo_reqwidth()), need))
+        scale.focus_set()
+        self.wait_window(win)
+        return result["xp"]

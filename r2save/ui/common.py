@@ -14,7 +14,8 @@ from ..i18n import t
 
 from ..core import SaveFile, ByteProp, SaveFormatError, KNOWN_FILE_VERSIONS, peek_header
 from ..nav import walk, fmt_value
-from ..profile import Profile, CURRENCIES, ARCHETYPE_MAX_XP, trait_kind, archetype_trait_of
+from ..profile import (Profile, CURRENCIES, ARCHETYPE_MAX_XP, ARCHETYPE_LEVEL_XP, archetype_level_for_xp,
+                       archetype_xp_for_level, trait_kind, archetype_trait_of)
 from ..storage import default_save_dirs, game_running, list_backups, restore, save_dir_of
 from ..world import WorldSave, is_world_save, point_hint, quest_id_of
 from ..doc import Doc, StaleFileError, UnknownFormatError
@@ -177,6 +178,14 @@ class DarkWindow(tk.Toplevel):
         self.title(title)
         self.configure(bg=theme.BG)
         self.transient(master)
+        # sizes are given for 100 % display scaling; at 125 % / 150 % the text is bigger, so scale the window too
+        try:
+            k = max(1.0, master.winfo_fpixels("1i") / 96.0)
+            w, h = (int(v) for v in size.split("x"))
+            size = "%dx%d" % (min(int(w * k), master.winfo_screenwidth() - 40),
+                              min(int(h * k), master.winfo_screenheight() - 80))
+        except (ValueError, tk.TclError):
+            pass
         self.geometry(size)
         tk.Frame(self, bg=theme.RED, height=3).pack(fill="x")
         self.body = ttk.Frame(self, padding=14)

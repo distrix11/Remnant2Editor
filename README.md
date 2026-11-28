@@ -22,7 +22,7 @@ Pure Python · no dependencies · dark Remnant-style GUI + CLI · English / Ру
 
 | | |
 |---|---|
-| **Character** | Archetype XP with a "max level" button, overview of power level, trait rank and trait points |
+| **Character** | Archetype level with a 0–10 slider (the editor sets the XP each level needs; exact XP still possible) and a "max level" button, overview of power level, trait rank and trait points |
 | **Resources** | Scrap, Lumenite, Relic Dust, irons, Blood Moon Essence, DLC alloys… Creates missing resources |
 | **Inventory** | Searchable list with categories; stack quantity and upgrade level of weapons, mutators and relic fragments — capped at the game's maximum (**+10 for special / boss weapons**, +20 for standard weapons, 10 for mutators), shown as `+7 / 10`; **delete** rings, amulets, armor, mutators, consumables and materials (refuses anything equipped, attached to a weapon or bound to the radial menu) |
 | **Quest items** | List the quest items each world keeps in `save_N.sav` (keys, coins…); duplicate Crimson King Coins |
@@ -339,6 +339,9 @@ with this changelog as notes.
 - Fixed: the Traits tab labelled many ordinary traits (Bloodstream, Blood Bond...) as *core*; only Vigor,
   Endurance, Spirit and Expertise are.
 - Fixed: Gifted and Barrier were treated as archetypes (greyed out, not counted in the trait point budget).
+- Archetype level is set with a 0–10 slider instead of typing XP; the editor fills in the XP the level needs
+  (thresholds from the Remnant 2 wiki, matching real saves) and shows the XP to the next level.
+- Add trait: search box. Inventory: the selected item shows where it comes from in game.
 - World analysis: the *Where* column is wider. Closing the window no longer writes Tk errors to `editor.log`.
 
 **1.5.3**

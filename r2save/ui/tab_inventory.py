@@ -30,7 +30,7 @@ class InventoryTab:
         ttk.Button(b, text=t("level_btn"), command=self.inv_level).pack(side="left", padx=6)
         ttk.Button(b, text=t("del_btn"), command=self.inv_delete).pack(side="left", padx=(18, 0))
         ttk.Button(b, text=t("qi_btn"), command=self.show_quest_items).pack(side="left", padx=(18, 0))
-        self.inv_path = ttk.Label(f, text="", style="Muted.TLabel")
+        self.inv_path = ttk.Label(f, text="", style="Muted.TLabel", wraplength=1050, justify="left")
         self.inv_path.pack(anchor="w", pady=(6, 0))
         self.inv_t.tv.bind("<<TreeviewSelect>>", self._inv_sel)
         self.inv_t.tv.bind("<Double-1>", lambda e: self.inv_dbl())
@@ -75,8 +75,14 @@ class InventoryTab:
         return {i.path.lower() for i in self.char.items() if i.path} if self.char is not None else set()
 
     def _inv_sel(self, _e=None):
+        """Selected item: where it comes from in the game (same hint as the Add item catalog) and its path."""
         it = self._cur_item()
-        self.inv_path.config(text=it.path if it else "")
+        if it is None:
+            self.inv_path.config(text="")
+            return
+        e = db().by_path.get((it.path or "").lower())
+        note = (e or {}).get("Note") or ""
+        self.inv_path.config(text=(t("where_get", note) + "   ·   " if note else "") + (it.path or ""))
 
     def _cur_item(self):
         sel = self.inv_t.selected()

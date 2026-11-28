@@ -26,7 +26,17 @@ S = {
     "col_arch": ("Архетип", "Archetype"),
     "col_level": ("Уровень", "Level"),
     "col_equipped": ("Экипирован", "Equipped"),
-    "set_xp": ("Задать XP…", "Set XP…"),
+    "set_xp": ("Изменить уровень…", "Set level…"),
+    "arch_now": ("Сейчас: уровень %d · %s XP", "Now: level %d · %s XP"),
+    "arch_level_big": ("Уровень %d", "Level %d"),
+    "arch_next": ("до уровня %d ещё %s XP", "level %d in %s XP"),
+    "arch_max_reached": ("максимальный уровень", "max level"),
+    "arch_slider_note": ("Двигай ползунок (или стрелки ← →). Если оставить текущий уровень, опыт не изменится; "
+                         "другой уровень ставит опыт, с которого он начинается. Уровень в игре обновится после "
+                         "первого убитого врага.",
+                         "Move the slider (or use ← →). Keeping the current level keeps the XP; another level sets "
+                         "the XP that level starts at. The game updates the level after the first kill."),
+    "arch_exact": ("Точный опыт…", "Exact XP…"),
     "max_level": ("Макс. уровень (10)", "Max level (10)"),
     "arch_note": ("Уровень архетипа игра пересчитывает из XP — после сохранения зайди в игру и убей любого врага.\n"
                   "Очки трейтов привязаны к общему уровню персонажа, их XP архетипа не даёт.",
@@ -103,6 +113,7 @@ S = {
     "tr_col_where": ("Где получить", "How to get it"),
     "tr_add_none": ("Все трейты уже открыты", "All traits are already unlocked"),
     "tr_add_pick": ("Выбери трейт в таблице", "Select a trait in the table"),
+    "tr_add_nomatch": ("Ничего не найдено", "Nothing matches"),
     "tr_add_do": ("Добавить", "Add"),
     "tr_add_confirm": ("Открыть трейт «%s»? Он появится в меню трейтов с уровнем 0.",
                        "Unlock the trait “%s”? It will appear in the trait menu at level 0."),

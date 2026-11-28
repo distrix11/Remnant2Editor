@@ -75,6 +75,14 @@ class TraitsTab:
         win = DarkWindow(self, t("tr_add_title"), "900x560")
         ttk.Label(win.body, text=t("tr_add_note"), style="Muted.TLabel", wraplength=860,
                   justify="left").pack(anchor="w", pady=(0, 8))
+        top = ttk.Frame(win.body)
+        top.pack(fill="x", pady=(0, 6))
+        ttk.Label(top, text=t("search")).pack(side="left")
+        q = tk.StringVar()
+        q_entry = ttk.Entry(top, textvariable=q, width=30)
+        q_entry.pack(side="left", padx=4)
+        count = ttk.Label(top, text="", style="Muted.TLabel")
+        count.pack(side="left", padx=12)
         tbl = Table(win.body, [("name", t("col_trait")), ("kind", t("col_kind")), ("where", t("tr_col_where"))],
                     [220, 170, 460], height=10)
         tbl.pack(fill="both", expand=True)
@@ -84,7 +92,12 @@ class TraitsTab:
 
         def fill():
             tbl.clear()
-            rows[:] = self._missing_traits()
+            needle = q.get().strip().lower()
+            # search the shown name, the English name and the hint (so "leech" finds «Пиявка» too)
+            rows[:] = [e for e in self._missing_traits()
+                       if not needle or needle in " ".join((d.item_name(e), d.english_name(e),
+                                                            e.get("Note") or "")).lower()]
+            count.config(text=t("count", len(rows)))
             for i, e in enumerate(rows):
                 note = e.get("Note") or ""
                 short = note.split(". ")[0][:90] + ("…" if len(note) > 90 or ". " in note else "")
@@ -92,7 +105,7 @@ class TraitsTab:
                 tbl.add(i, (d.item_name(e), t("kind_" + kind), short),
                         tags=("muted",) if kind == "archetype_trait" else ())
             if not rows:
-                tbl.add("none", (t("tr_add_none"), "", ""), tags=("muted",))
+                tbl.add("none", (t("tr_add_none") if not needle else t("tr_add_nomatch"), "", ""), tags=("muted",))
             detail.config(text="")
 
         def on_sel(_e=None):
@@ -122,7 +135,15 @@ class TraitsTab:
 
         tbl.tv.bind("<<TreeviewSelect>>", on_sel)
         tbl.tv.bind("<Double-1>", lambda e: add())
+        q.trace_add("write", lambda *a: fill())
+        def enter(_e=None):
+            """Enter in the search box: with exactly one match, add it (it still asks for confirmation)."""
+            if len(rows) == 1:
+                tbl.select(0)
+                add()
+        q_entry.bind("<Return>", enter)
         fill()
+        q_entry.focus_set()
         bar = ttk.Frame(win.body)
         bar.pack(fill="x", pady=(10, 0))
         ttk.Button(bar, text=t("tr_add_do"), style="Accent.TButton", command=add).pack(side="left")
