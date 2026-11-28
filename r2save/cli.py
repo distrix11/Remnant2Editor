@@ -143,6 +143,52 @@ def cmd_add_item(args):
     _save(prof, path, args)
 
 
+def _missing_traits(ch):
+    from .itemdb import db
+    from .profile import trait_kind
+    have = {(t.path or "").lower() for t in ch.traits()}
+    return [e for e in db().traits()
+            if e["ProfileId"].lower() not in have and trait_kind(e["ProfileId"]) in ("trait", "archetype_trait")]
+
+
+def cmd_traits(args):
+    path = _profile_path(args)
+    ch = _char(Profile.load(path), args)
+    spent, avail = ch.trait_budget()
+    print("trait points: %s spent of %s" % (spent, avail if avail is not None else "?"))
+    for t in ch.traits():
+        if t.kind not in ("archetype", "perk"):
+            print("  %-22s %-16s level %d" % (t.name, t.kind, t.level))
+    from .itemdb import db
+    missing = _missing_traits(ch)
+    print("not unlocked (%d, add with add-trait <name>):" % len(missing))
+    for e in missing:
+        print("  %-22s %s" % (db().item_name(e), (e.get("Note") or "")[:90]))
+
+
+def cmd_add_trait(args):
+    from .itemdb import db
+    from .profile import archetype_trait_of
+    path = _profile_path(args)
+    prof = Profile.load(path)
+    ch = _char(prof, args)
+    q = args.name.lower()
+    owned = [t for t in ch.traits() if q in t.name.lower() and not any(q in db().item_name(m).lower()
+                                                                       for m in _missing_traits(ch))]
+    if owned:
+        sys.exit("%s is already unlocked (change its level in the GUI)" % owned[0].name)
+    e = _match(_missing_traits(ch), args.name, key=lambda x: db().item_name(x), path=lambda x: x["ProfileId"])
+    arch = archetype_trait_of(e["ProfileId"])
+    if arch is not None:
+        a = next((x for x in ch.archetypes() if x.name.lower() == arch.lower()), None)
+        if a is None or (a.level or 0) < 10:
+            print("warning: the game unlocks %s at %s level 10; this character's is lower, the game may remove it"
+                  % (db().item_name(e), arch))
+    t = ch.add_trait(e["ProfileId"], args.level)
+    print("unlocked trait %s at level %d" % (t.name, t.level))
+    _save(prof, path, args)
+
+
 def cmd_dump(args):
     sf = SaveFile.load(args.sav)
     for p, prop, _, _ in walk(sf):
@@ -363,6 +409,12 @@ def main(argv=None):
     s.add_argument("--quantity", type=int, default=1)
     s.add_argument("--equipment", action="store_true", help="ring/amulet/armor (no quantity)")
     s.set_defaults(fn=cmd_add_item)
+    sub.add_parser("traits", help="trait levels, trait points and the traits not unlocked yet").set_defaults(
+        fn=cmd_traits)
+    s = sub.add_parser("add-trait", help="unlock a trait the character does not have (e.g. leech)")
+    s.add_argument("name")
+    s.add_argument("--level", type=int, default=0, help="initial level 0..10 (default 0: unlocked, no points)")
+    s.set_defaults(fn=cmd_add_trait)
     s = sub.add_parser("dump", help="print every property of any .sav")
     s.add_argument("sav")
     s.add_argument("filter", nargs="?")

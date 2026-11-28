@@ -5,6 +5,23 @@ lists of lines.
 """
 
 NOTES = {
+    "1.5.4": (
+        [
+            "Новое: «Добавить трейт…» на вкладке «Трейты» открывает трейты, которых у персонажа ещё нет "
+            "(например, кооперативный Leech), с подсказкой, где их получить в игре.",
+            "Исправлено: подпись «базовый» стояла у многих обычных трейтов; базовые только Vigor, Endurance, "
+            "Spirit и Expertise.",
+            "Исправлено: трейты Gifted и Barrier считались архетипами и не входили в подсчёт очков трейтов.",
+            "Колонка «Где» в анализе мира шире, длинные названия локаций не обрезаются.",
+        ],
+        [
+            "New: “Add trait…” on the Traits tab unlocks traits the character does not have yet (for example "
+            "the co-op trait Leech), with a hint where to get them in game.",
+            "Fixed: many ordinary traits were labelled “core”; only Vigor, Endurance, Spirit and Expertise are.",
+            "Fixed: the Gifted and Barrier traits were treated as archetypes and left out of the trait point count.",
+            "The Where column in World analysis is wider, long location names are no longer cut off.",
+        ],
+    ),
     "1.5.3": (
         [
             "Заставка при запуске с полоской загрузки и анимированным логотипом, плавные переходы между "

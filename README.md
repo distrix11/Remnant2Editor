@@ -26,7 +26,7 @@ Pure Python · no dependencies · dark Remnant-style GUI + CLI · English / Ру
 | **Resources** | Scrap, Lumenite, Relic Dust, irons, Blood Moon Essence, DLC alloys… Creates missing resources |
 | **Inventory** | Searchable list with categories; stack quantity and upgrade level of weapons, mutators and relic fragments — capped at the game's maximum (**+10 for special / boss weapons**, +20 for standard weapons, 10 for mutators), shown as `+7 / 10`; **delete** rings, amulets, armor, mutators, consumables and materials (refuses anything equipped, attached to a weapon or bound to the radial menu) |
 | **Quest items** | List the quest items each world keeps in `save_N.sav` (keys, coins…); duplicate Crimson King Coins |
-| **Traits** | Trait levels with a live budget: points spent vs. available, a warning before you overspend and again on save |
+| **Traits** | Trait levels with a live budget: points spent vs. available, a warning before you overspend and again on save. **Add trait** unlocks traits you don't have yet (e.g. the co-op trait Leech), with where to get them in game |
 | **Add item** | Catalog of ~700 rings, amulets, armor, relics, engrams, mutators, consumables and materials by name, with "where to get it in game" |
 | **Teleport** | Pick where the game spawns you on the next load: world stones and checkpoints of the campaign or adventure, with the game's own world stone names (*World stone · Mournful Promenade*) and readable checkpoints (*Checkpoint · end*) |
 | **Open world stones** | Activate a world stone (or all stones of a world) so it appears in the in-game travel menu without walking there |
@@ -214,6 +214,7 @@ python -m venv .venv
 | Summon Blood Moon | ✅ |
 | Adding catalog items | ✅ an amulet (*Echo of the Forest*, it opened the Trinity Crossbow room), a ring, an armor piece (gloves), a mutator, a consumable and a whole armor set (*Add whole set*) were added from the catalog and showed up in the game (materials not tried separately) |
 | Trait levels | ✅ changed and checked in game |
+| Adding (unlocking) a trait | ⏳ not checked in game yet |
 | Deleting items | ✅ a ring was deleted and the game loaded normally (other item types not tried) |
 
 ### Known risks
@@ -247,6 +248,8 @@ python -m r2save set-qty "relic dust" 999
 python -m r2save set-level nightfall 10
 python -m r2save archetype medic max                  :: or a number
 python -m r2save add-item /Game/.../Ring_X.Ring_X_C --equipment
+python -m r2save traits                               :: trait levels and traits not unlocked yet
+python -m r2save add-trait leech                      :: unlock a trait (level 0)
 python -m r2save worlds                               :: worlds and spawn points of the active world
 python -m r2save teleport 229 536_Checkpoint          :: spawn there on the next load
 python -m r2save open-stone --all                     :: open every world stone of the active world
@@ -328,6 +331,15 @@ on Windows, zips it, builds the script package (`tools/make_script_package.py`, 
 with this changelog as notes.
 
 ## Changelog
+
+**1.5.4** (in progress)
+- New: **Add trait…** on the Traits tab (and `python -m r2save traits` / `add-trait`): unlocks traits the character
+  does not have yet, at level 0, with where to get them in game. Archetype traits (unlocked by an archetype at
+  level 10) ask first, since the game may take them back if that archetype is lower.
+- Fixed: the Traits tab labelled many ordinary traits (Bloodstream, Blood Bond...) as *core*; only Vigor,
+  Endurance, Spirit and Expertise are.
+- Fixed: Gifted and Barrier were treated as archetypes (greyed out, not counted in the trait point budget).
+- World analysis: the *Where* column is wider. Closing the window no longer writes Tk errors to `editor.log`.
 
 **1.5.3**
 - New: a startup splash with a loading bar (the save is read while it is shown) and an animated emblem; smooth tab

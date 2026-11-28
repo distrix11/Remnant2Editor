@@ -243,6 +243,38 @@ class Archetype:
         p.value = xp
 
 
+# The four traits every character has from the start. The game keeps many ordinary traits (Bloodstream, Leech...)
+# in the same Traits/Core folder, so the folder alone does not make a trait "core".
+CORE_TRAITS = ("Trait_Vigor", "Trait_Endurance", "Trait_Spirit", "Trait_Expertise")
+
+
+def trait_kind(path):
+    """'archetype' (the archetype itself, holds its XP), 'core' (the four base traits), 'perk' (perks and skill
+    traits of an archetype), 'archetype_trait' (unlocked by an archetype at level 10, e.g. Fortify) or 'trait'.
+
+    Folders are misleading: Gifted and Barrier sit under /Archetypes/, Amplitude under /Traits/Archetype/ although
+    it is found in the Labyrinth, Leech under /Traits/Core/. The item database says how each trait is unlocked."""
+    p = path or ""
+    leaf = p.rsplit("/", 1)[-1].split(".", 1)[0]
+    if leaf.startswith("Archetype_"):
+        return "archetype"
+    if leaf in CORE_TRAITS:
+        return "core"
+    if leaf.startswith(("Perk_", "SkillTrait_")):
+        return "perk"
+    if archetype_trait_of(path) is not None:
+        return "archetype_trait"
+    return "trait"
+
+
+def archetype_trait_of(path):
+    """Archetype name ('Engineer') whose level 10 unlocks this trait, or None."""
+    from .itemdb import db
+    e = db().by_path.get((path or "").lower())
+    m = re.match(r"Reach (\w+) level 10", (e or {}).get("Note") or "")
+    return m.group(1) if m else None
+
+
 class Trait:
     def __init__(self, char, entry):
         self.char = char
@@ -262,15 +294,7 @@ class Trait:
 
     @property
     def kind(self):
-        p = self.path
-        if "/Archetypes/" in p:
-            return "archetype"
-        if "/Traits/Core/" in p:
-            return "core"
-        leaf = p.rsplit("/", 1)[-1]
-        if leaf.startswith(("Perk_", "SkillTrait_")):
-            return "perk"
-        return "trait"
+        return trait_kind(self.path)
 
     def set_level(self, lvl):
         lvl = int(lvl)
@@ -502,7 +526,45 @@ class Character:
     def traits(self):
         return [Trait(self, e) for e in self._trait_entries()]
 
-    SPENDABLE_KINDS = ("core", "trait")
+    SPENDABLE_KINDS = ("core", "trait", "archetype_trait")
+
+    def find_trait(self, path):
+        low = (path or "").lower()
+        return next((t for t in self.traits() if (t.path or "").lower() == low), None)
+
+    def add_trait(self, path, level=0):
+        """Unlock a trait: append an entry shaped exactly like the game's own (Transient, Level, SlotIndex,
+        InstanceData, TraitBP, bNewTrait). Level 0 = unlocked with no points spent, as the game stores a freshly
+        found trait; bNewTrait shows the "new" marker in the trait menu."""
+        if self.find_trait(path) is not None:
+            raise ValueError("trait already unlocked")
+        if not path.startswith("/Game/") or "." not in path:
+            raise ValueError("trait path must look like /Game/.../Trait_X.Trait_X_C")
+        if trait_kind(path) in ("archetype", "perk", "core"):
+            raise ValueError("archetypes, perks and the base traits are managed by the game")
+        level = int(level)
+        if not 0 <= level <= 10:
+            raise ValueError("trait level must be 0..10")
+        p = self._comp_prop("Traits", "Traits")
+        if p is None:
+            raise SaveFormatError("character has no trait list")
+        sd = self.sd
+        bp_index = next((o.object_index for o in sd.objects if o.was_loaded and o.path == path), None)
+        if bp_index is None:
+            o = UObject()
+            o.was_loaded = 1
+            o.path = path
+            bp_index = sd.add_object(o)
+        entry = PropertyBag([
+            self.make_bool("Transient", False),
+            self.make_int("Level", level),
+            self.make_int("SlotIndex", -1),
+            self.make_int("InstanceData", 0),
+            self.make_ref("TraitBP", bp_index),
+            self.make_bool("bNewTrait", True),
+        ], terminator=sd.fname("None"))
+        p.value.items.append(entry)
+        return Trait(self, entry)
 
     def trait_budget(self):
         """(spent, available) trait points. Spent = levels of core + regular traits (archetype traits and

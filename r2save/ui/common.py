@@ -14,7 +14,7 @@ from ..i18n import t
 
 from ..core import SaveFile, ByteProp, SaveFormatError, KNOWN_FILE_VERSIONS, peek_header
 from ..nav import walk, fmt_value
-from ..profile import Profile, CURRENCIES, ARCHETYPE_MAX_XP
+from ..profile import Profile, CURRENCIES, ARCHETYPE_MAX_XP, trait_kind, archetype_trait_of
 from ..storage import default_save_dirs, game_running, list_backups, restore, save_dir_of
 from ..world import WorldSave, is_world_save, point_hint, quest_id_of
 from ..doc import Doc, StaleFileError, UnknownFormatError

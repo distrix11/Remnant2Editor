@@ -91,6 +91,26 @@ S = {
     "kind_trait": ("обычный", "regular"),
     "kind_archetype": ("архетип", "archetype"),
     "kind_perk": ("перк архетипа", "archetype perk"),
+    "kind_archetype_trait": ("трейт архетипа", "archetype trait"),
+    "trait_add_btn": ("Добавить трейт…", "Add trait…"),
+    "tr_add_title": ("Добавить трейт", "Add trait"),
+    "tr_add_note": ("Трейты, которых у персонажа ещё нет. Трейт добавляется открытым, с уровнем 0: очки в него "
+                    "вкладываются как обычно, в игре или кнопкой «Уровень…». Экспериментально: перед сохранением "
+                    "делается бэкап, «Отменить» работает до сохранения.",
+                    "Traits this character has not unlocked yet. A trait is added unlocked at level 0: spend points "
+                    "on it as usual, in game or with «Level…». Experimental: a backup is made on save, Undo works "
+                    "until you save."),
+    "tr_col_where": ("Где получить", "How to get it"),
+    "tr_add_none": ("Все трейты уже открыты", "All traits are already unlocked"),
+    "tr_add_pick": ("Выбери трейт в таблице", "Select a trait in the table"),
+    "tr_add_do": ("Добавить", "Add"),
+    "tr_add_confirm": ("Открыть трейт «%s»? Он появится в меню трейтов с уровнем 0.",
+                       "Unlock the trait “%s”? It will appear in the trait menu at level 0."),
+    "tr_add_arch_confirm": ("«%s» игра открывает, когда архетип %s достигает 10 уровня, а у этого персонажа он "
+                            "ниже (или его нет). Игра может убрать трейт при загрузке. Всё равно открыть?",
+                            "The game unlocks “%s” when the %s archetype reaches level 10, and this character's is "
+                            "lower (or missing). The game may remove the trait on load. Unlock it anyway?"),
+    "tr_added": ("Открыт трейт: %s", "Trait unlocked: %s"),
     # add item
     "bp_path": ("Путь блюпринта (например /Game/World_Base/Items/Materials/Scraps/Material_Scraps."
                 "Material_Scraps_C):",

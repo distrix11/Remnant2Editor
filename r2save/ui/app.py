@@ -677,6 +677,13 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
     def on_close(self):
         if self._confirm_discard():
             self._save_ui_state()
+            # cancel pending timers (game check, table restores...): otherwise Tk prints "invalid command name"
+            # errors into editor.log when they fire after the window is gone
+            try:
+                for job in self.tk.splitlist(self.tk.call("after", "info")):
+                    self.after_cancel(job)
+            except tk.TclError:
+                pass
             self.destroy()
 
 

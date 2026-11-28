@@ -18,7 +18,7 @@ class AnalysisTab:
         self.an_sum = ttk.Label(top, text="", style="Muted.TLabel")
         self.an_sum.pack(side="left", padx=14)
         self.an_t = Table(f, [("kind", t("col_kind")), ("where", t("col_where")), ("state", t("col_state")),
-                              ("loot", t("col_loot"))], [150, 200, 100, -90], tree=(t("col_what"), 380))
+                              ("loot", t("col_loot"))], [150, 250, 100, -90], tree=(t("col_what"), 360))
         self.an_t.pack(fill="both", expand=True)
         b = ttk.Frame(f)
         b.pack(anchor="w", pady=(6, 0))

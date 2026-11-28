@@ -138,6 +138,12 @@ class DB:
         e = self.by_id.get(quest_name)
         return e if e is not None and e.get("Type") in ("event", "quest") else None
 
+    def traits(self):
+        """Every trait in the database (where to get it is in "Note"), sorted by name."""
+        out = [e for e in self.entries if e.get("ProfileId") and e.get("Type") == "trait"]
+        out.sort(key=lambda e: self.item_name(e).lower())
+        return out
+
     def catalog(self):
         """Every item that can be added from the editor, sorted by type and name."""
         out = [e for e in self.entries if e.get("ProfileId") and e.get("Type") in ADD_RULES]
