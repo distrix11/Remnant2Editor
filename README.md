@@ -202,7 +202,7 @@ python -m venv .venv
 
 | Feature | Tested |
 |---|---|
-| Archetype XP (0 → level 10) | ✅ |
+| Archetype XP (0 → level 10), level slider | ✅ |
 | Resource amounts, creating a missing resource from scratch | ✅ |
 | Weapon upgrade level (power / item level recalculated by the game) | ✅ |
 | Teleport to world stones and checkpoints you have discovered | ✅ |
@@ -332,7 +332,7 @@ with this changelog as notes.
 
 ## Changelog
 
-**1.5.4** (in progress)
+**1.5.4**
 - New: **Add trait…** on the Traits tab (and `python -m r2save traits` / `add-trait`): unlocks traits the character
   does not have yet, at level 0, with where to get them in game. Archetype traits (unlocked by an archetype at
   level 10) ask first, since the game may take them back if that archetype is lower.
@@ -343,6 +343,7 @@ with this changelog as notes.
   (thresholds from the Remnant 2 wiki, matching real saves) and shows the XP to the next level.
 - Add trait: search box. Inventory: the selected item shows where it comes from in game.
 - World analysis: the *Where* column is wider. Closing the window no longer writes Tk errors to `editor.log`.
+- Dialogs (Changes, Backups, Add trait...) scale with the Windows display scaling; they were cut off at 125 %.
 
 **1.5.3**
 - New: a startup splash with a loading bar (the save is read while it is shown) and an animated emblem; smooth tab
