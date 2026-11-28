@@ -214,7 +214,7 @@ python -m venv .venv
 | Summon Blood Moon | ✅ |
 | Adding catalog items | ✅ an amulet (*Echo of the Forest*, it opened the Trinity Crossbow room), a ring, an armor piece (gloves), a mutator, a consumable and a whole armor set (*Add whole set*) were added from the catalog and showed up in the game (materials not tried separately) |
 | Trait levels | ✅ changed and checked in game |
-| Adding (unlocking) a trait | ⏳ not checked in game yet |
+| Adding (unlocking) a trait | ✅ Leech was added, showed up in the trait menu and stayed after the game saved (archetype traits not tried) |
 | Deleting items | ✅ a ring was deleted and the game loaded normally (other item types not tried) |
 
 ### Known risks
