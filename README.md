@@ -8,7 +8,7 @@ Pure Python · no dependencies · dark Remnant-style GUI + CLI · English / Ру
 
 **Download:** [GitHub Releases](https://github.com/distrix11/Remnant2Editor/releases/latest) · [Nexus Mods](https://www.nexusmods.com/remnant2/mods/254)
 
-![Character tab](docs/screenshots/character.png)
+![Collection tab](docs/screenshots/collection.png)
 
 </div>
 
@@ -28,21 +28,30 @@ Pure Python · no dependencies · dark Remnant-style GUI + CLI · English / Ру
 | **Quest items** | List the quest items each world keeps in `save_N.sav` (keys, coins…); duplicate Crimson King Coins |
 | **Traits** | Trait levels with a live budget: points spent vs. available, a warning before you overspend and again on save. **Add trait** unlocks traits you don't have yet (e.g. the co-op trait Leech), with where to get them in game |
 | **Add item** | Catalog of ~680 rings, amulets, armor, relics, engrams, mutators, consumables and materials by name, with "where to get it in game" |
-| **Teleport** | Pick where the game spawns you on the next load: world stones and checkpoints of the campaign or adventure, with the game's own world stone names (*World stone · Mournful Promenade*) and readable checkpoints (*Checkpoint · end*); search by zone or point |
+| **Teleport** | Pick where the game spawns you on the next load: world stones and checkpoints of the campaign or adventure, with the game's own world stone names (*World stone · Mournful Promenade*) and readable checkpoints (*Checkpoint · end*); search by zone or point. **Map** view: a diagram of the zones joined by their transitions, with clickable stones and checkpoints |
 | **Open world stones** | Activate a world stone (or all stones of a world) so it appears in the in-game travel menu without walking there |
 | **Blood Moon** | Make the game roll a Blood Moon on the next zone load, then reset the chance afterwards |
 | **World analysis** | Bosses, dungeons, events and item pickups of the current roll, their loot and what you already own; jump straight to the zone, copy the missing items |
+| **Collection** | Everything collectable (800 items: weapons, mods, mutators, rings, amulets, relics, fragments, armor, traits, engrams) against what you own: overall percentage, progress per type or world, tiles or a list; where to get each item and whether the current roll has it; add it or teleport to its zone |
 | **All fields** | Raw editor for any number / bool / string in `profile.sav` and `save_N.sav` |
 | **Safety** | Every file is checked on load: if writing it back unchanged would not give the same bytes (e.g. a game update changed the format) it opens **read-only**. Automatic backups (the newest 20 per file are kept — configurable), a backup browser with restore, undo (Ctrl+Z), change list, protection against overwriting progress the game saved in the meantime |
 
 <table>
 <tr>
-<td><img src="docs/screenshots/teleport.png" alt="Teleport"></td>
+<td><img src="docs/screenshots/teleport_map.png" alt="Teleport map"></td>
 <td><img src="docs/screenshots/world_analysis.png" alt="World analysis"></td>
 </tr>
 <tr>
-<td align="center">Teleport &amp; Blood Moon</td>
+<td align="center">Teleport map</td>
 <td align="center">World analysis</td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/teleport.png" alt="Teleport"></td>
+<td><img src="docs/screenshots/character.png" alt="Character"></td>
+</tr>
+<tr>
+<td align="center">Teleport &amp; Blood Moon</td>
+<td align="center">Character</td>
 </tr>
 <tr>
 <td colspan="2"><img src="docs/screenshots/add_item.png" alt="Add item"></td>
@@ -293,6 +302,7 @@ r2save/nav.py            tree traversal
 r2save/profile.py        Profile → Character → Item / Archetype / Trait
 r2save/world.py          worlds, zones, spawn points, Blood Moon
 r2save/analyzer.py       what is in a rolled world and what is already owned
+r2save/collection.py     every collectable item vs. what is owned, and where the current rolls have it
 r2save/itemdb.py         item / event database and localized names
 r2save/doc.py            open file + undo history + on-disk change detection
 r2save/storage.py        save discovery, backups, restore, verified atomic writes
@@ -300,6 +310,7 @@ r2save/ui/app.py         GUI window: files, undo, save, refresh
 r2save/ui/tab_*.py       one module per tab (character, resources, inventory, traits, add, teleport, …)
 r2save/ui/dialogs.py     changes, backups, about, what's new   r2save/ui/common.py   shared widgets
 r2save/ui/anim.py        startup splash, tab transitions (can be switched off)
+r2save/ui/tp_map.py      schematic zone map of the Teleport tab
 r2save/theme.py          theme, fonts, icons, dialogs   r2save/gui.py         compatibility entry point
 r2save/i18n.py           RU / EN strings      r2save/settings.py  settings.json (language, window, backups to keep)
 r2save/whatsnew.py       "What's new" notes shown once after an update (add an entry for every release)
@@ -331,6 +342,21 @@ on Windows, zips it, builds the script package (`tools/make_script_package.py`, 
 with this changelog as notes.
 
 ## Changelog
+
+**1.6.0**
+- New **Collection** tab: every collectable item of the game (800: weapons, mods, mutators, rings, amulets, relics,
+  relic fragments, armor, traits, engrams) against what the character owns. A ring with the overall percentage and
+  cards per type or per world (click to filter), items as tiles or a list, search and filters (only missing, only
+  in the current roll).
+- For each item: where to get it in game, and whether one of the worlds rolled now has it (marked with a red
+  diamond, with the boss / dungeon / zone). **Add to inventory** (rings, amulets, armor, relics, mutators, engrams,
+  traits) and **Teleport to the zone** from the item.
+- Teleport: **Map** view next to the table — a diagram of the world's zones joined by their transitions (laid out
+  from Ward 13), with each zone's world stones, checkpoints and (optionally) transitions as clickable marks. Click
+  selects, double-click teleports, drag and wheel move the map; it opens centred on the current spawn point. The
+  save has no coordinates, so this is a diagram of connections, not the in-game map.
+- Jumping to a zone that has no stone or checkpoint to pick shows a message instead of an unrelated list.
+- Fixed: closing the window could raise a Tcl error when a timer was still pending.
 
 **1.5.5**
 - Add item: engrams are labelled *Engram: …* (they were just *Engineer*, easy to miss next to the Technician armor);

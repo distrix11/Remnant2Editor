@@ -5,6 +5,26 @@ lists of lines.
 """
 
 NOTES = {
+    "1.6.0": (
+        [
+            "Новая вкладка «Коллекция»: всё, что можно собрать в игре (800 предметов), и сколько у тебя уже есть — "
+            "общий процент, карточки по типам или по мирам, плитки или список.",
+            "У каждого предмета: где взять в игре и можно ли получить его прямо в текущем ролле (красный ромбик). "
+            "Отсюда же — «Добавить в инвентарь» и «Телепорт к зоне».",
+            "«Телепорт»: новый вид «Карта» — схема зон, связанных переходами, с камнями мира и чекпоинтами. Клик "
+            "выбирает точку, двойной клик — телепорт, карту можно таскать мышью.",
+            "Если в зоне нет доступной точки (только переходы), редактор так и пишет.",
+        ],
+        [
+            "New Collection tab: everything collectable in the game (800 items) and how much you already have — "
+            "overall percentage, cards by type or by world, tiles or a list.",
+            "For every item: where to get it in game and whether the current roll has it (red diamond). "
+            "Add to inventory and Teleport to the zone right from there.",
+            "Teleport: new Map view — a diagram of zones joined by transitions, with world stones and checkpoints. "
+            "Click selects a point, double-click teleports, drag to move the map.",
+            "When a zone has no point to pick (only transitions lead there), the editor says so.",
+        ],
+    ),
     "1.5.5": (
         [
             "Названия архетипов на русском (Охотник, Стрелок…) на вкладке «Персонаж» и в выборе персонажа.",
