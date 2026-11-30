@@ -7,6 +7,7 @@ as before.
 import math
 import time
 import tkinter as tk
+from tkinter import ttk
 
 from .. import settings
 from .. import theme
@@ -58,6 +59,65 @@ def fade_in(win, ms=220):
     except tk.TclError:
         return
     animate(win, ms, lambda p: win.attributes("-alpha", p))
+
+
+def reveal(win, rows, first_delay=120, step_ms=70, ms=260):
+    """Show a dialog softly: the window fades in, then the text of each row in `rows` comes up from the background
+    colour one after another (top to bottom). Only colours change, so the layout never moves. Does nothing when
+    animations are off."""
+    if not enabled():
+        return
+    fade_in(win, 200)
+    try:
+        bg = win.cget("bg") or theme.BG
+        if not bg.startswith("#") or len(bg) != 7:
+            bg = theme.BG
+    except tk.TclError:
+        bg = theme.BG
+    style = None
+
+    def labels(w):
+        for c in w.winfo_children():
+            if isinstance(c, (tk.Label, ttk.Label)) and c.cget("text"):
+                yield c
+            yield from labels(c)
+
+    def final_colour(w):
+        nonlocal style
+        if isinstance(w, ttk.Label):
+            fg = str(w.cget("foreground") or "")
+            if not fg:
+                if style is None:
+                    style = ttk.Style(win)
+                fg = style.lookup(w.cget("style") or "TLabel", "foreground") or theme.TEXT
+            return fg, "foreground"
+        return str(w.cget("fg")), "fg"
+
+    for i, row in enumerate(rows):
+        for w in labels(row):
+            try:
+                fg, opt = final_colour(w)
+                if not (fg.startswith("#") and len(fg) == 7):
+                    continue
+                orig = str(w.cget(opt))      # "" for a ttk label coloured by its style
+                w.configure(**{opt: bg})
+            except tk.TclError:
+                continue
+
+            def start(w=w, fg=fg, opt=opt, orig=orig):
+                def step(p):
+                    try:
+                        w.configure(**{opt: _mix(bg, fg, p)})
+                    except tk.TclError:
+                        pass
+
+                def done():
+                    try:       # back to exactly what it was (a ttk label: its style colour)
+                        w.configure(**{opt: orig})
+                    except tk.TclError:
+                        pass
+                animate(w, ms, step, done)
+            win.after(first_delay + i * step_ms, start)
 
 
 # --- splash ------------------------------------------------------------------------------------------------------

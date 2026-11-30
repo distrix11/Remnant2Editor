@@ -23,6 +23,7 @@ class AnalysisTab:
         b = ttk.Frame(f)
         b.pack(anchor="w", pady=(6, 0))
         ttk.Button(b, text=t("an_to_tp"), command=self.analysis_to_teleport).pack(side="left")
+        ttk.Button(b, text=t("an_copy_btn"), command=self.analysis_copy_missing).pack(side="left", padx=(6, 0))
         ttk.Label(f, style="Muted.TLabel", text=t("an_note"), wraplength=1050).pack(anchor="w", pady=(8, 0))
 
     def _an_pick_world(self):
@@ -41,6 +42,7 @@ class AnalysisTab:
             self.an_world_cb["values"] = []
             self.an_world_cb.set("")
             self.an_sum.config(text="")
+            self._an_entries = (None, [])
             return
         self.an_world_cb["values"] = [self._world_name(w) + (t("active_mark") if w.active else "") for w in worlds]
         if self._an_world is None or self._an_world not in [w.slot for w in worlds]:
@@ -59,6 +61,7 @@ class AnalysisTab:
             traceback.print_exc()
             self.an_sum.config(text=str(e))
             return
+        self._an_entries = (w, entries)
         only_missing = self.an_missing.get()
         tv = self.an_t.tv
         n_missing = 0
@@ -106,5 +109,26 @@ class AnalysisTab:
                 zone_id = z.id
         self._tp_world = self._an_world
         self._tp_focus_zone = zone_id
+        self.tp_q.set("")          # a search on the Teleport tab would hide the zone
         self.nb.select(TAB_TP)
         self.fill_teleport()
+
+    def analysis_copy_missing(self):
+        """Copy what is still missing in this roll to the clipboard, one line per boss / dungeon / event."""
+        w, entries = getattr(self, "_an_entries", (None, []))
+        lines = []
+        total = 0
+        for e in entries:
+            miss = e.missing
+            if not miss:
+                continue
+            total += len(miss)
+            kind = t("an_" + e.kind.replace(" ", "_")) if ("an_" + e.kind.replace(" ", "_")) in i18n.S else e.kind
+            where = " · %s" % e.where if e.where and e.where != e.name else ""
+            lines.append("- %s (%s%s): %s" % (e.name, kind, where, ", ".join(l.name for l in miss)))
+        if w is None or not lines:
+            return messagebox.showinfo(TITLE, t("an_copy_none"))
+        text = t("an_copy_head", self._world_name(w), total) + "\n" + "\n".join(lines) + "\n"
+        self.clipboard_clear()
+        self.clipboard_append(text)
+        self.set_status(t("an_copy_done", total))

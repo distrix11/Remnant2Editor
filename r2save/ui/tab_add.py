@@ -12,7 +12,8 @@ class AddItemTab:
         top.pack(fill="x", pady=(0, 6))
         ttk.Label(top, text=t("search")).pack(side="left")
         self.cat_q = tk.StringVar()
-        ttk.Entry(top, textvariable=self.cat_q, width=28).pack(side="left", padx=4)
+        self.cat_q_entry = ttk.Entry(top, textvariable=self.cat_q, width=28)
+        self.cat_q_entry.pack(side="left", padx=4)
         self.cat_q.trace_add("write", lambda *a: self.fill_catalog())
         ttk.Label(top, text=t("item_type")).pack(side="left", padx=(12, 4))
         self.cat_type = ttk.Combobox(top, state="readonly", width=16)
@@ -44,6 +45,7 @@ class AddItemTab:
         ttk.Label(f, text=t("catalog_note"), style="Muted.TLabel", wraplength=1050).pack(anchor="w")
         self.cat_t.tv.bind("<<TreeviewSelect>>", self._cat_sel)
         self.cat_t.tv.bind("<Double-1>", lambda e: self.add_from_catalog())
+        self.cat_t.tv.bind("<Delete>", lambda e: self.remove_from_catalog())
 
         # manual add by blueprint path: for advanced users, folded away so the catalog gets the space
         self.manual_btn = ttk.Button(f, text="", style="Link.TButton", command=self._toggle_manual)

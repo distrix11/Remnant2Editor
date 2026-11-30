@@ -11,6 +11,8 @@ class ResourcesTab:
         b = ttk.Frame(f)
         b.pack(anchor="w", pady=(6, 0))
         ttk.Button(b, text=t("edit"), command=self.cur_edit).pack(side="left")
+        self.cur_all_btn = ttk.Button(b, text=t("res_all_btn"), command=self.cur_set_all)
+        self.cur_all_btn.pack(side="left", padx=(6, 0))
         ttk.Label(f, style="Muted.TLabel", text=t("res_note")).pack(anchor="w", pady=(8, 0))
         self.cur_t.tv.bind("<Double-1>", lambda e: self.cur_edit())
 
@@ -40,3 +42,26 @@ class ResourcesTab:
             return
         ch = self.char
         self._edit(self.pd, "%s: %s → %d" % (name, old if it else t("none"), v), lambda: ch.set_currency(path, v))
+
+    def cur_set_all(self):
+        """One value for every resource in one undoable change. Corrupted Shards stay capped at 10; DLC alloys the
+        character does not have are not created (they would sit locked in the inventory without the DLC)."""
+        if self.char is None:
+            return
+        v = _ask_int(self, t("res_all_title"), t("res_all_prompt"), 9999, 1, 999999)
+        if v is None:
+            return
+        ch = self.char
+        plan = []
+        for name, path in CURRENCIES:
+            have = ch.find_item(path) is not None
+            if not have and "/World_DLC" in path:
+                continue
+            plan.append((path, min(v, 10) if "CorruptedShard" in path else v))
+        if not messagebox.askyesno(TITLE, t("res_all_confirm", len(plan), v)):
+            return
+
+        def apply():
+            for path, qty in plan:
+                ch.set_currency(path, qty)
+        self._edit(self.pd, t("res_all_done", len(plan), v), apply)

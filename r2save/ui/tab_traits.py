@@ -23,7 +23,7 @@ class TraitsTab:
         self._traits = self.char.traits()
         for i, tr in enumerate(self._traits):
             free = tr.kind not in self.char.SPENDABLE_KINDS
-            self.tr_t.add(i, (tr.name, t("kind_" + tr.kind), tr.level), tags=("muted",) if free else ())
+            self.tr_t.add(i, (archetype_label(tr.name) if tr.kind == "archetype" else tr.name, t("kind_" + tr.kind), tr.level), tags=("muted",) if free else ())
         spent, avail = self.char.trait_budget()
         if avail is None:
             self.tr_budget.config(text=t("tr_budget_unknown", spent), style="Info.TLabel")
@@ -125,7 +125,7 @@ class TraitsTab:
             if arch is not None:
                 a = next((x for x in self.char.archetypes() if x.name.lower() == arch.lower()), None)
                 if (a is None or (a.level or 0) < 10) and not messagebox.askyesno(
-                        TITLE, t("tr_add_arch_confirm", name, arch), parent=win):
+                        TITLE, t("tr_add_arch_confirm", name, archetype_label(arch)), parent=win):
                     return
             elif not messagebox.askyesno(TITLE, t("tr_add_confirm", name), parent=win):
                 return

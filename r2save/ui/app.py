@@ -76,6 +76,7 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
         self.bind("<FocusIn>", self._on_focus, add="+")
         # main window only (not dialogs); keycode makes Ctrl+Z / Ctrl+S work with a Cyrillic keyboard layout too
         self.bind("<Control-KeyPress>", self._on_ctrl_key)
+        self.bind("<F5>", lambda e: self.reload())
         if path is None:
             path = self._default_profile()
         self._game_state = False
@@ -208,14 +209,29 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
     def _on_ctrl_key(self, e):
         k = (e.keysym or "").lower()
         if sys.platform == "win32":     # Windows virtual-key codes do not depend on the layout
-            k = {90: "z", 83: "s"}.get(e.keycode, k)
+            k = {90: "z", 83: "s", 70: "f"}.get(e.keycode, k)
         if k == "z":
             self.undo_last()
             return "break"
         if k == "s":
             self.save()
             return "break"
+        if k == "f":
+            self.focus_search()
+            return "break"
         return None
+
+    def focus_search(self):
+        """Ctrl+F: put the cursor into the search box of the current tab (if it has one)."""
+        try:
+            tab = self.nb.index("current")
+        except tk.TclError:
+            return
+        entry = {2: "inv_q_entry", TAB_ADD: "cat_q_entry", TAB_TP: "tp_q_entry", TAB_RAW: "raw_q_entry"}.get(tab)
+        w = getattr(self, entry, None) if entry else None
+        if w is not None:
+            w.focus_set()
+            w.select_range(0, "end")
 
     def _game_tick(self):
         """Every few seconds: show a banner while Remnant 2 runs. `tasklist` runs in a thread so the UI never waits."""
@@ -356,6 +372,7 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
         self._tab_analysis()
         self._tab_raw()
         self._apply_tech()
+        attach_tooltips(self)
         self.tab_motion = anim.TabMotion(self.nb)
         self.after(60, self.tab_motion.snap)
 
@@ -405,6 +422,7 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
             "tp_unvisited": self.tp_unvisited.get(), "tp_links": self.tp_links.get(),
             "an_missing": self.an_missing.get(),
         }
+        self._tp_q_keep = self.tp_q.get()
         i18n.set_lang(lang)
         for w in self.winfo_children():
             if not isinstance(w, tk.Toplevel):
@@ -517,7 +535,7 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
     def _apply_loaded(self):
         """Push the loaded data into the (possibly freshly rebuilt) widgets."""
         chars = self._chars
-        self.char_cb["values"] = [t("slot", c.slot, c.archetype, c.secondary, c.power_level) for c in chars]
+        self.char_cb["values"] = [t("slot", c.slot, archetype_label(c.archetype), archetype_label(c.secondary), c.power_level) for c in chars]
         if self.char is not None:
             self.char_cb.current(chars.index(self.char))
         else:

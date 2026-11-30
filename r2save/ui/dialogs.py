@@ -5,6 +5,7 @@ from .. import __version__, APP_NAME, AUTHOR, REPO_URL
 from ..storage import prune_backups
 from .. import updates
 from .. import whatsnew
+from . import anim
 from .common import _ask_int, _fmt_local, _INT_TYPES, _ask_int as ask_int  # noqa: F401
 
 
@@ -74,7 +75,7 @@ class DialogsMixin:
                     pr = Profile(sf)
                     ch = pr.active_character()
                     info = t("bk_details_profile", len(pr.characters()),
-                             t("slot", ch.slot, ch.archetype, ch.secondary, ch.power_level) if ch else "—")
+                             t("slot", ch.slot, archetype_label(ch.archetype), archetype_label(ch.secondary), ch.power_level) if ch else "—")
                 else:
                     ws = WorldSave(sf)
                     w = ws.active_world()
@@ -253,6 +254,8 @@ class DialogsMixin:
         need = win.winfo_reqheight()
         if need > win.winfo_height():
             win.geometry("%dx%d" % (max(660, win.winfo_reqwidth()), min(need, win.winfo_screenheight() - 80)))
+        # soft entrance: the window fades in, then the lines light up one after another
+        anim.reveal(win, [c for c in win.body.winfo_children() if isinstance(c, ttk.Frame)])
 
     def open_log_folder(self, parent=None):
         """Open the folder that holds editor.log (the file to attach to a bug report)."""
@@ -274,7 +277,7 @@ class DialogsMixin:
 
         def work():
             try:
-                q.put(("ok", updates.fetch_latest()))
+                q.put(("ok", updates.fetch_latest_info()))
             except Exception as e:  # noqa: BLE001 - any network / format problem
                 q.put(("err", "%s: %s" % (type(e).__name__, e)))
         threading.Thread(target=work, daemon=True).start()
@@ -296,15 +299,63 @@ class DialogsMixin:
                 messagebox.showerror(TITLE, t("upd_failed", val), **kw)
             return
         updates.mark_checked()
-        if updates.is_newer(val):
-            if not manual and settings.get("skipped_version") == val:
+        tag, body = val
+        if updates.is_newer(tag):
+            if not manual and settings.get("skipped_version") == tag:
                 return
-            if messagebox.askyesno(TITLE, t("upd_available", val, __version__), **kw):
+            choice = self.show_update_dialog(tag, updates.change_lines(body), parent)
+            if choice == "open":
                 webbrowser.open(updates.RELEASES_URL)
-            else:
-                settings.set("skipped_version", val)
+            elif choice == "skip":
+                settings.set("skipped_version", tag)
         elif manual:
             messagebox.showinfo(TITLE, t("upd_uptodate", __version__), **kw)
+
+    def show_update_dialog(self, tag, lines, parent=None):
+        """A newer release exists: its changes (from the GitHub release notes, English) and what to do.
+        Returns "open", "later" or "skip"."""
+        result = {"v": "later"}
+        win = DarkWindow(parent or self, t("upd_title"), "640x460")
+        body = win.body
+        top = ttk.Frame(body)
+        top.pack(fill="x")
+        em = theme.image("emblem_64")
+        if em is not None:
+            ttk.Label(top, image=em).pack(side="left", padx=(0, 16))
+        head = ttk.Frame(top)
+        head.pack(side="left", fill="x")
+        ttk.Label(head, text=t("upd_head", tag), style="Brand.TLabel").pack(anchor="w")
+        ttk.Label(head, text=t("upd_have", __version__), style="Muted.TLabel").pack(anchor="w", pady=(2, 0))
+
+        def done(v):
+            result["v"] = v
+            win.destroy()
+        bar = ttk.Frame(body)
+        bar.pack(fill="x", side="bottom", pady=(12, 0))
+        b_open = ttk.Button(bar, text=t("upd_open"), style="Accent.TButton", command=lambda: done("open"))
+        b_open.pack(side="left")
+        ttk.Button(bar, text=t("upd_skip"), command=lambda: done("skip")).pack(side="right")
+        ttk.Button(bar, text=t("upd_later"), command=lambda: done("later")).pack(side="right", padx=(0, 8))
+        ttk.Label(body, text=t("upd_note"), style="Muted.TLabel", wraplength=580, justify="left").pack(
+            side="bottom", anchor="w", pady=(10, 0))
+        if lines:
+            theme.section(body, t("upd_changes")).pack(fill="x", pady=(14, 6))
+            for line in lines:
+                r = ttk.Frame(body)
+                r.pack(fill="x", anchor="w", pady=1)
+                tk.Label(r, text="◆", fg=theme.RED_HI, bg=theme.BG, font=theme.FONT_SUB).pack(
+                    side="left", anchor="n", padx=(2, 10), pady=(3, 0))
+                ttk.Label(r, text=line, wraplength=540, justify="left").pack(side="left", fill="x")
+        b_open.focus_set()
+        win.bind("<Return>", lambda e: done("open"))
+        win.update_idletasks()
+        need = win.winfo_reqheight()
+        if need > win.winfo_height():
+            win.geometry("%dx%d" % (max(win.winfo_width(), win.winfo_reqwidth()),
+                                    min(need, win.winfo_screenheight() - 80)))
+        anim.reveal(win, [c for c in body.winfo_children() if isinstance(c, ttk.Frame)])
+        self.wait_window(win)
+        return result["v"]
 
     def show_quest_items(self):
         """Quest items of the selected world (they live in save_N.sav, not in the character inventory)."""

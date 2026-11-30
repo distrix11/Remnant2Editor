@@ -29,8 +29,9 @@ def is_newer(latest, current=__version__):
     return a + (0,) * (n - len(a)) > b + (0,) * (n - len(b))
 
 
-def fetch_latest(timeout=6):
-    """Latest published (non-draft, non-prerelease) release tag, e.g. "v1.5.1". Raises on network / format errors."""
+def fetch_latest_info(timeout=6):
+    """(tag, release notes) of the latest published release, e.g. ("v1.5.5", "## Download ..."). Raises on network /
+    format errors."""
     req = urllib.request.Request(API, headers={"User-Agent": "Remnant2SaveEditor/%s" % __version__,
                                                "Accept": "application/vnd.github+json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -38,7 +39,31 @@ def fetch_latest(timeout=6):
     tag = data.get("tag_name") if isinstance(data, dict) else None
     if not isinstance(tag, str) or parse_version(tag) is None:
         raise ValueError("unexpected response from GitHub")
-    return tag
+    body = data.get("body")
+    return tag, body if isinstance(body, str) else ""
+
+
+def fetch_latest(timeout=6):
+    """Latest published (non-draft, non-prerelease) release tag, e.g. "v1.5.1". Raises on network / format errors."""
+    return fetch_latest_info(timeout)[0]
+
+
+def change_lines(body, limit=10):
+    """The bullet points of the "## Changes" section of the release notes, as plain text (markdown removed). Only
+    shown as text, never followed or executed."""
+    if not body or "## Changes" not in body:
+        return []
+    part = body.split("## Changes", 1)[1].split("\n## ", 1)[0]
+    items = []
+    for line in part.splitlines():
+        if line.startswith("- "):
+            items.append(line[2:].strip())
+        elif line.startswith("  ") and items and line.strip():
+            items[-1] += " " + line.strip()
+        elif line.startswith("**Script package") or (items and not line.strip() and len(items) >= limit):
+            break
+    clean = [re.sub(r"[*`]", "", x) for x in items]
+    return clean[:limit]
 
 
 def enabled():

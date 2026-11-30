@@ -332,6 +332,21 @@ with this changelog as notes.
 
 ## Changelog
 
+**1.5.5** (in progress)
+- Add item: engrams are labelled *Engram: …* (they were just *Engineer*, easy to miss next to the Technician armor);
+  selecting one explains that it is picked in game from the engram list. The 14 items engrams are made from
+  (Alien Device, Rusty Medal...) are no longer in the catalog: the game did not accept them when added (player
+  report), and the engram itself can be added directly.
+- Resources: **Set all…** gives every resource one quantity in one undoable change (Corrupted Shards stay at 10,
+  missing DLC alloys are not created).
+- Teleport: search box. World analysis: **Copy missing items** puts what the roll still lacks on the clipboard.
+- Hover hints on buttons and checkboxes. Hotkeys: Ctrl+F focuses the tab's search, F5 reloads, Delete removes the
+  selected catalog item from the inventory.
+- Update check: the window shows the changes of the new release (from its notes) and offers *Later* / *Skip this
+  version* (before, *No* silently skipped the version for good).
+- Russian interface: archetype names are translated (taken from their engrams).
+- What's new and the update window fade in (off together with the other animations).
+
 **1.5.4**
 - New: **Add trait…** on the Traits tab (and `python -m r2save traits` / `add-trait`): unlocks traits the character
   does not have yet, at level 0, with where to get them in game. Archetype traits (unlocked by an archetype at

@@ -5,6 +5,29 @@ lists of lines.
 """
 
 NOTES = {
+    "1.5.5": (
+        [
+            "Названия архетипов на русском (Охотник, Стрелок…) на вкладке «Персонаж» и в выборе персонажа.",
+            "Энграммы в каталоге подписаны «Энграмма: …»; предметы-заготовки для энграмм (Alien Device и другие) "
+            "убраны: игра их не принимала, а энграмму можно добавить сразу.",
+            "«Ресурсы»: кнопка «Всем ресурсам…» ставит одно количество всем сразу (одной правкой).",
+            "Поиск на вкладке «Телепорт».",
+            "«Анализ мира»: «Скопировать недостающее» — список того, чего не хватает в ролле, в буфер обмена.",
+            "Подсказки при наведении на кнопки; горячие клавиши Ctrl+F (поиск), F5 (перечитать), Delete в каталоге.",
+            "Окно обновления показывает, что изменилось в новой версии, и умеет «Позже» и «Пропустить».",
+            "Это окно плавно появляется.",
+        ],
+        [
+            "Engrams are labelled “Engram: …” in the catalog; the items engrams are made from (Alien Device and "
+            "others) are gone from it: the game did not accept them, and the engram can be added directly.",
+            "Resources: “Set all…” gives every resource one quantity in one change.",
+            "Search box on the Teleport tab.",
+            "World analysis: “Copy missing items” puts what this roll still lacks on the clipboard.",
+            "Hover hints on buttons; hotkeys Ctrl+F (search), F5 (reload), Delete in the catalog.",
+            "The update window shows what changed in the new version and offers “Later” and “Skip”.",
+            "Archetype names in Russian in the Russian interface; this window fades in.",
+        ],
+    ),
     "1.5.4": (
         [
             "Новое: «Добавить трейт…» на вкладке «Трейты» открывает трейты, которых у персонажа ещё нет "

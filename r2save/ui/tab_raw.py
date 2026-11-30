@@ -14,7 +14,7 @@ class RawTab:
         self.raw_src_cb.bind("<<ComboboxSelected>>", self._raw_pick_src)
         ttk.Label(top, text=t("path_filter")).pack(side="left")
         self.raw_q = tk.StringVar()
-        e = ttk.Entry(top, textvariable=self.raw_q, width=44)
+        e = self.raw_q_entry = ttk.Entry(top, textvariable=self.raw_q, width=44)
         e.pack(side="left", padx=4)
         e.bind("<Return>", lambda ev: self.fill_raw())
         ttk.Button(top, text=t("find"), command=self.fill_raw).pack(side="left")

@@ -20,6 +20,15 @@ class TeleportTab:
                         command=self.fill_teleport).pack(side="left", padx=(12, 0))
         ttk.Checkbutton(top, text=t("show_tech"), variable=self.show_tech,
                         command=self._apply_tech).pack(side="right")
+        srch = ttk.Frame(f)
+        srch.pack(fill="x", pady=(0, 6))
+        ttk.Label(srch, text=t("search")).pack(side="left")
+        self.tp_q = tk.StringVar(value=getattr(self, "_tp_q_keep", ""))
+        self.tp_q_entry = ttk.Entry(srch, textvariable=self.tp_q, width=30)
+        self.tp_q_entry.pack(side="left", padx=4)
+        self.tp_q.trace_add("write", lambda *a: self.fill_teleport())
+        self.tp_count = ttk.Label(srch, text="", style="Muted.TLabel")
+        self.tp_count.pack(side="left", padx=12)
         card, self.tp_info = theme.card(f, text="", justify="left")
         card.pack(anchor="w", fill="x", pady=(0, 6))
         bm = ttk.Frame(f)
@@ -138,6 +147,7 @@ class TeleportTab:
                 self.bm_warn.config(text=t("bm_stuck"))
         cur = w.respawn
         qnames = self._quest_names(w)
+        needle = self.tp_q.get().strip().lower()
         focus_iid = None
         for z in w.zones():
             forced = self._tp_focus_zone == z.id
@@ -151,6 +161,8 @@ class TeleportTab:
                 if not l.discovered and not self.tp_unvisited.get() and not forced:
                     continue
                 name = self._point_label(l, qnames)
+                if needle and needle not in " ".join((self._zl(z.label), z.label, name, l.name_id)).lower():
+                    continue
                 is_cur = (z.id, l.name_id) == cur
                 if is_cur:
                     name = "▶ " + name
@@ -161,6 +173,7 @@ class TeleportTab:
                               tags=("cur",) if is_cur else (() if l.discovered else ("muted",)))
                 if forced and focus_iid is None and l.safe:
                     focus_iid = iid
+        self.tp_count.config(text=t("count_points", len(self._tp_rows)))
         if focus_iid is not None:
             self.tp_t.select(focus_iid)
         self._tp_focus_zone = None

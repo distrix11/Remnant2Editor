@@ -19,7 +19,7 @@ from ..profile import (Profile, CURRENCIES, ARCHETYPE_MAX_XP, ARCHETYPE_LEVEL_XP
 from ..storage import default_save_dirs, game_running, list_backups, restore, save_dir_of
 from ..world import WorldSave, is_world_save, point_hint, quest_id_of
 from ..doc import Doc, StaleFileError, UnknownFormatError
-from ..itemdb import db, ADD_RULES, world_label, localized
+from ..itemdb import db, ADD_RULES, world_label, localized, archetype_label
 from ..analyzer import analyze
 
 messagebox = theme
@@ -169,6 +169,93 @@ class Table(ttk.Frame):
             self.tv.move(k, "", i)
             tags = [tg for tg in self.tv.item(k, "tags") if tg != "odd"]
             self.tv.item(k, tags=(["odd"] if i % 2 else []) + tags)
+
+
+class Tooltip:
+    """A small dark hint under the mouse after a short hover (no window border, never takes focus)."""
+
+    DELAY_MS = 550
+
+    def __init__(self, widget, text):
+        self.widget, self.text, self.tip, self.job = widget, text, None, None
+        widget.bind("<Enter>", self._schedule, add="+")
+        widget.bind("<Leave>", self._hide, add="+")
+        widget.bind("<ButtonPress>", self._hide, add="+")
+
+    def _schedule(self, _e=None):
+        self._cancel()
+        self.job = self.widget.after(self.DELAY_MS, self._show)
+
+    def _cancel(self):
+        if self.job is not None:
+            try:
+                self.widget.after_cancel(self.job)
+            except tk.TclError:
+                pass
+            self.job = None
+
+    def _show(self):
+        self.job = None
+        if self.tip is not None or not self.widget.winfo_exists():
+            return
+        x = self.widget.winfo_pointerx() + 14
+        y = self.widget.winfo_rooty() + self.widget.winfo_height() + 6
+        tw = tk.Toplevel(self.widget)
+        tw.wm_overrideredirect(True)
+        try:
+            tw.attributes("-topmost", True)
+        except tk.TclError:
+            pass
+        frame = tk.Frame(tw, bg=theme.BORDER, bd=0)
+        frame.pack()
+        tk.Label(frame, text=self.text, justify="left", bg=theme.PANEL2, fg=theme.TEXT, font=theme.FONT_SUB,
+                 wraplength=360, padx=10, pady=6).pack(padx=1, pady=1)
+        tw.update_idletasks()
+        # keep it on screen
+        x = min(x, tw.winfo_screenwidth() - tw.winfo_reqwidth() - 8)
+        tw.wm_geometry("+%d+%d" % (x, y))
+        self.tip = tw
+
+    def _hide(self, _e=None):
+        self._cancel()
+        if self.tip is not None:
+            try:
+                self.tip.destroy()
+            except tk.TclError:
+                pass
+            self.tip = None
+
+
+# hints for buttons and checkboxes, matched by their (translated) label: label key -> hint key
+TOOLTIPS = {
+    "open": "tip_open", "reload": "tip_reload", "save": "tip_save", "undo": "tip_undo", "backups": "tip_backups",
+    "set_xp": "tip_set_xp", "max_level": "tip_max_level", "edit": "tip_res_edit", "res_all_btn": "tip_res_all",
+    "qty_btn": "tip_qty", "level_btn": "tip_level", "del_btn": "tip_del", "qi_btn": "tip_qi",
+    "trait_level_btn": "tip_trait_level", "trait_add_btn": "tip_trait_add",
+    "add_selected": "tip_add_selected", "add_set": "tip_add_set", "remove_selected": "tip_remove_selected",
+    "tp_btn": "tip_tp", "stone_open_btn": "tip_stone_open", "stone_open_all_btn": "tip_stone_open_all",
+    "bm_btn": "tip_bm", "bm_reset_btn": "tip_bm_reset", "an_to_tp": "tip_an_to_tp", "an_copy_btn": "tip_an_copy",
+    "show_tech": "tip_show_tech", "show_unvisited": "tip_show_unvisited", "show_links": "tip_show_links",
+    "hide_owned": "tip_hide_owned", "only_missing": "tip_only_missing",
+}
+
+
+def attach_tooltips(root):
+    """Give every button / checkbox under `root` whose label is in TOOLTIPS its hint (called after (re)building)."""
+    by_label = {t(k): t(v) for k, v in TOOLTIPS.items()}
+
+    def walk(w):
+        for c in w.winfo_children():
+            if isinstance(c, (ttk.Button, ttk.Checkbutton)) and not getattr(c, "_has_tip", False):
+                try:
+                    hint = by_label.get(str(c.cget("text")))
+                except tk.TclError:
+                    hint = None
+                if hint:
+                    Tooltip(c, hint)
+                    c._has_tip = True
+            walk(c)
+    walk(root)
 
 
 class DarkWindow(tk.Toplevel):

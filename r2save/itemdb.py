@@ -179,6 +179,14 @@ def db():
     return _db
 
 
+def archetype_label(name):
+    """Archetype name ('Hunter') in the UI language. The names table has no entries for the archetypes
+    themselves, but their engrams are named after them ('Engram_Hunter' -> 'Охотник')."""
+    if not name:
+        return name
+    return localized("Engram_" + name.replace(" ", ""), name)
+
+
 def world_label(world_key):
     return WORLD_NAMES.get(world_key or "", world_key or "—")
 

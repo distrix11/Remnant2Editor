@@ -22,12 +22,12 @@ class CharacterTab:
 
     def fill_overview(self):
         c = self.char
-        self.ov_lbl.config(text=t("overview", c.archetype, c.secondary, c.power_level, c.item_level,
+        self.ov_lbl.config(text=t("overview", archetype_label(c.archetype), archetype_label(c.secondary), c.power_level, c.item_level,
                                   c.trait_rank, c.trait_points, c.experience))
         self.arch_t.clear()
         for i, a in enumerate(c.archetypes()):
             slot = {0: t("primary"), 1: t("secondary")}.get(a.slot, "")
-            self.arch_t.add(i, (a.name, a.level, a.xp, slot))
+            self.arch_t.add(i, (archetype_label(a.name), a.level, a.xp, slot))
 
     def arch_set_xp(self, value=None):
         sel = self.arch_t.selected()
@@ -39,7 +39,7 @@ class CharacterTab:
             if value is None or value == a.xp:
                 return
         old = a.xp
-        desc = "%s: %s %d → %d (XP %d → %d)" % (a.name, t("col_level").lower(), archetype_level_for_xp(old),
+        desc = "%s: %s %d → %d (XP %d → %d)" % (archetype_label(a.name), t("col_level").lower(), archetype_level_for_xp(old),
                                                  archetype_level_for_xp(value), old, value)
         self._edit(self.pd, desc, lambda: a.set_xp(value))
 
@@ -52,7 +52,7 @@ class CharacterTab:
         result = {"xp": None}
         win = DarkWindow(self, t("arch_xp_title"), "560x380")
         body = win.body
-        ttk.Label(body, text=a.name, style="Section.TLabel").pack(anchor="w")
+        ttk.Label(body, text=archetype_label(a.name), style="Section.TLabel").pack(anchor="w")
         ttk.Label(body, text=t("arch_now", cur_lvl, fmt(cur_xp)), style="Muted.TLabel").pack(anchor="w", pady=(2, 10))
         big = ttk.Label(body, text="", style="Brand.TLabel")
         big.pack(anchor="w")
@@ -88,7 +88,7 @@ class CharacterTab:
         bar.bind("<Configure>", update)
 
         def exact():
-            v = _ask_int(win, t("arch_xp_title"), t("arch_xp_prompt", a.name, ARCHETYPE_MAX_XP),
+            v = _ask_int(win, t("arch_xp_title"), t("arch_xp_prompt", archetype_label(a.name), ARCHETYPE_MAX_XP),
                          xp_for(int(round(var.get()))), 0, ARCHETYPE_MAX_XP)
             if v is not None:
                 result["xp"] = v
