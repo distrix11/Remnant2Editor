@@ -393,6 +393,12 @@ S = {
     "col_roll_hdr": ("Можно получить сейчас:", "Can be obtained now:"),
     "col_add_btn": ("Добавить в инвентарь", "Add to inventory"),
     "col_tp_btn": ("Телепорт к зоне…", "Teleport to the zone…"),
+    "tp_view_table": ("Таблица", "Table"),
+    "tp_view_map": ("Карта", "Map"),
+    "map_legend": ("◆ камень мира   ● чекпоинт   △ переход   ◯ загрузка сейчас   ·   клик — выбрать, двойной клик — "
+                   "телепорт, перетаскивание — двигать схему, колесо (+Shift) — прокрутка",
+                   "◆ world stone   ● checkpoint   △ transition   ◯ loads into now   ·   click to select, double-click to "
+                   "teleport, drag to move the map, wheel (+Shift) to scroll"),
     "tp_focus_none": ("⚠ В зоне «%s» нет доступного камня мира или чекпоинта — туда ведут только переходы "
                       "(галочка «Переходы между зонами»)",
                       "⚠ “%s” has no world stone or checkpoint to pick — only transitions lead there "

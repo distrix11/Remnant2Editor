@@ -1,6 +1,7 @@
 """Teleport tab: spawn points and Blood Moon."""
 from .common import *  # noqa: F401,F403
 from .common import _ask_int, _fmt_local, _INT_TYPES, _ask_int as ask_int  # noqa: F401
+from .tp_map import TeleportMap
 
 
 class TeleportTab:
@@ -29,6 +30,11 @@ class TeleportTab:
         self.tp_q.trace_add("write", lambda *a: self.fill_teleport())
         self.tp_count = ttk.Label(srch, text="", style="Muted.TLabel")
         self.tp_count.pack(side="left", padx=12)
+        # table or schematic map (remembered)
+        self.tp_view = tk.StringVar(value=settings.get("teleport_view") or "table")
+        for val, key in (("map", "tp_view_map"), ("table", "tp_view_table")):
+            ttk.Radiobutton(srch, text=t(key), value=val, variable=self.tp_view,
+                            command=self._tp_switch_view).pack(side="right", padx=(8, 0))
         card, self.tp_info = theme.card(f, text="", justify="left")
         card.pack(anchor="w", fill="x", pady=(0, 6))
         bm = ttk.Frame(f)
@@ -41,10 +47,15 @@ class TeleportTab:
         self.bm_lbl.pack(side="left", padx=(10, 0))
         self.bm_warn = ttk.Label(f, text="", style="Warn.TLabel")
         self.bm_warn.pack(anchor="w", pady=(0, 6))
-        self.tp_t = Table(f, [("zone", t("col_zone")), ("point", t("col_point")), ("type", t("col_type_s")),
-                              ("open", t("col_open")), ("lvl", t("col_level")), ("id", t("col_id"))],
+        holder = ttk.Frame(f)
+        holder.pack(fill="both", expand=True)
+        self.tp_t = Table(holder, [("zone", t("col_zone")), ("point", t("col_point")), ("type", t("col_type_s")),
+                                   ("open", t("col_open")), ("lvl", t("col_level")), ("id", t("col_id"))],
                           [210, 330, 130, 110, -90, 190])
-        self.tp_t.pack(fill="both", expand=True)
+        self.tp_map = TeleportMap(holder, on_pick=self._tp_map_pick, on_activate=lambda iid: self.teleport(),
+                                  zone_label=self._zl)
+        self.tp_map.point_text = lambda link: self._point_label(link, self._quest_names(link.zone.world))
+        self._tp_switch_view(save=False)
         b = ttk.Frame(f)
         b.pack(anchor="w", pady=(6, 0))
         ttk.Button(b, text=t("tp_btn"), style="Accent.TButton", command=self.teleport).pack(side="left")
@@ -53,6 +64,31 @@ class TeleportTab:
         ttk.Label(f, style="Muted.TLabel", text=t("tp_note")).pack(anchor="w", pady=(8, 0))
         ttk.Label(f, style="Warn.TLabel", text=t("tp_warn"), wraplength=1050).pack(anchor="w", pady=(4, 0))
         self.tp_t.tv.bind("<Double-1>", lambda e: self.teleport())
+        # keep the map's highlight in step with the table selection (also when a refresh restores it)
+        self.tp_t.tv.bind("<<TreeviewSelect>>", lambda e: self._tp_render_map(), add="+")
+
+    def _tp_switch_view(self, save=True):
+        if self.tp_view.get() == "map":
+            self.tp_t.pack_forget()
+            self.tp_map.pack(fill="both", expand=True)
+        else:
+            self.tp_map.pack_forget()
+            self.tp_t.pack(fill="both", expand=True)
+        if save:
+            settings.set("teleport_view", self.tp_view.get())
+            self._tp_render_map()
+
+    def _tp_render_map(self):
+        """Redraw the schematic map from the rows the table shows (same filters, same selection)."""
+        if getattr(self, "tp_map", None) is None or self.tp_view.get() != "map":
+            return
+        w = self._current_tp_world()
+        sel = self.tp_t.selected()
+        self.tp_map.render(w, self._tp_rows, w.respawn if w is not None else None,
+                           int(sel) if sel is not None and sel.isdigit() else None)
+
+    def _tp_map_pick(self, iid):
+        self.tp_t.select(iid)          # <<TreeviewSelect>> redraws the map
 
     def _tp_worlds(self):
         return self.ws.worlds() if self.ws is not None else []
@@ -118,6 +154,7 @@ class TeleportTab:
             self.tp_world_cb.set("")
             self.tp_info.config(text=t("no_world", self.char.slot) if self.char is not None else "")
             self.bm_lbl.config(text="")
+            self._tp_render_map()
             return
         self.tp_world_cb["values"] = [self._world_name(w) + (t("active_mark") if w.active else "") for w in worlds]
         if self._tp_world is None or self._tp_world not in [w.slot for w in worlds]:
@@ -183,6 +220,9 @@ class TeleportTab:
             if z is not None:
                 self.set_status(t("tp_focus_none", self._zl(z.label)), dirty=True)
         self._tp_focus_zone = None
+        self._tp_render_map()
+        if focus_iid is not None and self.tp_view.get() == "map":
+            self.after_idle(lambda: self.tp_map.scroll_to(focus_iid))
 
     def teleport(self):
         sel = self.tp_t.selected()

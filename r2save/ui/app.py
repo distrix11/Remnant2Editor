@@ -707,8 +707,10 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
             # cancel pending timers (game check, table restores...): otherwise Tk prints "invalid command name"
             # errors into editor.log when they fire after the window is gone
             try:
+                # "after cancel" directly: Misc.after_cancel would also delete the callback's Tcl command, which the
+                # widget that scheduled it deletes again on destroy ("can't delete Tcl command")
                 for job in self.tk.splitlist(self.tk.call("after", "info")):
-                    self.after_cancel(job)
+                    self.tk.call("after", "cancel", job)
             except tk.TclError:
                 pass
             self.destroy()
