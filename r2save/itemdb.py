@@ -114,17 +114,29 @@ class DB:
 
     def item_name(self, e):
         n = localized(e["Id"], e.get("Name"))
-        if n:
-            return n
-        from .profile import pretty_name
-        return pretty_name(e.get("ProfileId") or e["Id"], use_db=False)
+        if not n:
+            from .profile import pretty_name
+            n = pretty_name(e.get("ProfileId") or e["Id"], use_db=False)
+        return self._labelled(e, n)
+
+    @staticmethod
+    def _labelled(e, name):
+        """Engrams are named after their archetype ("Engineer"), which is easy to mistake for armor of the same name
+        in a search: show them as "Engram: Engineer"."""
+        if e.get("Type") == "engram":
+            from .i18n import t
+            return t("engram_label", name)
+        return name
 
     def english_name(self, e):
         return names().get("en", {}).get(e["Id"]) or e.get("Name") or e["Id"]
 
     def name_for_path(self, path):
         e = self.by_path.get((path or "").lower())
-        return localized(e["Id"], e.get("Name")) if e else None
+        if e is None:
+            return None
+        n = localized(e["Id"], e.get("Name"))
+        return self._labelled(e, n) if n else None
 
     def by_id_ci(self, item_id):
         e = self.by_id.get(item_id)
@@ -145,8 +157,13 @@ class DB:
         return out
 
     def catalog(self):
-        """Every item that can be added from the editor, sorted by type and name."""
-        out = [e for e in self.entries if e.get("ProfileId") and e.get("Type") in ADD_RULES]
+        """Every item that can be added from the editor, sorted by type and name.
+
+        Left out: the archetype "hidden container" items (Alien Device, Rusty Medal...). In the game they are
+        found in the world and turned into the archetype's engram; added by the editor the game does not accept
+        them (reported by a player), and the engram itself can be added directly."""
+        out = [e for e in self.entries if e.get("ProfileId") and e.get("Type") in ADD_RULES
+               and not e["Id"].startswith("Item_HiddenContainer_")]
         out.sort(key=lambda e: (e["Type"], self.item_name(e).lower()))
         return out
 

@@ -117,7 +117,10 @@ class AddItemTab:
             return
         e = self._cat_rows[int(sel)]
         note = e.get("Note") or ""
-        self.cat_note.config(text=(t("where_get", note) + "   ·   " if note else "") + e["ProfileId"])
+        text = (t("where_get", note) + "   ·   " if note else "") + e["ProfileId"]
+        if e.get("Type") == "engram":
+            text = t("engram_hint") + "\n" + text
+        self.cat_note.config(text=text)
         self._update_set_btn()
 
     def add_from_catalog(self):

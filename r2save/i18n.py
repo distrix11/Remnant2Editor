@@ -320,6 +320,11 @@ S = {
     "itype_consumable": ("Расходник", "Consumable"), "itype_concoction": ("Настойка", "Concoction"),
     "itype_currency": ("Валюта", "Currency"), "itype_material": ("Материал", "Material"),
     "itype_mutator": ("Мутатор", "Mutator"),
+    "engram_label": ("Энграмма: %s", "Engram: %s"),
+    "engram_hint": ("Энграмма открывает архетип: после сохранения выбери её в игре в списке энграмм "
+                    "(меню архетипа). Искать предмет, из которого её делают, не нужно.",
+                    "An engram unlocks the archetype: after saving, pick it in game from the engram list (archetype "
+                    "menu). No need for the item it is normally made from."),
     "itype_weapon": ("Оружие", "Weapon"), "itype_mod": ("Мод", "Mod"), "itype_fragment": ("Фрагмент", "Fragment"),
     "itype_armorspecial": ("Броня", "Armor"), "itype_specialmod": ("Мод", "Mod"), "itype_prism": ("Призма", "Prism"),
     "itype_dream": ("Сон", "Dream"),
