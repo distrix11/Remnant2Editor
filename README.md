@@ -23,15 +23,15 @@ Pure Python · no dependencies · dark Remnant-style GUI + CLI · English / Ру
 | | |
 |---|---|
 | **Character** | Archetype level with a 0–10 slider (the editor sets the XP each level needs; exact XP still possible) and a "max level" button, overview of power level, trait rank and trait points |
-| **Resources** | Scrap, Lumenite, Relic Dust, irons, Blood Moon Essence, DLC alloys… Creates missing resources |
+| **Resources** | Scrap, Lumenite, Relic Dust, irons, Blood Moon Essence, DLC alloys… Creates missing resources; **Set all** gives every resource one quantity at once |
 | **Inventory** | Searchable list with categories; stack quantity and upgrade level of weapons, mutators and relic fragments — capped at the game's maximum (**+10 for special / boss weapons**, +20 for standard weapons, 10 for mutators), shown as `+7 / 10`; **delete** rings, amulets, armor, mutators, consumables and materials (refuses anything equipped, attached to a weapon or bound to the radial menu) |
 | **Quest items** | List the quest items each world keeps in `save_N.sav` (keys, coins…); duplicate Crimson King Coins |
 | **Traits** | Trait levels with a live budget: points spent vs. available, a warning before you overspend and again on save. **Add trait** unlocks traits you don't have yet (e.g. the co-op trait Leech), with where to get them in game |
-| **Add item** | Catalog of ~700 rings, amulets, armor, relics, engrams, mutators, consumables and materials by name, with "where to get it in game" |
-| **Teleport** | Pick where the game spawns you on the next load: world stones and checkpoints of the campaign or adventure, with the game's own world stone names (*World stone · Mournful Promenade*) and readable checkpoints (*Checkpoint · end*) |
+| **Add item** | Catalog of ~680 rings, amulets, armor, relics, engrams, mutators, consumables and materials by name, with "where to get it in game" |
+| **Teleport** | Pick where the game spawns you on the next load: world stones and checkpoints of the campaign or adventure, with the game's own world stone names (*World stone · Mournful Promenade*) and readable checkpoints (*Checkpoint · end*); search by zone or point |
 | **Open world stones** | Activate a world stone (or all stones of a world) so it appears in the in-game travel menu without walking there |
 | **Blood Moon** | Make the game roll a Blood Moon on the next zone load, then reset the chance afterwards |
-| **World analysis** | Bosses, dungeons, events and item pickups of the current roll, their loot and what you already own; jump straight to the zone |
+| **World analysis** | Bosses, dungeons, events and item pickups of the current roll, their loot and what you already own; jump straight to the zone, copy the missing items |
 | **All fields** | Raw editor for any number / bool / string in `profile.sav` and `save_N.sav` |
 | **Safety** | Every file is checked on load: if writing it back unchanged would not give the same bytes (e.g. a game update changed the format) it opens **read-only**. Automatic backups (the newest 20 per file are kept — configurable), a backup browser with restore, undo (Ctrl+Z), change list, protection against overwriting progress the game saved in the meantime |
 
@@ -332,7 +332,7 @@ with this changelog as notes.
 
 ## Changelog
 
-**1.5.5** (in progress)
+**1.5.5**
 - Add item: engrams are labelled *Engram: …* (they were just *Engineer*, easy to miss next to the Technician armor);
   selecting one explains that it is picked in game from the engram list. The 14 items engrams are made from
   (Alien Device, Rusty Medal...) are no longer in the catalog: the game did not accept them when added (player
