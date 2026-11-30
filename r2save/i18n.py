@@ -375,6 +375,28 @@ S = {
                        "Show transitions between zones (riskier than stones and checkpoints)"),
     "tip_hide_owned": ("Скрыть то, что уже есть в инвентаре", "Hide what is already in the inventory"),
     "tip_only_missing": ("Показать только то, где не хватает лута", "Show only entries with missing loot"),
+    # collection
+    "tab_col": ("Коллекция", "Collection"),
+    "ctype_weapon": ("Оружие", "Weapons"), "ctype_mod": ("Моды", "Mods"), "ctype_mutator": ("Мутаторы", "Mutators"),
+    "ctype_ring": ("Кольца", "Rings"), "ctype_amulet": ("Амулеты", "Amulets"), "ctype_relic": ("Реликвии", "Relics"),
+    "ctype_fragment": ("Фрагменты", "Fragments"), "ctype_armor": ("Броня", "Armor"), "ctype_trait": ("Трейты", "Traits"),
+    "ctype_engram": ("Энграммы", "Engrams"),
+    "col_only_missing": ("Только недостающее", "Only missing"),
+    "col_only_roll": ("Есть в текущем ролле", "In the current roll"),
+    "col_count": ("%d шт. · не хватает %d", "%d items · %d missing"),
+    "col_view_tiles": ("Плитки", "Tiles"),
+    "col_view_list": ("Список", "List"),
+    "col_by_type": ("По типам", "By type"),
+    "col_by_world": ("По мирам", "By world"),
+    "col_in_roll": ("В текущем ролле", "In the current roll"),
+    "col_pick": ("Выбери предмет", "Select an item"),
+    "col_roll_hdr": ("Можно получить сейчас:", "Can be obtained now:"),
+    "col_add_btn": ("Добавить в инвентарь", "Add to inventory"),
+    "col_tp_btn": ("Телепорт к зоне…", "Teleport to the zone…"),
+    "tp_focus_none": ("⚠ В зоне «%s» нет доступного камня мира или чекпоинта — туда ведут только переходы "
+                      "(галочка «Переходы между зонами»)",
+                      "⚠ “%s” has no world stone or checkpoint to pick — only transitions lead there "
+                      "(tick “Zone transitions”)"),
     "engram_label": ("Энграмма: %s", "Engram: %s"),
     "engram_hint": ("Энграмма открывает архетип: после сохранения выбери её в игре в списке энграмм "
                     "(меню архетипа). Искать предмет, из которого её делают, не нужно.",

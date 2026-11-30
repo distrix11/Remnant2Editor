@@ -157,9 +157,10 @@ def apply(root):
     s.configure("Accent.TButton", background=RED, foreground="#fff4ec", bordercolor=RED_HI,
                 lightcolor=RED, darkcolor=RED, font=FONT_B)
     s.map("Accent.TButton",
-          background=[("pressed", RED_DK), ("active", RED_HI)],
-          lightcolor=[("active", RED_HI)], darkcolor=[("active", RED_HI)],
-          bordercolor=[("active", RED_GLOW)])
+          background=[("disabled", PANEL2), ("pressed", RED_DK), ("active", RED_HI)],
+          foreground=[("disabled", DIM)],
+          lightcolor=[("disabled", PANEL2), ("active", RED_HI)], darkcolor=[("disabled", PANEL2), ("active", RED_HI)],
+          bordercolor=[("disabled", BORDER), ("active", RED_GLOW)])
 
     # slider (archetype level)
     s.configure("Level.Horizontal.TScale", background=RED_HI, troughcolor=PANEL2, bordercolor=BORDER,

@@ -9,6 +9,7 @@ from .tab_add import AddItemTab
 from .tab_teleport import TeleportTab
 from .tab_analysis import AnalysisTab
 from .tab_raw import RawTab
+from .tab_collection import CollectionTab
 from .dialogs import DialogsMixin
 from . import anim
 
@@ -33,7 +34,8 @@ def _geometry_on_screen(geo):
     return left <= x + 60 and x + w - 60 <= left + width and top <= y and y + 40 <= top + height
 
 
-class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, TeleportTab, AnalysisTab, RawTab, DialogsMixin, tk.Tk):
+class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, TeleportTab, AnalysisTab, CollectionTab,
+          RawTab, DialogsMixin, tk.Tk):
     def __init__(self, path=None, splash=False):
         theme.register_fonts()
         # no settings.json yet = a fresh install (no "What's new" then); read before anything writes the file
@@ -227,7 +229,8 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
             tab = self.nb.index("current")
         except tk.TclError:
             return
-        entry = {2: "inv_q_entry", TAB_ADD: "cat_q_entry", TAB_TP: "tp_q_entry", TAB_RAW: "raw_q_entry"}.get(tab)
+        entry = {2: "inv_q_entry", TAB_ADD: "cat_q_entry", TAB_TP: "tp_q_entry", TAB_COL: "col_q_entry",
+                 TAB_RAW: "raw_q_entry"}.get(tab)
         w = getattr(self, entry, None) if entry else None
         if w is not None:
             w.focus_set()
@@ -370,6 +373,7 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
         self._tab_add()
         self._tab_teleport()
         self._tab_analysis()
+        self._tab_collection()
         self._tab_raw()
         self._apply_tech()
         attach_tooltips(self)
@@ -615,10 +619,15 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
         self._raw_stale = True
         if self.nb.index("current") == TAB_RAW:
             self.fill_raw()
+        self._col_stale = True
+        if self.nb.index("current") == TAB_COL:
+            self.fill_collection()
 
     def _on_tab(self, _e=None):
         if self.nb.index("current") == TAB_RAW and getattr(self, "_raw_stale", True):
             self.fill_raw()
+        if self.nb.index("current") == TAB_COL and getattr(self, "_col_stale", True):
+            self.fill_collection()
         tm = getattr(self, "tab_motion", None)
         if tm is not None and self.winfo_viewable():
             try:

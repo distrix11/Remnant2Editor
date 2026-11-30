@@ -105,9 +105,19 @@ def ic_raw(d, c):
         d.ellipse(P((9.1, y - 0.9), (10.9, y + 0.9)), fill=c)
 
 
+def ic_collection(d, c):
+    """Collection: a 2x2 grid of slots, three filled and one still empty."""
+    for i, (x, y) in enumerate(((3, 3), (11, 3), (3, 11), (11, 11))):
+        if i < 3:
+            d.rounded_rectangle(P((x, y), (x + 6, y + 6)), radius=1.4 * S, fill=c)
+        else:
+            d.rounded_rectangle(P((x + 0.6, y + 0.6), (x + 5.4, y + 5.4)), radius=1.2 * S, outline=c,
+                                width=int(1.3 * S))
+
+
 TABS = {
     "character": ic_character, "resources": ic_resources, "inventory": ic_inventory, "traits": ic_traits,
-    "add": ic_add, "teleport": ic_teleport, "analysis": ic_analysis, "raw": ic_raw,
+    "add": ic_add, "teleport": ic_teleport, "analysis": ic_analysis, "raw": ic_raw, "collection": ic_collection,
 }
 
 

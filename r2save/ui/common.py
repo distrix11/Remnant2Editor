@@ -31,8 +31,9 @@ RAW_LIMIT = 3000
 TAB_ADD = 4
 TAB_TP = 5
 TAB_AN = 6
-TAB_RAW = 7
-PROFILE_TABS = (0, 1, 2, 3, 4)
+TAB_COL = 7
+TAB_RAW = 8
+PROFILE_TABS = (0, 1, 2, 3, 4, TAB_COL)
 ALL = "__all__"
 
 _INT_TYPES = {

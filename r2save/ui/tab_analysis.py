@@ -94,22 +94,27 @@ class AnalysisTab:
         e = self._an_rows.get(sel) if sel else None
         if e is None:
             return
+        self._teleport_to_entry(self._an_world, e)
+
+    def _teleport_to_entry(self, world_slot, e):
+        """Open the Teleport tab on the zone of an analysis entry (boss, dungeon, event...) in world `world_slot`.
+        Used by World analysis and Collection."""
+        w = next((x for x in self._tp_worlds() if x.slot == world_slot), None)
         zone_id = e.zone_id
-        if zone_id is None and e.where_key:
-            w = next((x for x in self._tp_worlds() if x.slot == self._an_world), None)
-            z = next((z for z in w.zones() if z.label == e.where_key), None) if w else None
+        if zone_id is None and e.where_key and w is not None:
+            z = next((z for z in w.zones() if z.label == e.where_key), None)
             zone_id = z.id if z else None
         if zone_id is None:
             return messagebox.showinfo(TITLE, t("an_no_zone"))
         # prefer the dungeon itself when the entry names one
-        w = next((x for x in self._tp_worlds() if x.slot == self._an_world), None)
         if w is not None and e.where_key:
             z = next((z for z in w.zones() if z.label == e.where_key), None)
             if z is not None:
                 zone_id = z.id
-        self._tp_world = self._an_world
+        # clear the Teleport search first: setting it redraws the tab at once, which would use up the focus zone
+        self.tp_q.set("")
+        self._tp_world = world_slot
         self._tp_focus_zone = zone_id
-        self.tp_q.set("")          # a search on the Teleport tab would hide the zone
         self.nb.select(TAB_TP)
         self.fill_teleport()
 

@@ -176,6 +176,12 @@ class TeleportTab:
         self.tp_count.config(text=t("count_points", len(self._tp_rows)))
         if focus_iid is not None:
             self.tp_t.select(focus_iid)
+        elif self._tp_focus_zone is not None:
+            # came here from World analysis / Collection, but the zone has no stone or checkpoint to pick (the game
+            # disabled them, or only transitions lead there): say so instead of showing an unrelated list
+            z = next((z for z in w.zones() if z.id == self._tp_focus_zone), None)
+            if z is not None:
+                self.set_status(t("tp_focus_none", self._zl(z.label)), dirty=True)
         self._tp_focus_zone = None
 
     def teleport(self):
