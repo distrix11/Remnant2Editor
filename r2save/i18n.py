@@ -52,7 +52,7 @@ S = {
     "col_res": ("Ресурс", "Resource"),
     "col_qty": ("Количество", "Quantity"),
     "edit": ("Изменить…", "Edit…"),
-    "res_all_btn": ("Всем ресурсам…", "Set all…"),
+    "res_all_btn": ("Выставить всё…", "Set all…"),
     "res_all_title": ("Все ресурсы", "All resources"),
     "res_all_prompt": ("Количество для всех ресурсов\n(Corrupted Shard — не больше 10; DLC-сплавы, которых нет, "
                        "не создаются)",
