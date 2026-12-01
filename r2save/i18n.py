@@ -475,6 +475,14 @@ S = {
                   "likely after a game update (format version %s, game build %s). You can view and analyze it, "
                   "but not save it; the file will not change.\n\nPlease report it on GitHub or Nexus Mods and "
                   "attach\n%s"),
+    "ro_version": ("%s открыт только для просмотра.\n\nУ файла новая версия формата (%s, проверены: %s; сборка "
+                   "игры %s) — скорее всего, после обновления игры. Редактор ещё не проверен на ней, и правка могла "
+                   "бы попасть не в то поле. Смотреть и анализировать можно, сохранять — нет, файл не изменится.\n\n"
+                   "Проверь обновление редактора или сообщи об этом на GitHub или Nexus Mods и приложи\n%s",
+                   "%s is open read-only.\n\nThe file has a new format version (%s, tested: %s; game build %s), most "
+                   "likely after a game update. The editor has not been tested with it yet, and an edit could end "
+                   "up in the wrong field. You can view and analyze it, but not save it; the file will not "
+                   "change.\n\nCheck for an editor update, or report it on GitHub or Nexus Mods and attach\n%s"),
     "ro_status": ("⚠ %s: только просмотр (формат не поддерживается полностью)",
                   "⚠ %s: read-only (format not fully supported)"),
     "ro_edit": ("%s открыт только для просмотра: его формат после обновления игры поддерживается не полностью, "

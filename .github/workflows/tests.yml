@@ -1,0 +1,41 @@
+# Runs on every push and pull request: compiles the source and runs the tests that need no real saves
+# (a synthetic save covers the parser, writer, safe_write, backups and Doc). Real-save round trips
+# (tests/roundtrip.py, tests/edit_test.py) stay local: saves never go into the repository.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Python ${{ matrix.python }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.8", "3.12"]
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Compile
+        run: |
+          python -m compileall -q r2save Remnant2SaveEditor.pyw tools tests
+          python -m r2save --version
+          python -c "import r2save.ui.app"
+
+      - name: Tests
+        run: |
+          python tests/core_test.py
+          python tests/i18n_test.py
+          python tests/game_running_test.py
+          python tests/updates_test.py

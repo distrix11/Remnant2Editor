@@ -202,6 +202,8 @@ python -m venv .venv
 - **Verified writes.** Before writing, the result must decompress to exactly the serialized bytes and re-parse
   identically; the file is replaced atomically. On real saves, parse → write reproduces the decompressed file
   **byte for byte** (`tests/roundtrip.py`).
+- **Unknown formats stay read-only.** A file that does not reproduce byte for byte, or has a file format version
+  the editor was not tested on (after a game patch), opens read-only and is never written.
 - **No overwriting fresh progress.** If the game rewrote a file after the editor opened it, saving is refused
   and the editor offers to reload. With no pending edits it re-reads changed files when the window regains focus.
 - **Undo.** Every edit can be undone; **Changes (N)** lists pending edits and saving shows the list for confirmation.
@@ -317,7 +319,7 @@ r2save/whatsnew.py       "What's new" notes shown once after an update (add an e
 r2save/cli.py            command line         r2save/__init__.py  version
 r2save/data/             db.json, names.json (+ their licenses)
 r2save/assets/           own icons and emblem, Montserrat font
-tests/                   roundtrip.py, edit_test.py, dump.py
+tests/                   core_test.py, i18n_test.py, ... (CI, no saves); roundtrip.py, edit_test.py (real saves)
 tools/make_icons.py      regenerates the icons (needs Pillow)
 tools/make_nexus_preview.py  Nexus header / main image and docs/header.png (needs Pillow)
 ```
@@ -327,6 +329,7 @@ tools/make_nexus_preview.py  Nexus header / main image and docs/header.png (need
 ### Development
 
 ```bat
+python tests\core_test.py && python tests\i18n_test.py                              :: no saves needed, also run in CI
 python tests\roundtrip.py "<save folder>\profile.sav" "<save folder>\save_0.sav"   :: read-only
 python tests\edit_test.py "<save folder>\profile.sav" "%TEMP%\r2test"               :: edits a copy
 pip install pillow && python tools\make_icons.py                                    :: rebuild icons
@@ -342,6 +345,14 @@ on Windows, zips it, builds the script package (`tools/make_script_package.py`, 
 with this changelog as notes.
 
 ## Changelog
+
+**1.6.1**
+- A save with a file format version the editor was not tested on (for example after a game patch) opens
+  read-only with an explanation, even if it reproduces byte for byte: an edit could otherwise land in a field
+  that now means something else.
+- Tests run in CI on every push (Python 3.8 and 3.12): a synthetic save built in code covers the parser, writer,
+  compression, safe writes, backups, undo and the "game saved in the meantime" check; UI strings are checked for
+  both languages.
 
 **1.6.0**
 - New **Collection** tab: every collectable item of the game (800: weapons, mods, mutators, rings, amulets, relics,

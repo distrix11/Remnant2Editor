@@ -5,6 +5,16 @@ lists of lines.
 """
 
 NOTES = {
+    "1.6.1": (
+        [
+            "Защита от обновлений игры: если у сохранения новая версия формата, редактор откроет его только для "
+            "просмотра и ничего не запишет, пока не будет проверен на ней.",
+        ],
+        [
+            "Protection against game updates: a save with a new format version opens read-only, and the editor "
+            "writes nothing to it until it has been tested with that version.",
+        ],
+    ),
     "1.6.0": (
         [
             "Новая вкладка «Коллекция»: всё, что можно собрать в игре (800 предметов), и сколько у тебя уже есть — "

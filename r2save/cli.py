@@ -202,9 +202,11 @@ def cmd_verify(args):
     for f in args.sav:
         with open(f, "rb") as fh:
             buf = decompress(fh.read())
-        same = SaveFile.from_buffer(buf).to_buffer() == buf
-        ok &= same
-        print("%s  %s" % ("OK  " if same else "FAIL", f))
+        sf = SaveFile.from_buffer(buf)
+        same = sf.to_buffer() == buf
+        ok &= same and sf.known_version
+        note = "" if sf.known_version else "  (untested file format version %s)" % sf.version
+        print("%s  %s%s" % ("OK  " if same else "FAIL", f, note))
     sys.exit(0 if ok else 1)
 
 

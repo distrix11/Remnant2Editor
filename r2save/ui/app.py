@@ -520,7 +520,11 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
             if d is not None and d.read_only:
                 version, build = peek_header(d.path)
                 self.set_status(t("ro_status", d.name), dirty=True)
-                messagebox.showinfo(TITLE, t("ro_format", d.name, version, build, LOG_HINT))
+                if d.sf is not None and not d.sf.known_version:
+                    messagebox.showinfo(TITLE, t("ro_version", d.name, d.sf.version,
+                                                 ", ".join(map(str, KNOWN_FILE_VERSIONS)), build, LOG_HINT))
+                else:
+                    messagebox.showinfo(TITLE, t("ro_format", d.name, version, build, LOG_HINT))
 
     def _load_world_for(self, char):
         """Open save_<slot>.sav next to profile.sav (teleport, analysis)."""

@@ -1180,15 +1180,22 @@ class SaveFile:
     def load_checked(cls, path):
         """Load and test that the parser understands the whole file: writing it back unchanged must give the
         same bytes. Returns (SaveFile, exact). exact=False means an unknown format detail (e.g. after a game
-        patch); such a file must not be saved."""
+        patch); such a file must not be saved. A file format version the editor was never tested on is not exact
+        either: it may round-trip and still mean something else in a field the editor changes."""
         with open(path, "rb") as f:
             buf = decompress(f.read())
         sf = cls.from_buffer(buf)
+        if not sf.known_version:
+            return sf, False
         try:
             exact = sf.to_buffer() == buf
         except Exception:
             exact = False
         return sf, exact
+
+    @property
+    def known_version(self):
+        return self.version in KNOWN_FILE_VERSIONS
 
     def to_buffer(self):
         w = Writer()
