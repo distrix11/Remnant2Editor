@@ -215,7 +215,7 @@ python -m venv .venv
 |---|---|
 | Archetype XP (0 → level 10), level slider | ✅ |
 | Resource amounts, creating a missing resource from scratch | ✅ |
-| Weapon upgrade level (power / item level recalculated by the game) | ✅ |
+| Weapon upgrade level (power / item level recalculated by the game), also many at once (*Upgrade to max…*) | ✅ |
 | Teleport to world stones and checkpoints you have discovered | ✅ |
 | Teleport to a checkpoint of an unexplored zone | ✅ |
 | Teleport to an **undiscovered world stone** | ⚠️ mixed: Mournful Promenade (zone already visited) → black screen; The Great Hall (zone not visited) → worked. The editor warns before it |
