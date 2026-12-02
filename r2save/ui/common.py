@@ -67,14 +67,14 @@ class Table(ttk.Frame):
     `height` is the number of rows the table asks for; the tables expand anyway, so a small value keeps the notes
     and buttons below them visible in a small window."""
 
-    def __init__(self, master, columns, widths, height=4, tree=None):
+    def __init__(self, master, columns, widths, height=4, tree=None, multi=False):
         super().__init__(master)
         self._pending = None
         self._sort = None        # (column, reverse) of the last header click, re-applied after a refill
         cols = [c for c, _ in columns]
         self._cols = cols
         self.tv = ttk.Treeview(self, columns=cols, show="tree headings" if tree else "headings",
-                               height=height, selectmode="browse")
+                               height=height, selectmode="extended" if multi else "browse")
         if tree:
             label, w = tree
             self.tv.heading("#0", text=label)
@@ -98,13 +98,12 @@ class Table(ttk.Frame):
     def clear(self):
         tv = self.tv
         if self._pending is None:
-            sel = tv.selection()
-            key = None
-            if sel:
-                it = tv.item(sel[0])
-                key = (sel[0], it.get("text"), tuple(it.get("values") or ())[:1])
+            keys = []
+            for iid in tv.selection():
+                it = tv.item(iid)
+                keys.append((iid, it.get("text"), tuple(it.get("values") or ())[:1]))
             opened = [i for i in tv.get_children() if tv.item(i, "open")]
-            self._pending = (key, tv.yview()[0], len(tv.get_children()), opened)
+            self._pending = (keys, tv.yview()[0], len(tv.get_children()), opened)
             self.after_idle(self._restore)
         tv.delete(*tv.get_children())
 
@@ -112,7 +111,7 @@ class Table(ttk.Frame):
         """After a refill: sort order, expanded rows, selection and scroll position as they were before clear()."""
         if self._pending is None or not self.winfo_exists():
             return
-        key, top, count, opened = self._pending
+        keys, top, count, opened = self._pending
         self._pending = None
         tv = self.tv
         if self._sort is not None:
@@ -122,11 +121,15 @@ class Table(ttk.Frame):
                 tv.item(i, open=True)
         if tv.selection():          # the tab selected a row itself (e.g. "Teleport to this zone")
             return
-        if key is not None and tv.exists(key[0]):
-            it = tv.item(key[0])
-            # the same iid may be another row after a new search: keep it only if it shows the same thing
-            if (it.get("text"), tuple(it.get("values") or ())[:1]) == key[1:]:
-                tv.selection_set(key[0])
+        keep = []
+        for key in keys:
+            if tv.exists(key[0]):
+                it = tv.item(key[0])
+                # the same iid may be another row after a new search: keep it only if it shows the same thing
+                if (it.get("text"), tuple(it.get("values") or ())[:1]) == key[1:]:
+                    keep.append(key[0])
+        if keep:
+            tv.selection_set(keep)
         if len(tv.get_children()) == count:
             tv.yview_moveto(top)
         elif tv.selection():
@@ -143,6 +146,10 @@ class Table(ttk.Frame):
     def selected(self):
         s = self.tv.selection()
         return s[0] if s else None
+
+    def selected_all(self):
+        """All selected rows (several when the table was made with multi=True), in display order."""
+        return list(self.tv.selection())
 
     def select(self, iid):
         iid = str(iid)
@@ -231,7 +238,7 @@ class Tooltip:
 TOOLTIPS = {
     "open": "tip_open", "reload": "tip_reload", "save": "tip_save", "undo": "tip_undo", "backups": "tip_backups",
     "set_xp": "tip_set_xp", "max_level": "tip_max_level", "edit": "tip_res_edit", "res_all_btn": "tip_res_all",
-    "qty_btn": "tip_qty", "level_btn": "tip_level", "del_btn": "tip_del", "qi_btn": "tip_qi",
+    "qty_btn": "tip_qty", "level_btn": "tip_level", "inv_max_btn": "tip_inv_max", "del_btn": "tip_del", "qi_btn": "tip_qi",
     "trait_level_btn": "tip_trait_level", "trait_add_btn": "tip_trait_add",
     "add_selected": "tip_add_selected", "add_set": "tip_add_set", "remove_selected": "tip_remove_selected",
     "tp_btn": "tip_tp", "stone_open_btn": "tip_stone_open", "stone_open_all_btn": "tip_stone_open_all",

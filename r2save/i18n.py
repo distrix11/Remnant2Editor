@@ -86,6 +86,24 @@ S = {
     "cat_SurvivorPack": ("Набор выжившего", "Survivor Pack"),
     "qty_btn": ("Количество…", "Quantity…"),
     "level_btn": ("Уровень улучшения…", "Upgrade level…"),
+    "inv_max_btn": ("Улучшить до максимума…", "Upgrade to max…"),
+    "inv_n_selected": ("Выбрано предметов: %d. «Улучшить до максимума…» применится к ним.",
+                       "%d items selected. \"Upgrade to max…\" applies to them."),
+    "inv_one_only": ("Эта кнопка меняет один предмет — выбери одну строку.\n\nНесколько предметов сразу можно "
+                     "улучшить кнопкой «Улучшить до максимума…».",
+                     "This button changes one item: select a single row.\n\nSeveral items at once can be "
+                     "upgraded with \"Upgrade to max…\"."),
+    "max_confirm_sel": ("Улучшить до максимума выбранные предметы (%d)?", "Upgrade the selected items to max (%d)?"),
+    "max_confirm_all": ("Улучшить до максимума все предметы в списке (%d)?\n(Чтобы улучшить только некоторые, "
+                        "выдели их через Ctrl/Shift+клик.)",
+                        "Upgrade all items in the list to max (%d)?\n(To upgrade only some, select them with "
+                        "Ctrl/Shift+click.)"),
+    "max_more": ("… и ещё %d", "… and %d more"),
+    "max_skipped": ("Не меняются (игровой максимум для них неизвестен): %d.",
+                    "Left unchanged (their in-game maximum is unknown): %d."),
+    "max_none": ("Нечего улучшать: всё уже на максимуме, или максимум для этих предметов неизвестен.",
+                 "Nothing to upgrade: everything is at max already, or the maximum of these items is unknown."),
+    "max_change": ("Улучшено до максимума: %d предм.", "Upgraded to max: %d items"),
     # traits
     "col_trait": ("Трейт", "Trait"),
     "col_kind": ("Вид", "Kind"),
@@ -347,6 +365,12 @@ S = {
     "tip_res_edit": ("Изменить выбранное значение", "Change the selected value"),
     "tip_res_all": ("Одно количество всем ресурсам одной правкой", "One quantity for every resource in one change"),
     "tip_qty": ("Количество выбранного предмета", "Quantity of the selected item"),
+    "tip_inv_max": ("Выделенные предметы (Ctrl/Shift+клик) или, если выделено не больше одного, все в списке — "
+                    "до игрового максимума: оружие +20 (оружие боссов +10), мутаторы +10. Одна правка, Ctrl+Z "
+                    "отменяет всё сразу",
+                    "The selected items (Ctrl/Shift+click) or, with one or none selected, everything in the list, "
+                    "to the in-game maximum: weapons +20 (boss weapons +10), mutators +10. One change, Ctrl+Z "
+                    "undoes all of it"),
     "tip_level": ("Уровень улучшения оружия, мутатора или фрагмента (до игрового максимума)",
                   "Upgrade level of a weapon, mutator or fragment (up to the game's maximum)"),
     "tip_del": ("Удалить предмет (Delete). Надетое, вставленное и назначенное в радиальное меню не удаляется.",

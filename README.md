@@ -24,7 +24,7 @@ Pure Python · no dependencies · dark Remnant-style GUI + CLI · English / Ру
 |---|---|
 | **Character** | Archetype level with a 0–10 slider (the editor sets the XP each level needs; exact XP still possible) and a "max level" button, overview of power level, trait rank and trait points |
 | **Resources** | Scrap, Lumenite, Relic Dust, irons, Blood Moon Essence, DLC alloys… Creates missing resources; **Set all** gives every resource one quantity at once |
-| **Inventory** | Searchable list with categories; stack quantity and upgrade level of weapons, mutators and relic fragments — capped at the game's maximum (**+10 for special / boss weapons**, +20 for standard weapons, 10 for mutators), shown as `+7 / 10`; **delete** rings, amulets, armor, mutators, consumables and materials (refuses anything equipped, attached to a weapon or bound to the radial menu) |
+| **Inventory** | Searchable list with categories; stack quantity and upgrade level of weapons, mutators and relic fragments — capped at the game's maximum (**+10 for special / boss weapons**, +20 for standard weapons, 10 for mutators), shown as `+7 / 10`; **Upgrade to max…** for the selected items or the whole list at once; **delete** rings, amulets, armor, mutators, consumables and materials (refuses anything equipped, attached to a weapon or bound to the radial menu) |
 | **Quest items** | List the quest items each world keeps in `save_N.sav` (keys, coins…); duplicate Crimson King Coins |
 | **Traits** | Trait levels with a live budget: points spent vs. available, a warning before you overspend and again on save. **Add trait** unlocks traits you don't have yet (e.g. the co-op trait Leech), with where to get them in game |
 | **Add item** | Catalog of ~680 rings, amulets, armor, relics, engrams, mutators, consumables and materials by name, with "where to get it in game" |
@@ -347,6 +347,10 @@ with this changelog as notes.
 ## Changelog
 
 **1.6.1**
+- Inventory: **Upgrade to max…** raises weapons (+20, boss weapons +10) and mutators (+10) to the in-game maximum
+  in one undoable change, for the selected rows (the table now allows Ctrl/Shift+click multi-select) or, with one
+  or none selected, for everything the list shows. It lists what will change first; levels only go up, and items
+  whose maximum is unknown are left alone.
 - A save with a file format version the editor was not tested on (for example after a game patch) opens
   read-only with an explanation, even if it reproduces byte for byte: an edit could otherwise land in a field
   that now means something else.

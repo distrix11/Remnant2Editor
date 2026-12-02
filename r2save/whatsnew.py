@@ -7,10 +7,14 @@ lists of lines.
 NOTES = {
     "1.6.1": (
         [
+            "Инвентарь: кнопка «Улучшить до максимума…» — оружие и мутаторы до игрового максимума за раз. "
+            "Работает с выделенными предметами (Ctrl/Shift+клик) или со всем списком; Ctrl+Z отменяет всё сразу.",
             "Защита от обновлений игры: если у сохранения новая версия формата, редактор откроет его только для "
             "просмотра и ничего не запишет, пока не будет проверен на ней.",
         ],
         [
+            "Inventory: \"Upgrade to max…\" upgrades weapons and mutators to the in-game maximum at once, for the "
+            "selected items (Ctrl/Shift+click) or the whole list; Ctrl+Z undoes all of it.",
             "Protection against game updates: a save with a new format version opens read-only, and the editor "
             "writes nothing to it until it has been tested with that version.",
         ],
