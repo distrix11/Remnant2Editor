@@ -403,8 +403,29 @@ class DialogsMixin:
                            next(x for x in next(y for y in self.ws.worlds() if y.slot == slot).quest_items()
                                 if x.id == qid), n))
             fill()
+
+        def add_pin():
+            """Add a quest item (ADDABLE_QUEST_ITEMS: the Override Pin) to the world of the selected row, or to
+            the active world when nothing is selected."""
+            from ..world import ADDABLE_QUEST_ITEMS
+            sel = tbl.selected()
+            worlds = self.ws.worlds()
+            slot = rows[sel][0] if sel in rows else self.ws.active_slot
+            w = next((x for x in worlds if x.slot == slot), None) or (worlds[0] if worlds else None)
+            if w is None:
+                return messagebox.showinfo(TITLE, t("qi_no_world"), parent=win)
+            e = db().by_id_ci(ADDABLE_QUEST_ITEMS[0])
+            name, path, wslot = db().item_name(e), e["ProfileId"], w.slot
+            if any(q.path.lower() == path.lower() for q in w.quest_items()):
+                return messagebox.showinfo(TITLE, t("qi_add_have", name, self._world_name(w)), parent=win)
+            if not messagebox.askyesno(TITLE, t("qi_add_confirm", name, self._world_name(w)), parent=win):
+                return
+            self._edit(self.wd, t("qi_added", name, self._world_name(w)),
+                       lambda: next(x for x in self.ws.worlds() if x.slot == wslot).add_quest_item(path))
+            fill()
         fill()
         b = ttk.Frame(win.body)
         b.pack(fill="x", pady=(10, 0))
         ttk.Button(b, text=t("qi_dup_btn"), command=duplicate).pack(side="left")
+        ttk.Button(b, text=t("qi_add_btn"), command=add_pin).pack(side="left", padx=(6, 0))
         ttk.Button(b, text=t("close"), style="Accent.TButton", command=win.destroy).pack(side="right")

@@ -5,7 +5,7 @@ from collections import OrderedDict
 from .itemdb import db, ADD_RULES, world_label
 from .analyzer import analyze
 
-# Kinds tracked, in display order. Weapons, mods and fragments are tracked but cannot be added by the editor.
+# Kinds tracked, in display order. Mods and fragments are tracked but cannot be added by the editor.
 TYPES = ("weapon", "mod", "mutator", "ring", "amulet", "relic", "fragment", "armor", "trait", "engram")
 
 
@@ -39,7 +39,7 @@ class CItem:
 
     @property
     def addable(self):
-        """The editor can add it: catalog kinds and traits (weapons, mods, fragments need extra data)."""
+        """The editor can add it: catalog kinds (weapons included) and traits (mods and fragments need extra data)."""
         if self.type == "trait":
             from .profile import trait_kind
             return trait_kind(self.path) in ("trait", "archetype_trait")

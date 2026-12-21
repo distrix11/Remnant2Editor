@@ -25,9 +25,9 @@ Pure Python · no dependencies · dark Remnant-style GUI + CLI · English / Ру
 | **Character** | Archetype level with a 0–10 slider (the editor sets the XP each level needs; exact XP still possible) and a "max level" button, overview of power level, trait rank and trait points |
 | **Resources** | Scrap, Lumenite, Relic Dust, irons, Blood Moon Essence, DLC alloys… Creates missing resources; **Set all** gives every resource one quantity at once |
 | **Inventory** | Searchable list with categories; stack quantity and upgrade level of weapons, mutators and relic fragments — capped at the game's maximum (**+10 for special / boss weapons**, +20 for standard weapons, 10 for mutators), shown as `+7 / 10`; **Upgrade to max…** for the selected items or the whole list at once; **delete** rings, amulets, armor, mutators, consumables and materials (refuses anything equipped, attached to a weapon or bound to the radial menu) |
-| **Quest items** | List the quest items each world keeps in `save_N.sav` (keys, coins…); duplicate Crimson King Coins |
+| **Quest items** | List the quest items each world keeps in `save_N.sav` (keys, coins…); duplicate Crimson King Coins; add the **Override Pin** (N'Erud) to a world that lacks it |
 | **Traits** | Trait levels with a live budget: points spent vs. available, a warning before you overspend and again on save. **Add trait** unlocks traits you don't have yet (e.g. the co-op trait Leech), with where to get them in game |
-| **Add item** | Catalog of ~680 rings, amulets, armor, relics, engrams, mutators, consumables and materials by name, with "where to get it in game" |
+| **Add item** | Catalog of ~790 weapons, rings, amulets, armor, relics, engrams, mutators, consumables and materials by name, with "where to get it in game" |
 | **Teleport** | Pick where the game spawns you on the next load: world stones and checkpoints of the campaign or adventure, with the game's own world stone names (*World stone · Mournful Promenade*) and readable checkpoints (*Checkpoint · end*); search by zone or point. **Map** view: a diagram of the zones joined by their transitions, with clickable stones and checkpoints |
 | **Open world stones** | Activate a world stone (or all stones of a world) so it appears in the in-game travel menu without walking there |
 | **Blood Moon** | Make the game roll a Blood Moon on the next zone load, then reset the chance afterwards |
@@ -221,9 +221,11 @@ python -m venv .venv
 | Teleport to an **undiscovered world stone** | ⚠️ mixed: Mournful Promenade (zone already visited) → black screen; The Great Hall (zone not visited) → worked. The editor warns before it |
 | Opening world stones (travel menu) | ✅ all stones of an Awakened King roll appeared and worked; travelling straight to the One True King and killing him completed the story quest |
 | Duplicating Crimson King Coins | ✅ 1 coin → 3, the Red Prince accepted the tribute and *Succession* unlocked |
+| Adding the Override Pin | ✅ added to the campaign, fed to the Nightweaver's Web in The Tormented Asylum, *Tormented Heart* received |
 | Teleporting while the game sits in the main menu | ❌ doesn't work — close the game completely |
 | Summon Blood Moon | ✅ |
 | Adding catalog items | ✅ an amulet (*Echo of the Forest*, it opened the Trinity Crossbow room), a ring, an armor piece (gloves), a mutator, a consumable and a whole armor set (*Add whole set*) were added from the catalog and showed up in the game (materials not tried separately) |
+| Adding weapons | ✅ a melee weapon (*Royal Broadsword*), a long gun (*Crossbow*) and a boss weapon with its built-in mod (*Enigma* with *Chaos Driver*) were added, equipped and used in game |
 | Trait levels | ✅ changed and checked in game |
 | Adding (unlocking) a trait | ✅ Leech was added, showed up in the trait menu and stayed after the game saved (archetype traits not tried) |
 | Deleting items | ✅ a ring was deleted and the game loaded normally (other item types not tried) |
@@ -345,6 +347,15 @@ on Windows, zips it, builds the script package (`tools/make_script_package.py`, 
 with this changelog as notes.
 
 ## Changelog
+
+**1.7.0**
+- **Weapons can be added**: all 112 weapons are in the **Add item** catalog (type *Weapon*) and can be added from
+  the **Collection** tab. They are stored exactly like the game stores a new weapon: melee weapons as a plain
+  entry, guns with a full clip, and boss weapons together with their built-in mod (for example *Enigma* with
+  *Chaos Driver*). Added at +0; upgrade them in game or with **Upgrade to max…**.
+- **Quest items → Add Override Pin…** puts the N'Erud Override Pin into the selected world's quest inventory
+  (for the Sha'Hala terminal, the Nightweaver's Web or Spark's trade), shaped like the entries the game writes.
+  Refused when the world already holds one; other quest items stay non-addable until each is checked in game.
 
 **1.6.1**
 - Inventory: **Upgrade to max…** raises weapons (+20, boss weapons +10) and mutators (+10) to the in-game maximum

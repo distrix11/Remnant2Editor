@@ -5,6 +5,18 @@ lists of lines.
 """
 
 NOTES = {
+    "1.7.0": (
+        [
+            "Теперь можно добавлять оружие: все 112 видов есть в каталоге «Добавить предмет» (тип «Оружие») "
+            "и во вкладке «Коллекция». Оружие боссов добавляется сразу со встроенным модом.",
+            "Квестовые предметы: можно добавить Override Pin в мир, где его нет (Инвентарь → «Квестовые предметы…»).",
+        ],
+        [
+            "Weapons can be added now: all 112 are in the Add item catalog (type Weapon) and in the Collection tab. "
+            "Boss weapons come with their built-in mod.",
+            "Quest items: the Override Pin can be added to a world that lacks it (Inventory → Quest items…).",
+        ],
+    ),
     "1.6.1": (
         [
             "Инвентарь: кнопка «Улучшить до максимума…» — оружие и мутаторы до игрового максимума за раз. "

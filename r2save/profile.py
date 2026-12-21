@@ -3,7 +3,7 @@ import re
 
 from .nav import walk, _walk_bag
 from .core import (SaveFile, SaveData, UObject, PropertyBag, Property, FName, ObjectRef,
-                   ByteProp, SaveFormatError)
+                   ByteProp, StructProp, ArrayStructProp, SaveFormatError)
 
 SCRIPT = "/Script/GunfireRuntime."
 
@@ -414,7 +414,15 @@ class Character:
 
     def add_item(self, path, quantity=None, instance_type="ItemInstanceData"):
         """Add a brand-new inventory entry. For materials use ItemInstanceData + quantity,
-        for rings/amulets EquipmentInstanceData without quantity."""
+        for rings/amulets EquipmentInstanceData without quantity. A weapon (by its path, or instance_type
+        "weapon" from ADD_RULES) always gets the weapon shape from add_weapon, whatever instance_type says."""
+        from .itemdb import db
+        e = db().by_path.get((path or "").lower())
+        if instance_type == "weapon" or (e is not None and e.get("Type") == "weapon"):
+            return self.add_weapon(path)
+        return self._add_entry(path, quantity, instance_type)
+
+    def _add_entry(self, path, quantity, instance_type):
         if self.find_item(path) is not None:
             raise ValueError("item already in inventory")
         if not path.startswith("/Game/") or "." not in path:
@@ -517,6 +525,78 @@ class Character:
                 del items[i]
                 return
         raise ValueError("item is not in this inventory")
+
+    # Weapons are stored like the game stores a freshly crafted / picked up one (checked on real saves):
+    #   melee:  EquipmentInstanceData with no properties
+    #   ranged: RangedWeaponInstanceData with AmmoInClip = 10000 (the game's "full clip" value)
+    #   ranged with a built-in mod (boss weapons, e.g. Nightfall): also Mods = [the built-in mod in slot 0,
+    #   ModItemID -1, ModLevel 1], the mod being part of the weapon rather than a separate inventory item.
+    FULL_CLIP = 10000
+
+    def _bp_index(self, path):
+        """Object-table index of a was-loaded reference to a blueprint path (added if missing)."""
+        sd = self.sd
+        idx = next((o.object_index for o in sd.objects if o.was_loaded and o.path == path), None)
+        if idx is None:
+            o = UObject()
+            o.was_loaded = 1
+            o.path = path
+            idx = sd.add_object(o)
+        return idx
+
+    def _builtin_mods_prop(self, mod_path):
+        sd = self.sd
+        none = sd.fname("None")
+        slot = self.make_byte("ModSlot", 0)
+        level = self.make_byte("ModLevel", 1)
+        empty = Property(sd.fname("InstanceData"), sd.fname("ObjectProperty"), ObjectRef(-1, sd.objects),
+                         size=4, index=0, pg=b"\0")
+        elem = PropertyBag([slot, self.make_ref("Mod", self._bp_index(mod_path)), self.make_int("ModItemID", -1),
+                            level, self.make_bool("HasSavedInstanceData", False), empty], terminator=none)
+        arr = ArrayStructProp()
+        arr.outer_type = sd.fname("StructProperty")
+        arr.pg = b"\0"
+        arr.name_index = sd.fname("Mods").index
+        arr.type_index = sd.fname("StructProperty").index
+        arr.size = 0
+        arr.index = 0
+        arr.struct_type = sd.fname("EquipmentModData")
+        arr.guid = b"\0" * 16
+        arr.inner_pg = b"\0"
+        arr.items = [elem]
+        inner = PropertyBag([Property(sd.fname("Mods"), sd.fname("ArrayProperty"), arr, size=0, index=0, pg=None)],
+                            terminator=none)
+        sp = StructProp()
+        sp.type = sd.fname("EquipmentMods")
+        sp.guid = b"\0" * 16
+        sp.pg = b"\0"
+        sp.value = inner
+        return Property(sd.fname("Mods"), sd.fname("StructProperty"), sp, size=0, index=0, pg=None)
+
+    def add_weapon(self, path):
+        """Add a weapon at +0, shaped like the game's own entries (see above). Returns the new Item."""
+        from .itemdb import db
+        d = db()
+        e = d.by_path.get(path.lower())
+        if e is None or e.get("Type") != "weapon":
+            raise ValueError("not a known weapon: %s" % path)
+        sub = e.get("Subtype")
+        if sub == "Melee Weapon":
+            return self._add_entry(e["ProfileId"], None, "EquipmentInstanceData")
+        if sub not in ("Long Gun", "Hand Gun"):
+            raise ValueError("unknown weapon kind %r" % sub)
+        mod_path = None
+        if e.get("WeaponOrMod"):
+            m = d.by_id_ci(e["WeaponOrMod"])
+            if m is None or not m.get("ProfileId"):
+                raise ValueError("built-in mod %s of %s is not in the item database" % (e["WeaponOrMod"], e["Id"]))
+            mod_path = m["ProfileId"]
+        it = self._add_entry(e["ProfileId"], None, "RangedWeaponInstanceData")
+        props = it.instance.props.props
+        props.append(self.make_int("AmmoInClip", self.FULL_CLIP))
+        if mod_path:
+            props.append(self._builtin_mods_prop(mod_path))
+        return it
 
     def set_currency(self, path, qty):
         it = self.find_item(path)

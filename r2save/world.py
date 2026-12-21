@@ -231,6 +231,10 @@ class QuestItem:
 # Keys and story items are left alone (duplicates could confuse quest scripts).
 DUPLICABLE_QUEST_ITEMS = ("Quest_Item_CrimsonKingCoin",)
 
+# Quest items the editor may add to a world that lacks one (db Id). Only items checked in game: each is
+# consumed by an NPC or an object and does not move a quest forward by itself.
+ADDABLE_QUEST_ITEMS = ("Quest_Item_Core_OverridePin",)
+
 
 class World:
     """A root quest: the campaign or one adventure."""
@@ -408,6 +412,57 @@ class World:
             items.items.append(entry)
             out.append(QuestItem(self, entry))
         return out
+
+    def add_quest_item(self, path):
+        """Put a quest item (ADDABLE_QUEST_ITEMS) into this world's quest inventory, shaped like the entries the
+        game writes there: ID, ItemBP, New, Favorited, Hidden, EquipmentSlotIndex -1 and an empty
+        ItemInstanceData. Refuses when the world already holds one. Returns the new QuestItem."""
+        from .itemdb import db
+        e = db().by_path.get((path or "").lower())
+        if e is None or e["Id"] not in ADDABLE_QUEST_ITEMS:
+            raise ValueError("this quest item can not be added: %s" % path)
+        path = e["ProfileId"]
+        sd, inv = self._quest_inventory()
+        if sd is None or inv is None or inv.get("Items") is None:
+            raise ValueError("quest inventory not found")
+        if any(q.path.lower() == path.lower() for q in self.quest_items()):
+            raise ValueError("%s is already in this world" % db().item_name(e))
+        bp = next((o.object_index for o in sd.objects if o.was_loaded and o.path == path), None)
+        if bp is None:
+            o = UObject()
+            o.was_loaded = 1
+            o.path = path
+            bp = sd.add_object(o)
+        nums = [o.name.number for o in sd.objects
+                if not o.was_loaded and o.name is not None and o.name.number is not None]
+        inst = UObject()
+        inst.was_loaded = 0
+        inst.path = "/Script/GunfireRuntime.ItemInstanceData"
+        inst.name = sd.fname("ItemInstanceData", (min(nums) - 1) if nums else None)
+        inst.outer_id = 0
+        inst.props = PropertyBag(terminator=sd.fname("None"))
+        inst.extra = b"\0\0\0\0"
+        inst.is_actor = 0
+        inst_index = sd.add_object(inst)
+        items = inv["Items"].value
+        idgen = inv.get("IDGen")
+        new_id = max([x["ID"].value for x in items.items] + [idgen.value if idgen is not None else 0]) + 1
+        if idgen is not None:
+            idgen.value = new_id
+
+        def prop(name, typ, value, size):
+            return Property(sd.fname(name), sd.fname(typ), value, size=size, index=0, pg=b"\0")
+        entry = PropertyBag([
+            prop("ID", "IntProperty", new_id, 4),
+            prop("ItemBP", "ObjectProperty", ObjectRef(bp, sd.objects), 4),
+            prop("New", "BoolProperty", 1, 0),
+            prop("Favorited", "BoolProperty", 0, 0),
+            prop("Hidden", "BoolProperty", 0, 0),
+            prop("EquipmentSlotIndex", "IntProperty", -1, 4),
+            prop("InstanceData", "ObjectProperty", ObjectRef(inst_index, sd.objects), 4),
+        ], terminator=sd.fname("None"))
+        items.items.append(entry)
+        return QuestItem(self, entry)
 
     def stones(self):
         """All world stones of this world (enabled ones)."""

@@ -344,9 +344,10 @@ S = {
     "already_have": ("%s уже есть в инвентаре — количество меняется во вкладке «Инвентарь»",
                      "%s is already in the inventory — change the quantity in the «Inventory» tab"),
     "pick_item": ("Выбери предмет в таблице", "Select an item in the table"),
-    "catalog_note": ("Оружие, моды, фрагменты реликвий и навыки отсюда не добавляются — игре нужны для них "
-                     "дополнительные данные.", "Weapons, mods, relic fragments and skills can't be added here — "
-                     "the game needs extra data for them."),
+    "catalog_note": ("Оружие добавляется на +0, у оружия боссов — сразу со встроенным модом. Моды, фрагменты "
+                     "реликвий и навыки отсюда не добавляются — игре нужны для них дополнительные данные.",
+                     "Weapons are added at +0, boss weapons with their built-in mod. Mods, relic fragments and "
+                     "skills can't be added here — the game needs extra data for them."),
     "itype_ring": ("Кольцо", "Ring"), "itype_amulet": ("Амулет", "Amulet"), "itype_armor": ("Броня", "Armor"),
     "itype_relic": ("Реликвия", "Relic"), "itype_engram": ("Энграмма", "Engram"),
     "itype_consumable": ("Расходник", "Consumable"), "itype_concoction": ("Настойка", "Concoction"),
@@ -476,6 +477,17 @@ S = {
                    "“%s” can't be duplicated: copies of quest keys and story items could break the quest."),
     "qi_copies": ("Сколько копий добавить?", "How many copies to add?"),
     "qi_dup_btn": ("Дублировать…", "Duplicate…"),
+    "qi_add_btn": ("Добавить Override Pin…", "Add Override Pin…"),
+    "qi_add_confirm": ("Добавить «%s» в мир «%s»?\n\nЭкспериментально. Пин нужен на N'Erud: вставить в терминал "
+                       "перед боем с Sha'Hala, скормить паутине Nightweaver в The Tormented Asylum или отдать Spark "
+                       "в Ward 13. Если квест уже пройден другим путём, игра может его не принять.\n\n"
+                       "(Мир берётся из выбранной строки, без выбора — активный.)",
+                       "Add \"%s\" to the world \"%s\"?\n\nExperimental. The pin is used on N'Erud: in the terminal "
+                       "before the Sha'Hala fight, fed to the Nightweaver's Web in The Tormented Asylum, or given to "
+                       "Spark in Ward 13. If that quest was already finished another way, the game may not accept "
+                       "it.\n\n(The world of the selected row is used, the active world if none is selected.)"),
+    "qi_add_have": ("«%s» уже есть в мире «%s».", "\"%s\" is already in the world \"%s\"."),
+    "qi_added": ("%s добавлен в мир «%s»", "%s added to the world \"%s\""),
     "qi_done": ("%s: +%d", "%s: +%d"),
     # unreadable / unknown save format (e.g. after a game update)
     "err_corrupt": ("Файл %s повреждён или ещё записывается игрой: не сошлась контрольная сумма.\n\n"

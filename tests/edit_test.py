@@ -64,6 +64,25 @@ except ValueError:
 spent, avail = ch.trait_budget()
 print("trait budget", spent, "/", avail)
 
+# weapons: one of each shape the character does not own yet (melee, plain ranged, ranged with a built-in mod)
+from r2save.itemdb import db  # noqa: E402
+owned = {(i.path or "").lower() for i in ch.items()}
+free = [e for e in db().entries if e.get("Type") == "weapon" and e["ProfileId"].lower() not in owned]
+picks = {}
+for e in free:
+    kind = "melee" if e.get("Subtype") == "Melee Weapon" else ("builtin" if e.get("WeaponOrMod") else "ranged")
+    picks.setdefault(kind, e)
+new_weapons = {}
+for kind, e in picks.items():
+    it = ch.add_item(e["ProfileId"], None, "EquipmentInstanceData")   # wrong kind on purpose: weapons get their own shape
+    new_weapons[kind] = e
+    print("added weapon (%s): %s" % (kind, it.name))
+try:
+    ch.add_weapon(next(iter(picks.values()))["ProfileId"])
+    raise AssertionError("a weapon was added twice")
+except ValueError:
+    pass
+
 bak = safe_write(prof.sf, path, check_game=False)
 print("backup", bak)
 
@@ -78,6 +97,21 @@ assert ch2.find_item(weapon.path).level == 2
 assert [a for a in ch2.archetypes() if a.path == arch.path][0].xp == 1000
 if victim is not None:
     assert ch2.find_item(victim_path) is None
+for kind, e in new_weapons.items():
+    it = ch2.find_item(e["ProfileId"])
+    props = [p.name.name for p in it.instance.props]
+    if kind == "melee":
+        assert it.instance_type == "EquipmentInstanceData" and props == [], (it, props)
+    else:
+        assert it.instance_type == "RangedWeaponInstanceData", it
+        assert props == (["AmmoInClip", "Mods"] if kind == "builtin" else ["AmmoInClip"]), props
+        assert it._iprop("AmmoInClip").value == ch2.FULL_CLIP
+    if kind == "builtin":
+        el = it._iprop("Mods").value.value["Mods"].value.items[0]
+        assert el["ModItemID"].value == -1 and el["ModLevel"].value.value == 1 and el["ModSlot"].value.value == 0
+        mod = db().by_id_ci(e["WeaponOrMod"])
+        assert el["Mod"].value.path == mod["ProfileId"], (el["Mod"].value.path, mod["ProfileId"])
+    assert it.level == 0 and it.entry["EquipmentSlotIndex"].value == -1
 
 after = snapshot(prof2.sf)
 bset, aset = set(before), set(after)

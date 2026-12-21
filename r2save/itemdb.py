@@ -42,8 +42,8 @@ def localized(key, fallback=None):
     return v or fallback
 
 # db type -> (instance data class, has quantity). Derived from how the game stores these
-# item kinds in real inventories. Everything else (weapons, mods, fragments, skills,
-# archetypes, prisms...) needs extra data and is not offered for adding.
+# item kinds in real inventories. Everything else (mods, fragments, skills, archetypes,
+# prisms...) needs extra data and is not offered for adding.
 ADD_RULES = {
     "ring": ("EquipmentInstanceData", False),
     "amulet": ("EquipmentInstanceData", False),
@@ -55,6 +55,8 @@ ADD_RULES = {
     "currency": ("ItemInstanceData", True),
     "material": ("ItemInstanceData", True),
     "mutator": ("EquipmentModInstanceData", False),
+    # weapons have their own shape (ammo, built-in mod): Character.add_item hands them to add_weapon
+    "weapon": ("weapon", False),
 }
 
 # Special / boss weapons: crafted from a boss material, upgraded with Lumenite + Simulacrum, max +10.
