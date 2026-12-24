@@ -46,4 +46,12 @@ assert seen[0] == seen[2] != seen[1], seen
 root.destroy()
 os.remove(settings.PATH)
 os.rmdir(tmp)
+
+from r2save import figure, icons  # noqa: E402
+assert set(figure.FIGURES) == set(icons.ARCHETYPES), "every archetype has a figure and an emblem"
+for name in list(figure.FIGURES) + ["", "someone new"]:
+    whole, half = figure.layers(name), figure.layers(name, "hunter")
+    assert len(whole) > 10 and all(len(p) > 2 and c.startswith("#") for p, c, _a in whole + half), name
+left = [p for p, _c, _a in figure.layers("medic", "medic")]
+assert min(x for p in left for x, _y in p) >= 0 and any(x > 150 for p in left for x, _y in p)
 print("theme OK")

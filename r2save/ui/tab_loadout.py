@@ -46,7 +46,7 @@ class LoadoutView(ttk.Frame):
         c.bind("<Button-3>", self._right)
 
     def show(self, cells, info):
-        """`info`: {"power", "traits": [(name, level)], "points", "arch": [icon, icon]}."""
+        """`info`: {"power", "traits": [(name, level)], "points", "arch": [icon, icon], "figure": names}."""
         self.cells, self.info, self._hover, self._pulse = cells, info, None, None
         self.redraw()
 
@@ -153,7 +153,7 @@ class LoadoutView(ttk.Frame):
                 if icon:
                     tint = theme.mix(theme.BG, icons.COLORS[icon], 0.0)
                     c.create_image(mid + side * bw / 2, fh * 0.2, image=icons.photo(c, icon, int(bw * 0.8), tint, 0.84))
-        c.create_image(mid, m["ring"] / 2.0 + 2 * k, image=figure.photo(c, fh))
+        c.create_image(mid, m["ring"] / 2.0 + 2 * k, image=figure.photo(c, fh, *self.info["figure"]))
 
     def _draw_panels(self, m):
         """Power level and the relic's fragments on the left, the traits in use on the right."""
@@ -339,7 +339,9 @@ class LoadoutTab:
         spent, avail = char.trait_budget()
         traits = [tr for tr in char.traits() if tr.level and tr.kind in char.SPENDABLE_KINDS]
         traits.sort(key=lambda tr: (-tr.level, tr.name))
+        names = [arch_of(lo.worn[s].path) for s in (21, 22) if lo.worn.get(s)]
         self.lo_view.show(cells, {
+            "figure": [n.lower() for n in names if n] or [""],
             "power": char.power_level, "points": "%d / %d" % (spent, avail),
             "traits": [(d.name_for_path(tr.path) or tr.name, tr.level) for tr in traits],
             "arch": [icons.kind_of(entry_of(lo.worn[s])) if lo.worn.get(s) else None for s in (21, 22)]})
@@ -387,7 +389,7 @@ class LoadoutTab:
             e, parts = entry_of(i), []
             if e["Type"] == "engram":
                 parts.append(t("lo_level", arch.get(arch_of(i.path), 0)))
-                if not lo.skills(arch_of(i.path)):
+                if not lo.ready(arch_of(i.path)):
                     parts.append(t("lo_no_skill"))
             elif e["Type"] == "skill":
                 parts.append(archetype_label(arch_of(i.path)))
@@ -408,7 +410,7 @@ class LoadoutTab:
                                                                d.english_name(entry_of(i)))).lower()]
             grid.set_items([Tile(d.item_name(entry_of(i)), sub(i), icons.kind_of(entry_of(i)),
                                  cell.item is not None and i.id == cell.item.id,
-                                 bright=cell.slot not in (21, 22) or bool(lo.skills(arch_of(i.path))))
+                                 bright=cell.slot not in (21, 22) or lo.ready(arch_of(i.path)))
                             for i in shown], key=text)
             grid.select([n for n, i in enumerate(shown) if cell.item is not None and i.id == cell.item.id], see=True)
             picked()
@@ -417,8 +419,11 @@ class LoadoutTab:
             ok = len(grid.sel) == 1 and (cell.item is None or shown[min(grid.sel)].id != cell.item.id)
             use.state(["!disabled" if ok else "disabled"])
 
+        def now_on(item):
+            return item.entry["EquipmentSlotIndex"].value in (21, 22)       # changing places is always fine
+
         def take(item):
-            if cell.slot in (21, 22) and not lo.skills(arch_of(item.path)):
+            if cell.slot in (21, 22) and not (now_on(item) or lo.ready(arch_of(item.path))):
                 return messagebox.showinfo(TITLE, t("lo_arch_new"), parent=win)
             win.destroy()
             self._lo_set(cell, item)

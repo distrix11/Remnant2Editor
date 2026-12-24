@@ -41,8 +41,8 @@ def arch_of(path):
     return m.group(1) if m else None
 
 
-class NoSkillError(ValueError):
-    """The archetype has no skill unlocked: it was never used in the game."""
+class NotReadyError(ValueError):
+    """The archetype was not levelled in the game yet (see Loadout.ready)."""
 
 
 class Sub:
@@ -140,6 +140,12 @@ class Loadout:
         engram = self.worn.get(slot + 4)
         return self.skills(arch_of(engram.path)) if engram is not None else []
 
+    def ready(self, archetype):
+        """Can be put on: level 1 or more and a skill unlocked. With a level 0 archetype the game accepted the save
+        but took a trait point away (seen on a real character), so those have to be started in the game."""
+        entry = self._trait_of(archetype)
+        return entry is not None and entry["Level"].value >= 1 and bool(self.skills(archetype))
+
     def _trait_of(self, archetype):
         return next((e for e in self.char._trait_entries()
                      if (e["TraitBP"].value.path or "").endswith(".Archetype_%s_C" % archetype)), None)
@@ -199,8 +205,8 @@ class Loadout:
             pairs = [(slot, second, skills[1]), (other, now, skills[0])]
         else:
             skills = self.skills(arch_of(engram.path))
-            if not skills:
-                raise NoSkillError("this archetype has no skill unlocked")
+            if not self.ready(arch_of(engram.path)):
+                raise NotReadyError("this archetype was not used in the game yet")
             pairs = [(slot, engram, skills[0])]
         plan = []
         for s, e, skill in pairs:
@@ -336,7 +342,7 @@ def wear(build, char):
         try:
             lo.set_archetype(slot, item)
             n += 1
-        except NoSkillError:
+        except NotReadyError:
             left.append((part, NOT_USED))
         except ValueError:
             left.append((part, NO_PLACE))

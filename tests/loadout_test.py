@@ -6,7 +6,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from r2save.core import SaveFile  # noqa: E402
-from r2save.loadout import EDITABLE, REMOVABLE, Loadout, NoSkillError, entry_of, problems  # noqa: E402
+from r2save.loadout import EDITABLE, REMOVABLE, Loadout, NotReadyError, entry_of, problems  # noqa: E402
 from r2save.profile import Profile  # noqa: E402
 
 
@@ -20,6 +20,8 @@ def state(ch):
 sf = SaveFile.load(sys.argv[1])
 ch = Profile(sf).active_character()
 assert problems(ch) == [], problems(ch)
+if any(a.level < 1 for a in ch.archetypes() if a.slot in (0, 1)):
+    sys.exit("pick a save where both archetypes are level 1 or more")
 names = {k: ch._p(k) for k in ("Archetype", "SecondaryArchetype")}
 start, rnd = state(ch), random.Random(7)
 changes = {"wear": 0, "take off": 0, "attach": 0, "detach": 0, "archetype": 0, "skill": 0}
@@ -31,7 +33,8 @@ for step in range(600):
         try:
             lo.set_archetype(slot, rnd.choice(lo.fits(slot)))
             changes["archetype"] += 1
-        except NoSkillError:
+            assert all(a.level >= 1 for a in ch.archetypes() if a.slot in (0, 1)), "a level 0 archetype was put on"
+        except NotReadyError:
             pass
         assert problems(ch) == [], (step, problems(ch))
     elif roll < .25:
@@ -109,7 +112,7 @@ for _ in range(12):                                           # mix the gear up,
     for slot in (21, 22):
         try:
             lo.set_archetype(slot, rnd.choice(lo.fits(slot)))
-        except NoSkillError:
+        except NotReadyError:
             pass
     hist.append(capture(c2))
     target = parse(rnd.choice(hist).code())

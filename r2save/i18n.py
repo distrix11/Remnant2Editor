@@ -473,11 +473,13 @@ S = {
     "lo_fixed_arch": ("Второй архетип откроется по ходу игры", "The second archetype opens as you play"),
     "lo_fragments": ("Фрагменты реликвии", "Relic fragments"),
     "lo_level": ("уровень %d", "level %d"),
-    "lo_no_skill": ("нет навыка", "no skill"),
-    "lo_arch_new": ("Этот архетип персонаж ещё не использовал, у него не открыт ни один навык. Один раз надень его "
-                    "в самой игре, после этого его можно будет ставить здесь.",
-                    "The character has never used this archetype, so none of its skills is unlocked. Put it on once in "
-                    "the game; after that it can be set here."),
+    "lo_no_skill": ("не использовался", "never used"),
+    "lo_arch_new": ("Этот архетип ещё не прокачан: у него 0 уровень или нет открытых навыков. С таким архетипом игра "
+                    "может забрать очки трейтов. Один раз надень его в самой игре и получи 1 уровень, после этого его "
+                    "можно будет ставить здесь.",
+                    "This archetype was not started yet: it is level 0 or has no skill unlocked. The game may take "
+                    "trait points away with it. Put it on once in the game and reach level 1; after that it can be "
+                    "set here."),
     "lo_fixed_mod": ("Этот мод встроен в оружие", "This mod is part of the weapon"),
     "lo_fixed_prism": ("Призма меняется в игре", "The prism is changed in the game"),
     # builds
@@ -519,7 +521,7 @@ S = {
     "build_wear_none": ("Надеть из этой сборки нечего.", "There is nothing in this build to put on."),
     "build_wear_left": ("Не надето:", "Left out:"),
     "build_left_missing": ("нет в инвентаре", "not owned"),
-    "build_left_arch": ("архетип ещё не использовался в игре", "archetype never used in the game"),
+    "build_left_arch": ("архетип ещё не прокачан в игре", "archetype not started in the game yet"),
     "build_left_place": ("нет подходящего места", "no place for it"),
     "build_slot_arch1": ("Архетип 1", "Archetype 1"),
     "build_slot_arch2": ("Архетип 2", "Archetype 2"),
