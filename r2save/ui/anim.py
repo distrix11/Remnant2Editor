@@ -30,6 +30,12 @@ def ease_out(p):
 _mix = theme.mix
 
 
+def ease_in_out(p):
+    """Gentle start and gentle stop."""
+    p = min(max(p, 0.0), 1.0)
+    return p * p * (3 - 2 * p)
+
+
 def animate(widget, ms, step, done=None):
     """Call step(eased progress 0..1) every frame for `ms` milliseconds, then done()."""
     start = time.perf_counter()
@@ -340,10 +346,15 @@ class Splash(tk.Toplevel):
 class TabMotion:
     """A red underline that glides to the selected tab, and the page content that slides in from the right."""
 
+    GLIDE_MS = 240
+
     def __init__(self, nb):
         self.nb = nb
-        self.bar = tk.Frame(nb, bg=theme.RED_HI, height=2, bd=0, highlightthickness=0)
-        self._x = None            # current (x0, x1) of the underline
+        # a thin canvas along the whole tab row with the line drawn on it: a small window gliding over the tabs
+        # would make them repaint at every step
+        self.strip = tk.Canvas(nb, bg=theme.BG, height=2, bd=0, highlightthickness=0)
+        self.line = self.strip.create_rectangle(0, 0, 0, 0, fill=theme.RED_HI, outline="")
+        self._x = None            # (x0, x1) of the underline as drawn now
         self._job = 0
         nb.bind("<Configure>", lambda e: nb.after_idle(self.snap), add="+")
 
@@ -393,8 +404,36 @@ class TabMotion:
             return
         if span is None:
             return
-        self._x = span
-        self.bar.place(x=span[0], y=self._bottom - 1, width=span[1] - span[0], height=2)
+        self._job += 1            # stops a glide that is still running
+        self.strip.place(x=0, y=self._bottom - 1, relwidth=1, height=2)
+        self._show(*span)
+
+    def _show(self, x0, x1):
+        self._x = (x0, x1)
+        self.strip.coords(self.line, round(x0), 0, max(round(x0) + 2, round(x1)), 2)
+
+    def _glide(self, to):
+        """Move the underline to `to` from where it is now (also in the middle of another glide). While the new
+        page is being drawn some frames come late: the glide then goes on from where it was instead of jumping."""
+        self._job += 1
+        job, frm = self._job, self._x
+        state = [time.perf_counter(), 0.0]        # last frame, time spent moving
+
+        def tick():
+            if job != self._job:
+                return
+            now = time.perf_counter()
+            state[1] += min(now - state[0], 0.020)
+            state[0] = now
+            p = state[1] * 1000.0 / self.GLIDE_MS
+            q = ease_in_out(p)
+            try:
+                self._show(frm[0] + (to[0] - frm[0]) * q, frm[1] + (to[1] - frm[1]) * q)
+                if p < 1:
+                    self.strip.after(FRAME_MS, tick)
+            except tk.TclError:             # the interface was rebuilt
+                pass
+        tick()
 
     def changed(self, page=None):
         """The selected tab changed: glide the underline, slide the page content in."""
@@ -410,17 +449,7 @@ class TabMotion:
         if self._x is None:
             self.snap()
         else:
-            (a0, a1), (b0, b1) = self._x, span
-            self._job += 1
-            job = self._job
-
-            def glide(p):
-                if job != self._job:
-                    return
-                x0, x1 = a0 + (b0 - a0) * p, a1 + (b1 - a1) * p
-                self.bar.place(x=int(x0), y=self._bottom - 1, width=max(2, int(x1 - x0)), height=2)
-            animate(self.bar, 220, glide)
-            self._x = span
+            self._glide(span)
         if page is not None:
             slide_in(page)
 
