@@ -11,6 +11,7 @@ NOTES = {
             "карточки архетипов и главных показателей.",
             "«Добавить предмет» теперь внутри «Инвентаря»: сверху переключатель «Мои предметы» / «Все предметы», поиск "
             "общий. Чего нет у персонажа, можно сразу найти и добавить.",
+            "Все предметы и «Коллекция» показаны сеткой с иконками; есть и обычная таблица.",
             "Правая кнопка мыши: меню во всех таблицах и в «Коллекции» — уровень, максимум, «Где взять», копирование.",
             "Добавление пачкой: выбери несколько предметов (Ctrl/Shift+клик, Ctrl+A) во «Всех предметах» или "
             "«Коллекции», либо нажми «Добавить все недостающие». Ctrl+Z отменяет всё сразу.",
@@ -22,6 +23,7 @@ NOTES = {
             "archetypes and key numbers as cards.",
             "\"Add item\" is now part of the Inventory tab: switch between \"My items\" and \"All items\" at the top; "
             "both share the search. What the character lacks can be found and added right there.",
+            "All items and the Collection are shown as a grid with icons; the plain table is still there.",
             "Right-click menus in every table and in the Collection: level, upgrade to max, where to get it, copy.",
             "Add many items at once: select several (Ctrl/Shift+click, Ctrl+A) in All items or Collection, or press "
             "\"Add all missing\". Ctrl+Z undoes all of it.",

@@ -2,6 +2,8 @@
 import re
 
 from .common import *  # noqa: F401,F403
+from .. import icons
+from .tiles import Tile, TileGrid
 from .common import _ask_int, _fmt_local, _INT_TYPES, _ask_int as ask_int  # noqa: F401
 
 
@@ -18,11 +20,20 @@ class AddItemTab:
         self.cat_hide = tk.BooleanVar(value=False)   # show everything by default, owned rows are marked
         ttk.Checkbutton(top, text=t("hide_owned"), variable=self.cat_hide,
                         command=self.fill_catalog).pack(side="left", padx=(14, 0))
+        self.cat_view = tk.StringVar(value=settings.get("catalog_view") or "tiles")
+        for val, key in (("table", "tp_view_table"), ("tiles", "col_view_tiles")):
+            ttk.Radiobutton(top, text=t(key), value=val, variable=self.cat_view,
+                            command=self._cat_switch_view).pack(side="right", padx=(8, 8 if val == "table" else 0))
         self.cat_count = ttk.Label(top, text="", style="Muted.TLabel")
         self.cat_count.pack(side="left", padx=12)
-        self.cat_t = Table(f, [("name", t("col_item")), ("type", t("col_type_s")), ("world", t("col_world")),
+        # the table keeps the rows and the selection; the tiles show the same rows
+        holder = ttk.Frame(f)
+        holder.pack(fill="both", expand=True)
+        self.cat_grid = TileGrid(holder, self._cat_grid_sel, self._cat_dbl, self._cat_menu)
+        self.cat_grid.c.bind("<Delete>", lambda e: self.remove_from_catalog())
+        self.cat_t = Table(holder, [("name", t("col_item")), ("type", t("col_type_s")), ("world", t("col_world")),
                                ("have", t("col_have"))], [320, 130, 220, -90], multi=True)
-        self.cat_t.pack(fill="both", expand=True)
+        self._cat_switch_view(save=False)
         self.cat_note = ttk.Label(f, text="", style="Muted.TLabel", wraplength=1050, justify="left")
         self.cat_note.pack(anchor="w", pady=(4, 0))
         r = ttk.Frame(f)
@@ -103,6 +114,10 @@ class AddItemTab:
             n_owned += have
             self.cat_t.add(len(self._cat_rows) - 1, (name, t("itype_" + e["Type"]), world_label(e.get("World")),
                                                      "✓" if have else ""), tags=("muted",) if have else ())
+        self.cat_grid.set_items([Tile(d.item_name(e), "%s · %s" % (t("itype_" + e["Type"]), world_label(e.get("World"))),
+                                      icons.kind_of(e), have, bright=not have)
+                                 for e in self._cat_rows for have in (e["ProfileId"].lower() in owned,)],
+                                key=(q, typ, hide))
         self.cat_count.config(text=t("count_owned", len(self._cat_rows), n_owned))
         self._cat_sel()
 
@@ -119,6 +134,17 @@ class AddItemTab:
         if len(rows) == 1 and rows[0]["ProfileId"].lower() in self._owned_paths():
             return self.show_in_inventory(rows[0]["ProfileId"])
         return self.add_from_catalog()
+
+    def _cat_switch_view(self, save=True):
+        tiles = self.cat_view.get() == "tiles"
+        (self.cat_t if tiles else self.cat_grid).pack_forget()
+        (self.cat_grid if tiles else self.cat_t).pack(fill="both", expand=True)
+        if save:
+            settings.set("catalog_view", self.cat_view.get())
+
+    def _cat_grid_sel(self, rows, _focus):
+        """Selected on the tiles: the table follows, and its <<TreeviewSelect>> updates the hint and buttons."""
+        self.cat_t.tv.selection_set([str(i) for i in sorted(rows)])
 
     def _cat_selected(self):
         """Catalog entries of the selected rows."""
@@ -149,6 +175,7 @@ class AddItemTab:
 
     def _cat_sel(self, _e=None):
         rows = self._cat_selected()
+        self.cat_grid.select({int(i) for i in self.cat_t.selected_all()})
         n_new = 0
         if len(rows) > 1:
             owned = self._owned_paths()
@@ -160,6 +187,8 @@ class AddItemTab:
             return
         e = rows[0]
         text = self._hint_line(e.get("Note") or "", e["ProfileId"])
+        if self.cat_view.get() == "tiles":           # a long name may be cut on its tile
+            text = db().item_name(e) + ("   ·   " + text if text else "")
         if e.get("Type") == "engram":
             text = (t("engram_hint") + "\n" + text).strip()
         self.cat_note.config(text=text)

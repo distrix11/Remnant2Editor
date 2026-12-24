@@ -77,6 +77,22 @@ def box(w, h, radius, fill, border=None, line=1.0, stroke=None, stroke_color=Non
     return _png(w + gap, h, out)
 
 
+def strokes(size, lines, color, width):
+    """Polylines drawn with a round pen on a transparent square."""
+    c, half = _rgb(color), width / 2.0
+    segs = [(a, b) for ln in lines for a, b in zip(ln, ln[1:]) if a != b]
+    alpha = [0.0] * (size * size)
+    for a, b in segs:                     # only the pixels around each segment
+        x0, x1 = sorted((a[0], b[0]))
+        y0, y1 = sorted((a[1], b[1]))
+        for y in range(max(0, int(y0 - half - 1)), min(size, int(y1 + half + 2))):
+            for x in range(max(0, int(x0 - half - 1)), min(size, int(x1 + half + 2))):
+                v = _cover(_seg(x + 0.5, y + 0.5, a, b) - half)
+                if v > alpha[y * size + x]:
+                    alpha[y * size + x] = v
+    return _png(size, size, [c + (int(round(255 * v)),) for v in alpha])
+
+
 def flake(size, color):
     """A six-armed snow crystal."""
     m, r = size / 2.0, size / 2.0 - 0.5

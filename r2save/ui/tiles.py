@@ -1,0 +1,242 @@
+"""A scrollable grid of item tiles (icon, name, a line below), used by All items and the Collection.
+
+Only the rows in view are drawn, so 800 items scroll as fast as 20."""
+from .common import *  # noqa: F401,F403
+from .. import icons
+
+TILE_W, TILE_H, GAP = 214, 58, 8         # at 100 % display scaling
+
+
+class Tile:
+    __slots__ = ("name", "sub", "icon", "owned", "mark", "bright")
+
+    def __init__(self, name, sub, icon, owned=False, mark=False, bright=True):
+        self.name, self.sub, self.icon = name, sub, icon
+        self.owned = owned        # check mark
+        self.mark = mark          # gold diamond: can be found in the current roll
+        self.bright = bright      # faded otherwise
+
+
+class TileGrid(ttk.Frame):
+    """on_select(indices, focus): the user changed the selection; on_activate(): double click or Enter;
+    menu(): entries for the right-click menu, as in Table.on_menu."""
+
+    def __init__(self, master, on_select, on_activate, menu):
+        super().__init__(master)
+        self.k = theme.SCALE
+        self.items, self.sel, self.focus_i, self._anchor = [], set(), None, None
+        self._on_select, self._on_activate, self._menu = on_select, on_activate, menu
+        self._key = self._hover = self._popup = self._job = None
+        self._cols, self._tw = 1, TILE_W
+        c = self.c = tk.Canvas(self, bg=theme.PANEL, highlightthickness=0, bd=0, takefocus=1)
+        self._sb = ttk.Scrollbar(self, orient="vertical", command=c.yview)
+        c.configure(yscrollcommand=self._scrolled)
+        self._sb.pack(side="right", fill="y")
+        c.pack(side="left", fill="both", expand=True)
+        c.bind("<Configure>", lambda e: self._layout())
+        c.bind("<Button-1>", self._click)
+        c.bind("<Double-1>", lambda e: self._activate(e))
+        c.bind("<Button-3>", self._right)
+        c.bind("<Motion>", lambda e: self._set_hover(self.index_at(e.x, e.y)))
+        c.bind("<Enter>", lambda e: c.bind_all("<MouseWheel>", self._wheel))
+        c.bind("<Leave>", self._leave)
+        c.bind("<Control-KeyPress>", self._select_all_key)
+        c.bind("<Return>", lambda e: self._on_activate())
+        for key, step in (("Left", lambda: -1), ("Right", lambda: 1), ("Up", lambda: -self._cols),
+                          ("Down", lambda: self._cols)):
+            c.bind("<%s>" % key, lambda e, s=step: self._move(s()))
+
+    # --- content ------------------------------------------------------------------------------------------------
+
+    def set_items(self, items, key=None):
+        """Show these tiles. With the same `key` (search and filters) as before the scroll position stays."""
+        top = self.c.canvasy(0) if key is not None and key == self._key else 0
+        self.items, self._key = list(items), key
+        self.sel, self.focus_i, self._hover = set(), None, None
+        self._layout()
+        self._scroll_to(top)
+
+    def select(self, indices, see=False):
+        """Set the selection from outside (does not call on_select)."""
+        self.sel = {i for i in indices if 0 <= i < len(self.items)}
+        self.focus_i = min(self.sel) if self.sel else None
+        if self._anchor not in self.sel:
+            self._anchor = self.focus_i
+        if see and self.focus_i is not None:
+            self.see(self.focus_i)
+        self._redraw()
+
+    def see(self, i):
+        y0, y1 = self.box(i)[1::2]
+        top, h = self.c.canvasy(0), self.c.winfo_height()
+        if y0 < top:
+            self._scroll_to(y0 - GAP * self.k)
+        elif y1 > top + h:
+            self._scroll_to(y1 - h + GAP * self.k)
+
+    # --- geometry -----------------------------------------------------------------------------------------------
+
+    def box(self, i):
+        gap, th = GAP * self.k, TILE_H * self.k
+        x = gap + i % self._cols * (self._tw + gap)
+        y = gap + i // self._cols * (th + gap)
+        return x, y, x + self._tw, y + th
+
+    def index_at(self, wx, wy):
+        x, y = self.c.canvasx(wx), self.c.canvasy(wy)
+        gap, th = GAP * self.k, TILE_H * self.k
+        col, row = int((x - gap) // (self._tw + gap)), int((y - gap) // (th + gap))
+        if not 0 <= col < self._cols or row < 0:
+            return None
+        i = row * self._cols + col
+        if i >= len(self.items):
+            return None
+        x0, y0, x1, y1 = self.box(i)
+        return i if x <= x1 and y <= y1 else None
+
+    def _height(self):
+        rows = (len(self.items) + self._cols - 1) // self._cols
+        return GAP * self.k + rows * (TILE_H + GAP) * self.k
+
+    def _layout(self):
+        w = self.c.winfo_width()
+        if w < 50:
+            return
+        gap = GAP * self.k
+        self._cols = max(1, int((w - gap) // (TILE_W * self.k + gap)))
+        self._tw = (w - gap * (self._cols + 1)) / self._cols          # stretch tiles to fill the row
+        self.c.configure(scrollregion=(0, 0, w, max(self._height(), self.c.winfo_height())))
+        self._redraw()
+
+    def _scroll_to(self, y):
+        total = max(self._height(), self.c.winfo_height(), 1)
+        self.c.yview_moveto(max(0.0, y) / total)
+        self._redraw()
+
+    def _scrolled(self, a, b):
+        self._sb.set(a, b)
+        self._redraw()
+
+    # --- drawing ------------------------------------------------------------------------------------------------
+
+    def _redraw(self):
+        if self._job is None:
+            self._job = self.after_idle(self._draw)
+
+    def _colors(self, i):
+        it = self.items[i]
+        if i in self.sel:
+            return theme.SEL, theme.RED_HI
+        fill = theme.PANEL2 if it.bright else theme.BG
+        return (theme.RAISED if i == self._hover else fill), theme.PANEL2 if it.bright else theme.BORDER
+
+    def _draw(self):
+        self._job = None
+        c, k = self.c, self.k
+        c.delete("all")
+        if c.winfo_width() < 50 or not self.items:
+            return
+        step = (TILE_H + GAP) * k
+        top = c.canvasy(0)
+        first = max(0, int(top // step)) * self._cols
+        last = min(len(self.items), (int((top + c.winfo_height()) // step) + 1) * self._cols)
+        size = int(30 * k)
+        for i in range(first, last):
+            it = self.items[i]
+            x0, y0, x1, y1 = self.box(i)
+            sel = i in self.sel
+            fill, line = self._colors(i)
+            theme.rounded(c, x0, y0, x1, y1, fill=fill, outline=line, tags="t%d" % i)
+            mid, tx = (y0 + y1) / 2.0, x0 + size + 22 * k
+            c.create_image(x0 + 11 * k, mid, anchor="w",
+                           image=icons.photo(c, it.icon, size, None if it.bright or sel else theme.BG))
+            room = x1 - tx - 24 * k
+            c.create_text(tx, mid - 1 * k, anchor="sw", text=self._fit(it.name, theme.FONT, room), font=theme.FONT,
+                          fill=theme.TEXT if it.bright or sel else theme.MUTED)
+            c.create_text(tx, mid + 3 * k, anchor="nw", text=self._fit(it.sub, theme.FONT_SUB, room + 14 * k),
+                          font=theme.FONT_SUB, fill=theme.MUTED if it.bright or sel else theme.DIM)
+            if it.owned:
+                c.create_text(x1 - 9 * k, y0 + 6 * k, text="✓", anchor="ne", fill=theme.MUTED, font=theme.FONT_B)
+            elif it.mark:
+                mx, my, s = x1 - 14 * k, y0 + 14 * k, 5 * k
+                c.create_polygon(mx, my - s, mx + s, my, mx, my + s, mx - s, my, fill=theme.GOLD, outline="")
+
+    def _fit(self, text, font, room):
+        """Text cut to `room` pixels with an ellipsis."""
+        fonts = self.__dict__.setdefault("_fonts", {})
+        f = fonts.get(font)
+        if f is None:
+            from tkinter import font as tkfont
+            f = fonts[font] = tkfont.Font(root=self, font=font)
+        if f.measure(text) <= room:
+            return text
+        while text and f.measure(text + "…") > room:
+            text = text[:-1]
+        return text.rstrip() + "…"
+
+    # --- mouse and keyboard -------------------------------------------------------------------------------------
+
+    def _set_hover(self, i):
+        if i == self._hover:
+            return
+        old, self._hover = self._hover, i
+        for n in (old, i):
+            if n is not None and n < len(self.items):
+                self.c.itemconfigure("t%d" % n, fill=self._colors(n)[0])
+
+    def _leave(self, _e):
+        self.c.unbind_all("<MouseWheel>")
+        self._set_hover(None)
+
+    def _wheel(self, e):
+        self._scroll_to(self.c.canvasy(0) - e.delta / 120.0 * (TILE_H + GAP) * self.k)
+
+    def _choose(self, sel, focus):
+        self.sel, self.focus_i = set(sel), focus
+        self._redraw()
+        self._on_select(self.sel, focus)
+
+    def _click(self, e):
+        """Click selects a tile, Ctrl+click adds or removes one, Shift+click selects up to it."""
+        self.c.focus_set()
+        i = self.index_at(e.x, e.y)
+        if i is None:
+            return
+        if e.state & 0x1 and self._anchor is not None:
+            self._choose(range(min(self._anchor, i), max(self._anchor, i) + 1), i)
+        elif e.state & 0x4:
+            sel = self.sel ^ {i}
+            self._anchor = i
+            self._choose(sel, i if i in sel else (min(sel) if sel else None))
+        else:
+            self._anchor = i
+            self._choose({i}, i)
+
+    def _activate(self, e):
+        if not e.state & 0x5 and self.index_at(e.x, e.y) is not None:
+            self._on_activate()
+
+    def _right(self, e):
+        self.c.focus_set()
+        i = self.index_at(e.x, e.y)
+        if i is None:
+            return
+        if i not in self.sel:
+            self._anchor = i
+            self._choose({i}, i)
+            self.update_idletasks()
+        self._popup = popup(self.c, self._menu(), e.x_root, e.y_root, self._popup)
+
+    def _move(self, step):
+        if self.items:
+            i = 0 if self.focus_i is None else min(len(self.items) - 1, max(0, self.focus_i + step))
+            self._anchor = i
+            self.see(i)
+            self._choose({i}, i)
+        return "break"
+
+    def _select_all_key(self, e):
+        if (e.keycode == 65) if sys.platform == "win32" else (e.keysym.lower() == "a"):
+            self._choose(range(len(self.items)), 0 if self.items else None)
+            return "break"
+        return None

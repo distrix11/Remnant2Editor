@@ -355,6 +355,8 @@ with this changelog as notes.
 - **Add item is part of the Inventory tab**: a switch at the top shows *My items* or *All items* (the catalog), with
   one search box for both. When a search finds nothing among the character's items, the editor offers the matches
   from the catalog. Double-clicking an owned item in the catalog jumps to it in *My items*.
+- **Tiles with icons** for *All items* (or a table, the choice is remembered) and the Collection. The icons are line
+  drawings made for the editor (`r2save/icons.py`), one per kind of item; no game art is used.
 - **Right-click menus** in every table and on the Collection tiles.
 - **Add many items at once**: multi-select in **All items** and **Collection** (Ctrl/Shift+click, Ctrl+A), and
   **Add all missing…** for everything the Collection filters show. One undoable change. Traits of archetypes below

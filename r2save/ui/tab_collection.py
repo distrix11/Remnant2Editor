@@ -2,8 +2,9 @@
 grid of tiles (or a plain list), with where to get each item and whether the current rolls have it."""
 from .common import *  # noqa: F401,F403
 from .. import collection as coll
+from .. import icons
+from .tiles import Tile, TileGrid
 
-TILE_W, TILE_H, GAP = 178, 52, 8         # at 100 % display scaling
 
 
 class CollectionTab:
@@ -13,8 +14,6 @@ class CollectionTab:
         self._col_view_items = []
         self._col_sel = None          # item shown in the panel on the right
         self._col_marked = set()      # paths of all selected items (Ctrl / Shift + click)
-        self._col_anchor = None
-        self._col_menu_w = None
         self._col_stale = True
         self._col_type = None
         self._col_world = None
@@ -89,18 +88,7 @@ class CollectionTab:
         self.col_d_roll.pack(fill="x", pady=(8, 0))
 
         # views: tiles (canvas) and list (table), only one packed at a time
-        self.col_tiles_box = ttk.Frame(body)
-        self.col_canvas = tk.Canvas(self.col_tiles_box, bg=theme.PANEL, highlightthickness=0, bd=0)
-        sb = ttk.Scrollbar(self.col_tiles_box, orient="vertical", command=self.col_canvas.yview)
-        self.col_canvas.configure(yscrollcommand=sb.set)
-        self.col_canvas.pack(side="left", fill="both", expand=True)
-        sb.pack(side="right", fill="y")
-        self.col_canvas.bind("<Configure>", lambda e: self._col_draw_tiles())
-        self.col_canvas.bind("<Button-1>", self._col_tile_click)
-        self.col_canvas.bind("<Double-1>", lambda e: self.col_add() if not e.state & 0x5 else None)
-        self.col_canvas.bind("<Button-3>", self._col_tile_menu)
-        self.col_canvas.bind("<Enter>", lambda e: self.col_canvas.bind_all("<MouseWheel>", self._col_wheel))
-        self.col_canvas.bind("<Leave>", lambda e: self.col_canvas.unbind_all("<MouseWheel>"))
+        self.col_grid = TileGrid(body, self._col_grid_sel, self.col_add, self._col_menu)
         self.col_list_box = ttk.Frame(body)
         self.col_t = Table(self.col_list_box, [("name", t("col_item")), ("type", t("col_type_s")),
                                                ("world", t("col_world")), ("state", t("col_state")),
@@ -235,80 +223,20 @@ class CollectionTab:
     def _col_draw_tiles(self):
         if self.col_view.get() != "tiles":
             return
-        c, k = self.col_canvas, self._col_k
-        c.delete("all")
-        w = c.winfo_width()
-        if w < 50:
-            return
-        tw, th, gap = TILE_W * k, TILE_H * k, GAP * k
-        cols = max(1, int((w - gap) // (tw + gap)))
-        tw = (w - gap * (cols + 1)) / cols                       # stretch tiles to fill the row
-        self._col_tiles = []
-        for i, it in enumerate(self._col_view_items):
-            col, row = i % cols, i // cols
-            x, y = gap + col * (tw + gap), gap + row * (th + gap)
-            sel = it is self._col_sel or it.path.lower() in self._col_marked
-            if it.owned:
-                fill, outline, fg = theme.PANEL2, theme.PANEL2, theme.TEXT
-            else:
-                fill, outline, fg = theme.BG, theme.BORDER, theme.MUTED
-            if sel:
-                fill, outline, fg = theme.SEL, theme.RED_HI, theme.TEXT
-            theme.rounded(c, x, y, x + tw, y + th, fill=fill, outline=outline)
-            name = it.name if len(it.name) <= 34 else it.name[:33] + "…"
-            c.create_text(x + 10 * k, y + 8 * k, text=name, anchor="nw", fill=fg, font=theme.FONT,
-                          width=tw - 34 * k)
-            c.create_text(x + 10 * k, y + th - 6 * k, text=self._col_label(it.type), anchor="sw",
-                          fill=theme.DIM if not it.owned and not sel else theme.MUTED, font=theme.FONT_SUB)
-            if it.owned:
-                c.create_text(x + tw - 9 * k, y + 7 * k, text="✓", anchor="ne", fill=theme.MUTED, font=theme.FONT_B)
-            elif it.hits:
-                # can be picked up in a world rolled right now
-                mx, my, s = x + tw - 14 * k, y + 14 * k, 5 * k
-                c.create_polygon(mx, my - s, mx + s, my, mx, my + s, mx - s, my, fill=theme.GOLD, outline="")
-            self._col_tiles.append((x, y, x + tw, y + th, it))
-        rows = (len(self._col_view_items) + cols - 1) // cols
-        c.configure(scrollregion=(0, 0, w, gap + rows * (th + gap)))
+        self.col_grid.set_items(
+            [Tile(it.name, self._col_label(it.type), icons.kind_of(it.e), it.owned, bool(it.hits), bright=it.owned)
+             for it in self._col_view_items],
+            key=(self._col_type, self._col_world, self.col_q.get(), self.col_missing.get(), self.col_roll.get()))
+        self.col_grid.select(self._col_marked_rows())
 
-    def _col_tile_at(self, e):
-        c = self.col_canvas
-        x, y = c.canvasx(e.x), c.canvasy(e.y)
-        for i, (x1, y1, x2, y2, _it) in enumerate(getattr(self, "_col_tiles", [])):
-            if x1 <= x <= x2 and y1 <= y <= y2:
-                return i
-        return None
+    def _col_marked_rows(self):
+        return [i for i, it in enumerate(self._col_view_items) if it.path.lower() in self._col_marked]
 
-    def _col_tile_click(self, e):
-        """Click selects a tile, Ctrl+click adds or removes one, Shift+click selects up to it."""
-        i = self._col_tile_at(e)
-        if i is None:
-            return
+    def _col_grid_sel(self, rows, focus):
         items = self._col_view_items
-        it, key = items[i], items[i].path.lower()
-        a = next((n for n, x in enumerate(items) if x.path.lower() == self._col_anchor), None)
-        if e.state & 0x1 and a is not None:
-            self._col_marked = {x.path.lower() for x in items[min(a, i):max(a, i) + 1]}
-        elif e.state & 0x4:
-            self._col_marked ^= {key}
-            self._col_anchor = key
-            if key not in self._col_marked:
-                it = next((x for x in items if x.path.lower() in self._col_marked), None)
-        else:
-            self._col_marked, self._col_anchor = {key}, key
-        self._col_sel = it
-        self._col_draw_tiles()
-        self._col_show_detail(it)
-
-    def _col_tile_menu(self, e):
-        i = self._col_tile_at(e)
-        if i is None:
-            return
-        it = self._col_view_items[i]
-        if it.path.lower() not in self._col_marked:
-            self._col_marked, self._col_anchor, self._col_sel = {it.path.lower()}, it.path.lower(), it
-            self._col_draw_tiles()
-            self._col_show_detail(it)
-        self._col_menu_w = popup(self.col_canvas, self._col_menu(), e.x_root, e.y_root, self._col_menu_w)
+        self._col_marked = {items[i].path.lower() for i in rows}
+        self._col_sel = items[focus] if focus is not None else None
+        self._col_show_detail(self._col_sel)
 
     def _col_menu(self):
         many = self._col_selected()
@@ -355,17 +283,12 @@ class CollectionTab:
         if i is None:
             return
         self._col_sel = self._col_view_items[i]
-        self._col_marked, self._col_anchor = {key}, key
+        self._col_marked = {key}
         self._col_show_detail(self._col_sel)
         if self.col_view.get() == "tiles":
-            self._col_draw_tiles()
-            total = float(str(self.col_canvas.cget("scrollregion")).split()[3])
-            self.col_canvas.yview_moveto(max(0.0, (self._col_tiles[i][1] - 60 * self._col_k) / total))
+            self.col_grid.select({i}, see=True)
         else:
             self.after_idle(lambda: self.col_t.select(i))
-
-    def _col_wheel(self, e):
-        self.col_canvas.yview_scroll(int(-e.delta / 120) * 3, "units")
 
     # --- list ---------------------------------------------------------------------------------------------------
 
@@ -389,15 +312,14 @@ class CollectionTab:
         except (IndexError, ValueError):
             return
         self._col_marked = {self._col_view_items[int(i)].path.lower() for i in self.col_t.selected_all()}
-        self._col_anchor = self._col_sel.path.lower()
         self._col_show_detail(self._col_sel)
 
     def _col_switch_view(self, save=True):
         if self.col_view.get() == "tiles":
             self.col_list_box.pack_forget()
-            self.col_tiles_box.pack(side="left", fill="both", expand=True)
+            self.col_grid.pack(side="left", fill="both", expand=True)
         else:
-            self.col_tiles_box.pack_forget()
+            self.col_grid.pack_forget()
             self.col_list_box.pack(side="left", fill="both", expand=True)
         if save:
             settings.set("collection_view", self.col_view.get())
