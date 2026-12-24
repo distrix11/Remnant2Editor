@@ -35,6 +35,10 @@ for winter in (False, True, False):
               ttk.Scrollbar(f), ttk.Frame(f, style="Card.TFrame", padding=4),
               ttk.Scale(f, style="Level.Horizontal.TScale"), ttk.Notebook(f), ttk.Treeview(f, columns=("a",))):
         w.pack()
+        for frame in theme.FLASH:           # the frames of the click flash
+            w.state([frame])
+            root.update_idletasks()
+            w.state(["!" + frame])
     root.update_idletasks()
     f.destroy()
 theme.is_winter = real

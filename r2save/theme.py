@@ -147,19 +147,33 @@ def px(n):
     return int(round(n * SCALE))
 
 
+def rounded_points(x0, y0, x1, y1, r=None):
+    """Corner points of a rounded rectangle for a smoothed canvas polygon."""
+    r = min(px(RADIUS) if r is None else r, (x1 - x0) / 2.0, (y1 - y0) / 2.0)
+    return (x0 + r, y0, x0 + r, y0, x1 - r, y0, x1 - r, y0, x1, y0, x1, y0 + r, x1, y0 + r, x1, y1 - r, x1, y1 - r,
+            x1, y1, x1 - r, y1, x1 - r, y1, x0 + r, y1, x0 + r, y1, x0, y1, x0, y1 - r, x0, y1 - r, x0, y0 + r,
+            x0, y0 + r, x0, y0)
+
+
 def rounded(canvas, x0, y0, x1, y1, r=None, **kw):
     """Rounded rectangle on a canvas (a smoothed polygon); returns the item id."""
-    r = min(px(RADIUS) if r is None else r, (x1 - x0) / 2.0, (y1 - y0) / 2.0)
-    pts = (x0 + r, y0, x0 + r, y0, x1 - r, y0, x1 - r, y0, x1, y0, x1, y0 + r, x1, y0 + r, x1, y1 - r, x1, y1 - r,
-           x1, y1, x1 - r, y1, x1 - r, y1, x0 + r, y1, x0 + r, y1, x0, y1, x0, y1 - r, x0, y1 - r, x0, y0 + r,
-           x0, y0 + r, x0, y0)
-    return canvas.create_polygon(pts, smooth=True, **kw)
+    return canvas.create_polygon(rounded_points(x0, y0, x1, y1, r), smooth=True, **kw)
 
 
 def menu(parent):
     """Empty context menu in the colours of the theme."""
     return tk.Menu(parent, tearoff=0, bg=PANEL2, fg=TEXT, activebackground=RED, activeforeground=BRIGHT,
                    disabledforeground=DIM, bd=0, activeborderwidth=0, relief="flat", font=FONT_M)
+
+
+FLASH = ("user1", "user2", "user3", "user4", "user5", "user6")      # frames of the click flash, brightest first
+
+
+def mix(c1, c2, p):
+    """Colour between c1 and c2 ('#rrggbb'), p in 0..1."""
+    p = min(max(p, 0.0), 1.0)
+    return "#" + "".join("%02x" % int(int(c1[i:i + 2], 16) + (int(c2[i:i + 2], 16) - int(c1[i:i + 2], 16)) * p)
+                         for i in (1, 3, 5))
 
 
 def _rounded_elements(root, s):
@@ -177,23 +191,33 @@ def _rounded_elements(root, s):
     def box(fill, border=None):
         return img(size, size, r, fill, border, max(1.0, SCALE))
 
+    def flash(fill, border, to_fill, to_border):
+        """The click flash as state images: from (fill, border) to the colours the widget settles on. ui/anim.py
+        steps a clicked widget through the FLASH states; without animations they are never set."""
+        small = 2 * r + 8
+        return [(st, img(small, small, r, mix(fill, to_fill, i / 6.0), mix(border, to_border, i / 6.0),
+                         max(1.0, SCALE))) for i, st in enumerate(FLASH)]
+
     def element(name, default, *states, **kw):
         if "border" in kw:      # stretched images: the corners are the smallest size, not the whole picture
             kw.update(width=2 * r + 2, height=2 * r + 2, padding=0)
         s.element_create(name, "image", default, *states, **kw)
 
-    def button(name, normal, hover, pressed, off, focus):
-        element(name, box(*normal), ("disabled", box(*off)), ("pressed", box(*pressed)), ("active", box(*hover)),
-                ("focus", box(*focus)), border=r + 1, sticky="nswe")
-    button(pre + "button", (PANEL2, BORDER), (RAISED, DIM), (RED_DK, RED), (PANEL, PANEL2), (PANEL2, RED_HI))
-    button(pre + "accent", (RED, RED_HI), (RED_HI, RED_GLOW), (RED_DK, RED), (PANEL, PANEL2), (RED, RED_GLOW))
+    def button(name, normal, hover, pressed, off, focus, lit):
+        element(name, box(*normal), ("disabled", box(*off)), ("pressed", box(*pressed)), *flash(*(lit + hover)),
+                ("active", box(*hover)), ("focus", box(*focus)), border=r + 1, sticky="nswe")
+    button(pre + "button", (PANEL2, BORDER), (RAISED, DIM), (RED_DK, RED), (PANEL, PANEL2), (PANEL2, RED_HI),
+           (RED, RED_GLOW))
+    button(pre + "accent", (RED, RED_HI), (RED_HI, RED_GLOW), (RED_DK, RED), (PANEL, PANEL2), (RED, RED_GLOW),
+           (RED_GLOW, mix(RED_GLOW, BRIGHT, 0.6)))
     for style, el in (("TButton", pre + "button"), ("Accent.TButton", pre + "accent")):
         s.layout(style, [(el, {"sticky": "nswe", "children": [
             ("Button.padding", {"sticky": "nswe", "children": [("Button.label", {"sticky": "nswe"})]})]})])
     s.layout("Link.TButton", [("Button.padding", {"sticky": "nswe", "children": [
         ("Button.label", {"sticky": "nswe"})]})])
 
-    element(pre + "card", box(PANEL, PANEL2), border=r + 1, sticky="nswe")
+    # a card lights up only its border: the labels on it have a background of their own
+    element(pre + "card", box(PANEL, PANEL2), *flash(PANEL, RED_GLOW, PANEL, PANEL2), border=r + 1, sticky="nswe")
     s.layout("Card.TFrame", [(pre + "card", {"sticky": "nswe"})])
 
     element(pre + "field", box(FIELD, BORDER), ("focus", box(FIELD, RED_HI)), ("active", box(FIELD, DIM)),
@@ -211,7 +235,7 @@ def _rounded_elements(root, s):
             ("Combobox.textarea", {"sticky": "nswe"})]})]})])
 
     # two buttons that switch between views, the chosen one is lit
-    element(pre + "seg", box(PANEL, PANEL2), ("selected", box(SEL, RED_HI)), ("active", box(RAISED, DIM)),
+    element(pre + "seg", box(PANEL, PANEL2), *flash(RED, RED_GLOW, SEL, RED_HI), ("selected", box(SEL, RED_HI)), ("active", box(RAISED, DIM)),
             border=r + 1, sticky="nswe")
     s.layout("Seg.TRadiobutton", [(pre + "seg", {"sticky": "nswe", "children": [
         ("Radiobutton.padding", {"sticky": "nswe", "children": [("Radiobutton.label", {"sticky": "nswe"})]})]})])
@@ -219,17 +243,32 @@ def _rounded_elements(root, s):
     n = px(16)
     tick = [(n * 0.27, n * 0.52), (n * 0.44, n * 0.69), (n * 0.75, n * 0.33)]
 
-    def check(fill, border, on=False):
-        return img(n, n, px(4), fill, border, max(1.0, SCALE), stroke=tick if on else None,
+    def part(p):
+        """The first `p` of the tick, as if drawn with a pen."""
+        (ax, ay), (bx, by), (cx, cy) = tick
+        if p >= 1:
+            return tick
+        if p <= 0.4:
+            q = max(0.1, p / 0.4)
+            return [tick[0], (ax + (bx - ax) * q, ay + (by - ay) * q)]
+        q = (p - 0.4) / 0.6
+        return [tick[0], tick[1], (bx + (cx - bx) * q, by + (cy - by) * q)]
+
+    def check(fill, border, on=0):
+        return img(n, n, px(4), fill, border, max(1.0, SCALE), stroke=part(on) if on else None,
                    stroke_color=BRIGHT, stroke_width=1.8 * m, gap=px(7))
 
-    def radio(fill, border, on=False):
-        return img(n, n, n / 2.0, fill, border, max(1.0, SCALE), dot=(n * 0.2, BRIGHT) if on else None,
+    def radio(fill, border, on=0):
+        return img(n, n, n / 2.0, fill, border, max(1.0, SCALE), dot=(n * 0.2 * on, BRIGHT) if on else None,
                    gap=px(7))
+    grow = {"Checkbutton": (0.2, 0.4, 0.6, 0.8, 1, 1), "Radiobutton": (0.3, 0.8, 1.2, 1.45, 1.3, 1.1)}
     for kind, make in (("Checkbutton", check), ("Radiobutton", radio)):
         el = pre + kind.lower()
-        element(el, make(FIELD, DIM), ("selected", "active", make(RED_HI, RED_GLOW, True)),
-                ("selected", make(RED, RED_HI, True)), ("active", make(RAISED, MUTED)), sticky="")
+        lit = [("selected", st, make(mix(RED_GLOW, RED_HI, i / 6.0), RED_GLOW, grow[kind][i]))
+               for i, st in enumerate(FLASH)]
+        lit += [(st, make(mix(RED_DK, RAISED, i / 6.0), mix(RED_HI, MUTED, i / 6.0))) for i, st in enumerate(FLASH)]
+        element(el, make(FIELD, DIM), *lit, ("selected", "active", make(RED_HI, RED_GLOW, 1)),
+                ("selected", make(RED, RED_HI, 1)), ("active", make(RAISED, MUTED)), sticky="")
         s.layout("T" + kind, [(kind + ".padding", {"sticky": "nswe", "children": [
             (el, {"side": "left", "sticky": ""}),
             (kind + ".label", {"side": "left", "sticky": "nswe"})]})])
@@ -292,7 +331,8 @@ def apply(root):
 
     # buttons (their shape comes from _rounded_elements; Panel.* are for buttons that sit on a card)
     s.configure("TButton", background=BG, foreground=TEXT, padding=(px(13), px(6)), font=FONT_M, anchor="center")
-    s.map("TButton", background=[], foreground=[("disabled", DIM), ("active", BRIGHT)])
+    s.map("TButton", background=[], foreground=[("disabled", DIM), ("active", BRIGHT)],
+          padding=[("pressed", (px(13), px(6) + 1, px(13), px(6) - 1))])      # the label gives way by a pixel
     s.configure("Accent.TButton", foreground=BRIGHT, font=FONT_B)
     s.map("Accent.TButton", background=[], foreground=[("disabled", DIM)])
     s.configure("Panel.TButton", background=PANEL)

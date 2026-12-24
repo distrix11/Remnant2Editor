@@ -1,4 +1,5 @@
-"""Small animations for the Tk GUI: startup splash, tab underline that glides, content that slides in.
+"""Small animations for the Tk GUI: startup splash, tab underline that glides, content that slides in, and the
+answer to a click (buttons, check boxes, cards, tiles, table rows).
 
 Tk has no per-widget transparency, so everything here is drawn on a Canvas or done with geometry / window alpha.
 All of it can be switched off in the ? window ("animations": false in settings.json); the GUI then behaves exactly
@@ -26,11 +27,7 @@ def ease_out(p):
     return 1 - (1 - p) ** 3
 
 
-def _mix(c1, c2, p):
-    """Colour between c1 and c2 ('#rrggbb'), p in 0..1."""
-    a = [int(c1[i:i + 2], 16) for i in (1, 3, 5)]
-    b = [int(c2[i:i + 2], 16) for i in (1, 3, 5)]
-    return "#%02x%02x%02x" % tuple(int(x + (y - x) * min(max(p, 0.0), 1.0)) for x, y in zip(a, b))
+_mix = theme.mix
 
 
 def animate(widget, ms, step, done=None):
@@ -118,6 +115,104 @@ def reveal(win, rows, first_delay=120, step_ms=70, ms=260):
                         pass
                 animate(w, ms, step, done)
             win.after(first_delay + i * step_ms, start)
+
+
+# --- clicks ---------------------------------------------------------------------------------------------------
+
+CLICK_MS = 260
+
+
+def _set_frame(w, i):
+    """Show frame `i` of the click flash on a ttk widget (None: none). See theme.FLASH."""
+    w.state(["!" + s for n, s in enumerate(theme.FLASH) if n != i] + ([theme.FLASH[i]] if i is not None else []))
+
+
+def flash(w, ms=CLICK_MS):
+    """Light a ttk widget up and let it fade back."""
+    if not enabled():
+        return
+    w._flash = job = getattr(w, "_flash", 0) + 1       # a new click restarts it
+    start = time.perf_counter()
+    last = [None]
+
+    def tick():
+        try:
+            if w._flash != job or not w.winfo_exists():
+                return
+            i = int((time.perf_counter() - start) * 1000.0 / ms * len(theme.FLASH))
+            if i >= len(theme.FLASH):
+                _set_frame(w, None)
+                return
+            if i != last[0]:
+                last[0] = i
+                _set_frame(w, i)
+            w.after(FRAME_MS, tick)
+        except tk.TclError:             # the click closed the window or rebuilt the interface
+            pass
+    tick()
+
+
+def _pressed(w, mouse):
+    """A button went down: flash once it is released over the widget. This waits by timer and not for the release
+    event, because that one only comes back here after the command, which may be a whole dialog."""
+    if not enabled():
+        return
+
+    def wait():
+        try:
+            if w.instate(["pressed"]):
+                w.after(FRAME_MS, wait)
+            elif not mouse or w.instate(["active"]):       # else: moved off the button to cancel
+                flash(w)
+        except tk.TclError:
+            pass
+    try:
+        if not w.instate(["disabled"]):
+            w.after(1, wait)
+    except tk.TclError:
+        pass
+
+
+def install_clicks(root):
+    """Click feedback for every ttk button, check box and radio button of the application, dialogs included."""
+    for cls in ("TButton", "TCheckbutton", "TRadiobutton"):
+        root.bind_class(cls, "<ButtonPress-1>", lambda e: _pressed(e.widget, True), add="+")
+        root.bind_class(cls, "<KeyPress-space>", lambda e: _pressed(e.widget, False), add="+")
+
+
+def flash_box(canvas, x0, y0, x1, y1, end, ms=CLICK_MS):
+    """A glowing frame around a rounded box on a canvas that fades to the colour `end`."""
+    if not enabled():
+        return
+    canvas.delete("flash")
+    item = theme.rounded(canvas, x0, y0, x1, y1, fill="", outline=theme.RED_GLOW, width=max(1, theme.px(1.5)),
+                         tags="flash")
+    animate(canvas, ms, lambda p: canvas.itemconfigure(item, outline=_mix(theme.RED_GLOW, end, p)),
+            lambda: canvas.delete(item))
+
+
+def flash_row(tv, row, ms=CLICK_MS):
+    """A short bar at the left end of a clicked table row that grows from its middle and fades."""
+    drop_row_flash(tv)
+    box = tv.bbox(row) if enabled() else None
+    if not box:
+        return
+    y, h, w = box[1], box[3], max(2, theme.px(3))
+    bar = tv._row_bar = tk.Frame(tv, bg=theme.RED_GLOW, bd=0, highlightthickness=0)
+
+    def step(p):
+        n = max(2, int(h * min(1.0, p * 1.4)))
+        bar.place(x=0, y=y + (h - n) // 2, width=w, height=n)
+        bar.configure(bg=_mix(theme.RED_GLOW, theme.SEL, (p - 0.6) / 0.4))
+    animate(bar, ms, step, bar.destroy)
+
+
+def drop_row_flash(tv):
+    """Remove the bar at once: the rows under it are about to move."""
+    bar = getattr(tv, "_row_bar", None)
+    tv._row_bar = None
+    if bar is not None:
+        bar.destroy()
 
 
 # --- splash ------------------------------------------------------------------------------------------------------

@@ -54,12 +54,17 @@ class CharacterTab:
         self.arch_t.on_menu(lambda: [(t("set_xp"), self.arch_set_xp),
                                      (t("max_level"), lambda: self.arch_set_xp(ARCHETYPE_MAX_XP))])
 
-    def _clickable(self, w, command):
+    def _clickable(self, w, command, card=None):
         """Make a card and everything in it react to a click."""
+        card = card or w
+
+        def click(_e):
+            anim.flash(card)
+            command()
         w.configure(cursor="hand2")
-        w.bind("<Button-1>", lambda e: command())
+        w.bind("<Button-1>", click)
         for c in w.winfo_children():
-            self._clickable(c, command)
+            self._clickable(c, command, card)
 
     def _ov_bar(self, n):
         a = self._ov_arch[n]

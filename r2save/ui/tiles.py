@@ -28,6 +28,7 @@ class TileGrid(ttk.Frame):
         self._on_select, self._on_activate, self._menu = on_select, on_activate, menu
         self._key = self._hover = self._popup = self._job = None
         self._cols, self._tw = 1, TILE_W
+        self._pulse, self._pulse_n = None, 0          # (tile, progress 0..1) of the click animation
         c = self.c = tk.Canvas(self, bg=theme.PANEL, highlightthickness=0, bd=0, takefocus=1)
         self._sb = ttk.Scrollbar(self, orient="vertical", command=c.yview)
         c.configure(yscrollcommand=self._scrolled)
@@ -52,7 +53,7 @@ class TileGrid(ttk.Frame):
         """Show these tiles. With the same `key` (search and filters) as before the scroll position stays."""
         top = self.c.canvasy(0) if key is not None and key == self._key else 0
         self.items, self._key = list(items), key
-        self.sel, self.focus_i, self._hover = set(), None, None
+        self.sel, self.focus_i, self._hover, self._pulse = set(), None, None, None
         self._layout()
         self._scroll_to(top)
 
@@ -123,7 +124,45 @@ class TileGrid(ttk.Frame):
         if self._job is None:
             self._job = self.after_idle(self._draw)
 
+    def _click_flash(self, i):
+        """The clicked tile gives way a little and glows, then settles."""
+        if not anim.enabled():
+            return
+        self._pulse_n += 1
+        n = self._pulse_n
+        old, self._pulse = self._pulse, (i, 0.0)
+        if old is not None:
+            self._paint(old[0])
+
+        def step(p, end=False):
+            if n == self._pulse_n and self._pulse is not None:
+                self._pulse = None if end else (i, p)
+                self._paint(i)
+        anim.animate(self.c, anim.CLICK_MS, step, lambda: step(1, True))
+
+    def _paint(self, i):
+        """Colours and shape of one drawn tile, without redrawing the grid."""
+        if i < len(self.items) and self.c.find_withtag("t%d" % i):
+            fill, line = self._colors(i)
+            self.c.itemconfigure("t%d" % i, fill=fill, outline=line)
+            self.c.coords("t%d" % i, *theme.rounded_points(*self._shape(i)))
+
+    def _shape(self, i):
+        """The box of a tile, a little smaller while it answers a click."""
+        x0, y0, x1, y1 = self.box(i)
+        if self._pulse is not None and self._pulse[0] == i:
+            d = 3 * self.k * (1 - self._pulse[1])
+            return x0 + d, y0 + d, x1 - d, y1 - d
+        return x0, y0, x1, y1
+
     def _colors(self, i):
+        fill, line = self._rest_colors(i)
+        if self._pulse is not None and self._pulse[0] == i:
+            p = self._pulse[1]
+            return theme.mix(theme.mix(fill, theme.RED_HI, 0.45), fill, p), theme.mix(theme.RED_GLOW, line, p)
+        return fill, line
+
+    def _rest_colors(self, i):
         it = self.items[i]
         if i in self.sel:
             return theme.SEL, theme.RED_HI
@@ -146,7 +185,7 @@ class TileGrid(ttk.Frame):
             x0, y0, x1, y1 = self.box(i)
             sel = i in self.sel
             fill, line = self._colors(i)
-            theme.rounded(c, x0, y0, x1, y1, fill=fill, outline=line, tags="t%d" % i)
+            theme.rounded(c, *self._shape(i), fill=fill, outline=line, tags="t%d" % i)
             mid, tx = (y0 + y1) / 2.0, x0 + size + 22 * k
             c.create_image(x0 + 11 * k, mid, anchor="w",
                            image=icons.photo(c, it.icon, size, None if it.bright or sel else theme.BG))
@@ -202,6 +241,7 @@ class TileGrid(ttk.Frame):
         i = self.index_at(e.x, e.y)
         if i is None:
             return
+        self._click_flash(i)
         if e.state & 0x1 and self._anchor is not None:
             self._choose(range(min(self._anchor, i), max(self._anchor, i) + 1), i)
         elif e.state & 0x4:

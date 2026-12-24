@@ -21,6 +21,7 @@ from ..world import WorldSave, is_world_save, point_hint, quest_id_of
 from ..doc import Doc, StaleFileError, UnknownFormatError
 from ..itemdb import MAX_LEVEL_FRAGMENT, fragment_rank, db, ADD_RULES, world_label, localized, archetype_label
 from ..analyzer import analyze
+from . import anim
 
 messagebox = theme
 simpledialog = theme
@@ -110,7 +111,12 @@ class Table(ttk.Frame):
             self.tv.heading(cid, anchor=anchor)
             self.tv.column(cid, width=abs(w), anchor=anchor, stretch=(w > 200))
         sb = ttk.Scrollbar(self, orient="vertical", command=self.tv.yview)
-        self.tv.configure(yscrollcommand=sb.set)
+        def scrolled(a, b):
+            if (a, b) != getattr(self, "_view", None):
+                self._view = (a, b)
+                anim.drop_row_flash(self.tv)
+            sb.set(a, b)
+        self.tv.configure(yscrollcommand=scrolled)
         self.tv.grid(row=0, column=0, sticky="nsew")
         sb.grid(row=0, column=1, sticky="ns")
         self.rowconfigure(0, weight=1)
@@ -125,8 +131,13 @@ class Table(ttk.Frame):
         self._menu = None
         self.tv.bind("<Motion>", lambda e: self._set_hover(self.tv.identify_row(e.y)), add="+")
         self.tv.bind("<Leave>", lambda e: self._set_hover(None), add="+")
+        self.tv.bind("<Button-1>", self._clicked, add="+")
         if multi:
             self.tv.bind("<Control-KeyPress>", self._select_all_key, add="+")
+
+    def _clicked(self, e):
+        if self.tv.identify_region(e.x, e.y) in ("cell", "tree"):
+            anim.flash_row(self.tv, self.tv.identify_row(e.y))
 
     def _set_hover(self, iid):
         """Light up the row under the mouse."""
@@ -164,6 +175,7 @@ class Table(ttk.Frame):
     def clear(self):
         tv = self.tv
         self._hover = None
+        anim.drop_row_flash(tv)
         if self._pending is None:
             keys = []
             for iid in tv.selection():

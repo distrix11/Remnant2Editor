@@ -75,6 +75,7 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
             sp.step(0.15, t("sp_ui"))
         self._game_state = False
         self._game_thread = None
+        anim.install_clicks(self)
         self._build()
         self._place_window()
         self.protocol("WM_DELETE_WINDOW", self.on_close)

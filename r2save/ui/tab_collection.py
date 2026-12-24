@@ -211,6 +211,7 @@ class CollectionTab:
                     self._col_type = None if self._col_type == key else key
                 self._col_draw_dash()
                 self._col_fill_view()
+                anim.flash_box(self.col_dash, x1, y1, x2, y2, theme.PANEL2)
                 return
 
     def _col_group_changed(self):
