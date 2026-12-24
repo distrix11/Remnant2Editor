@@ -362,6 +362,8 @@ with this changelog as notes.
   tiles show their level.
 - **Launch Game** button: starts Remnant 2 through Steam and offers to save unsaved changes first. It turns into
   a red *Launched* while the game runs.
+- Fixed: with Python 3.15 on a non-English Windows the editor did not notice that the game was running, so neither the
+  warning nor the block on saving worked.
 - **Refreshed design**: softer colours in clear steps, rounded buttons, inputs and cards (drawn at startup by
   `r2save/shapes.py`, no extra files or dependencies), column headers aligned with their data, row highlight under
   the mouse. The **Character** tab shows both archetypes and the key numbers as cards.

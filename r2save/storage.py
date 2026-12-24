@@ -49,9 +49,11 @@ def game_running():
         return False
     try:
         out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq %s" % GAME_EXE, "/NH"],
-                             capture_output=True, text=True, timeout=10,
+                             capture_output=True, timeout=10,
                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
-        return _is_in_tasklist(out)
+        # Bytes, not text=True: a localised Windows answers in its OEM code page ("KB" is Cyrillic in Russian), which
+        # Python 3.15 fails to decode as UTF-8, and the running game went unnoticed. The program name is ASCII.
+        return _is_in_tasklist((out or b"").decode("ascii", "replace"))
     except Exception:
         return False
 
