@@ -1,34 +1,39 @@
 """Loadout tab: the character in the middle, everything worn around it. A click on a slot picks another owned item."""
 from .common import *  # noqa: F401,F403
-from .. import figure, icons
-from ..loadout import EDITABLE, REMOVABLE, Loadout, entry_of
+from .. import figure, icons, shapes
+from ..loadout import EDITABLE, REMOVABLE, Loadout, arch_of, entry_of
 from .tiles import Tile, TileGrid
 
 GAP = 8                                         # at 100 % display scaling, as all sizes here
-LEFT, RIGHT = (21, 22, 5, 7, 8, 9), (6, 12, 13, 14, 15, "traits")
-CARDS = ((0, 1.0), (1, 1.0), (3, 0.9), (10, 1.7))        # slot, share of the width
-SLOT_ICONS = {21: "engram", 22: "engram", 5: "head", 7: "body", 8: "gloves", 9: "legs", 6: "amulet", 0: "long_gun",
-              1: "hand_gun", 3: "melee", 10: "relic", "traits": "trait"}
-ROW_MIN, ROW_MAX, CARD_H, SUB_H = 42, 66, 132, 32
+# the arrangement of the game's own character screen
+LEFT, RIGHT = (5, 7, 9, 8, 10), (6, 12, 13, 14, 15)
+CARDS = (0, 3, 1)
+SLOT_ICONS = {17: "skill", 18: "skill", 5: "head", 7: "body", 8: "gloves", 9: "legs", 6: "amulet", 0: "long_gun",
+              1: "hand_gun", 3: "melee", 10: "relic"}
+SUB_ICONS = {"prism": "engram"}
+ARC = (0.0, 0.62, 1.0, 0.72, 0.1)               # how far each slot of a column is out on the arc
+CARD_H, SUB_H, PANEL_W = 50, 30, 158
 
 
 class Cell:
     """A clickable place: a slot (`sub` None) or something attached to a weapon or relic."""
-    __slots__ = ("slot", "sub", "item", "icon", "name", "note", "edit", "small", "box")
+    __slots__ = ("slot", "sub", "item", "icon", "name", "note", "edit", "kind", "level", "box", "text")
 
-    def __init__(self, slot, sub, item, icon, name, note, edit, small=False):
+    def __init__(self, slot, sub, item, icon, name, note, edit, kind, level=None):
         self.slot, self.sub, self.item, self.icon, self.name, self.note = slot, sub, item, icon, name, note
-        self.edit, self.small, self.box = edit, small, (0, 0, 0, 0)
+        self.edit, self.level = edit, level
+        self.kind = kind              # round (archetype), box (icon with the text beside it), card (weapon), small
+        self.box = self.text = (0, 0, 0, 0)
 
 
 class LoadoutView(ttk.Frame):
-    """on_open(cell): a cell was clicked; menu(cell): entries of its right-click menu."""
+    """on_open(cell): a cell was clicked, "traits" for the list of traits; menu(cell): its right-click menu."""
 
     def __init__(self, master, on_open, menu):
         super().__init__(master)
-        self.k, self.title = theme.SCALE, ""
+        self.k, self.info = theme.SCALE, None
         self.cells, self._job, self._hover, self._pulse, self._popup = [], None, None, None, None
-        self._on_open, self._menu, self._fonts = on_open, menu, {}
+        self._on_open, self._menu, self._fonts, self._traits_box = on_open, menu, {}, None
         c = self.c = tk.Canvas(self, bg=theme.BG, highlightthickness=0, bd=0)
         self._sb = ttk.Scrollbar(self, orient="vertical", command=c.yview)
         c.configure(yscrollcommand=self._sb.set)
@@ -36,51 +41,74 @@ class LoadoutView(ttk.Frame):
         c.bind("<Configure>", lambda e: self.redraw())
         c.bind("<Motion>", lambda e: self._set_hover(self.at(e.x, e.y)))
         c.bind("<Leave>", lambda e: self._set_hover(None))
-        c.bind("<MouseWheel>", lambda e: self._sb.winfo_ismapped() and c.yview_scroll(-1 if e.delta > 0 else 1, "units"))
+        c.bind("<MouseWheel>", self._wheel)
         c.bind("<Button-1>", self._click)
         c.bind("<Button-3>", self._right)
 
-    def show(self, cells, title):
-        self.cells, self.title, self._hover, self._pulse = cells, title, None, None
+    def show(self, cells, info):
+        """`info`: {"power", "traits": [(name, level)], "points", "arch": [icon, icon]}."""
+        self.cells, self.info, self._hover, self._pulse = cells, info, None, None
         self.redraw()
 
     def at(self, x, y):
         y = self.c.canvasy(y)
-        # attached things lie on top of their card, so look from the end
+
+        def inside(b):
+            return b[0] <= x <= b[2] and b[1] <= y <= b[3]
+        # the circle of an archetype lies over the edge of its skill, so look from the end
         return next((n for n in range(len(self.cells) - 1, -1, -1)
-                     if self.cells[n].box[0] <= x <= self.cells[n].box[2]
-                     and self.cells[n].box[1] <= y <= self.cells[n].box[3]), None)
+                     if inside(self.cells[n].box) or inside(self.cells[n].text)), None)
 
     # --- layout --------------------------------------------------------------------------------------------------
 
     def _place(self):
-        """Give every cell its box; returns (figure area, height of everything)."""
-        k, w = self.k, self.c.winfo_width()
-        g = GAP * k
-        card_h = CARD_H * k
-        rows = len(LEFT)
-        rh = min(ROW_MAX * k, max(ROW_MIN * k, (self.c.winfo_height() - 3 - card_h - g * rows) / float(rows)))
-        cw = min(400 * k, max(230 * k, w * 0.3))
+        """Give every cell its box; returns the measures the drawing needs."""
+        k, w, h = self.k, self.c.winfo_width(), self.c.winfo_height()
+        g, mid = GAP * k, w / 2.0
+        cards_h = (CARD_H + 2 * (SUB_H + 5) + 6) * k
+        # the ring grows with the window: 1.0 is the smallest size that fits all texts
+        u = min(1.45, max(1.0, (h - 4 - cards_h) / (372 * k)))
+        s, step = 48 * k * u, 58 * k * u                      # a slot, and from one to the next
+        near, bulge = 158 * k * u, 40 * k * u                 # middle of the slots from the centre line
+        panel = PANEL_W * k
+        if near + bulge + s / 2 + 120 * k + panel > mid:      # narrow window: keep room for the names
+            near = max(110 * k, mid - panel - 120 * k - s / 2 - bulge)
         by = {(c.slot, c.sub.n if c.sub else None): c for c in self.cells}
-        for x0, column in ((0, LEFT), (w - 1 - cw, RIGHT)):
-            for n, slot in enumerate(column):
-                y = n * (rh + g)
-                by[slot, None].box = (x0, y, x0 + cw, y + rh)
-        top = rows * (rh + g)
-        unit = (w - 1 - g * (len(CARDS) - 1)) / sum(s for _, s in CARDS)
-        x = 0
-        for slot, share in CARDS:
-            x1 = x + unit * share
-            by[slot, None].box = (x, top, x1, top + card_h)
-            subs = [c for c in self.cells if c.slot == slot and c.sub]
-            cols = 2 if len(subs) > 2 else 1
-            sw = (x1 - x - g * (cols + 1)) / cols
-            for i, c in enumerate(subs):
-                sx = x + g + i % cols * (sw + g)
-                sy = top + 54 * k + i // cols * (SUB_H + 5) * k
-                c.box = (sx, sy, sx + sw, sy + SUB_H * k)
-            x = x1 + g
-        return (cw + g, 0, w - 1 - cw - g, top - g), top + card_h + 1
+        r, top = 33 * k * u, 74 * k * u
+        for side, arch, skill, column in ((-1, 21, 17, LEFT), (1, 22, 18, RIGHT)):
+            edge = panel + g if side < 0 else w - panel - g
+
+            def beside(x, y, half):
+                a, b = sorted((edge, x + side * (half + 8 * k)))
+                return a, y - half, b, y + half
+            x, y = mid + side * (near - 26 * k * u), r + 2 * k
+            by[arch, None].box = (x - r, y - r, x + r, y + r)
+            sx = x + side * (r + s / 2 - 4 * k)
+            by[skill, None].box = (sx - s / 2, y - s / 2, sx + s / 2, y + s / 2)
+            by[skill, None].text = beside(sx, y, s / 2)
+            for slot, out, n in zip(column, ARC, range(5)):
+                x, y = mid + side * (near + bulge * out), top + s / 2 + n * step
+                by[slot, None].box = (x - s / 2, y - s / 2, x + s / 2, y + s / 2)
+                by[slot, None].text = beside(x, y, s / 2)
+        ring_h = top + 5 * step
+        x0, x1 = panel + 2 * g, w - panel - 2 * g
+        cw = min(290 * k, (x1 - x0 - 2 * g) / 3.0)
+        x = mid - (3 * cw + 2 * g) / 2
+        for slot in CARDS:
+            by[slot, None].box = (x, ring_h, x + cw, ring_h + CARD_H * k)
+            for c in self.cells:
+                if c.slot == slot and c.sub:
+                    y = ring_h + (CARD_H + 5 + c.sub.n * (SUB_H + 5)) * k
+                    c.box = (x, y, x + cw, y + SUB_H * k)
+            x += cw + g
+        total = ring_h + cards_h
+        relic = [c for c in self.cells if c.slot == 10 and c.sub]
+        for i, c in enumerate(relic):
+            y = total - 6 * k - (len(relic) - i) * (SUB_H + 5) * k
+            c.box = (0, y, panel, y + SUB_H * k)
+        self._traits_box = (w - 1 - panel, 0, w - 1, total - 6 * k)
+        return {"u": u, "mid": mid, "ring": ring_h, "near": near, "bulge": bulge, "total": total, "panel": panel,
+                "relic": relic[0].box[1] if relic else None}
 
     # --- drawing -------------------------------------------------------------------------------------------------
 
@@ -94,31 +122,77 @@ class LoadoutView(ttk.Frame):
         c.delete("all")
         if c.winfo_width() < 200 or not self.cells:
             return
-        (x0, y0, x1, y1), total = self._place()
-        need = total > c.winfo_height() + 2
+        m = self._place()
+        need = m["total"] > c.winfo_height() + 2
         if need != bool(self._sb.winfo_manager()):
             self._sb.pack(side="right", fill="y", before=c) if need else self._sb.pack_forget()
-        c.configure(scrollregion=(0, 0, c.winfo_width(), max(total, c.winfo_height())))
-        mid = (x0 + x1) / 2.0
-        if x1 - x0 > 120 * k:
-            c.create_text(mid, y1, anchor="s", text=TileGrid._fit(self, self.title, theme.FONT_B, x1 - x0),
-                          font=theme.FONT_B, fill=theme.MUTED)
-            fh = min(y1 - y0 - 24 * k, (x1 - x0) * 1.9)
-            r = min(fh * 0.46, (x1 - x0) * 0.48)
-            cy = y0 + fh / 2.0
-            for q, col in ((1.0, 0.25), (0.8, 0.5)):
-                c.create_polygon(mid, cy - r * q, mid + r * q, cy, mid, cy + r * q, mid - r * q, cy, fill="",
-                                 outline=theme.mix(theme.BG, theme.BORDER, 0.4 + col), width=max(1, k))
-            c.create_image(mid, cy, image=figure.photo(c, fh))
+        c.configure(scrollregion=(0, 0, c.winfo_width(), max(m["total"], c.winfo_height())))
+        self._draw_middle(m)
+        self._draw_panels(m)
         for n in range(len(self.cells)):
             self._draw_cell(n)
 
+    def _draw_middle(self, m):
+        """The line that joins the slots, the banners of the two archetypes and the figure."""
+        c, k, mid = self.c, self.k, m["mid"]
+        for column in (LEFT, RIGHT):
+            pts = []
+            for slot in (column[0] == 5 and 21 or 22,) + column:
+                b = next(x.box for x in self.cells if x.slot == slot and x.sub is None)
+                pts += [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]
+            side = -1 if column is LEFT else 1
+            pts += [mid + side * m["near"] * 0.78, m["ring"] + 4 * k]
+            c.create_line(pts, smooth=True, fill=theme.BORDER, width=max(1, 1.5 * k))
+        fh = m["ring"] - 14 * k
+        bw = min(m["near"] - 62 * k * m["u"], 100 * k * m["u"])
+        if bw > 30 * k:
+            for side, icon, shade in ((-1, self.info["arch"][0], 0.75), (1, self.info["arch"][1], 0.5)):
+                x = mid + side * bw
+                c.create_polygon(mid, 4 * k, x, 14 * k, x, fh * 0.94, mid, fh, outline="",
+                                 fill=theme.mix(theme.BG, theme.PANEL2, shade))
+                if icon:
+                    tint = theme.mix(theme.BG, icons.COLORS[icon], 0.0)
+                    c.create_image(mid + side * bw / 2, fh * 0.2, image=icons.photo(c, icon, int(bw * 0.8), tint, 0.84))
+        c.create_image(mid, m["ring"] / 2.0 + 2 * k, image=figure.photo(c, fh))
+
+    def _draw_panels(self, m):
+        """Power level and the relic's fragments on the left, the traits in use on the right."""
+        c, k, info = self.c, self.k, self.info
+        x0, y0, x1, y1 = self._traits_box
+
+        def head(x, y, text, value):
+            c.create_text(x, y, anchor="nw", text=text, font=theme.FONT_SUB, fill=theme.MUTED)
+            c.create_text(x, y + 15 * k, anchor="nw", text=value, font=theme.FONT_H, fill=theme.TEXT)
+        head(2 * k, 0, t("ov_power"), str(info["power"]))
+        if m["relic"] is not None:
+            c.create_text(2 * k, m["relic"] - 6 * k, anchor="sw", text=t("lo_fragments"), font=theme.FONT_SUB,
+                          fill=theme.MUTED)
+        c.create_rectangle(x0, y0, x1, y1, fill=theme.BG, outline="", tags="traits")
+        head(x0 + 4 * k, 0, t("ov_traits"), info["points"])
+        y, row = 54 * k, 34 * k
+        for name, level in info["traits"][:max(0, int((y1 - y) // row))]:
+            c.create_text(x0 + 4 * k, y, anchor="nw", text=TileGrid._fit(self, name, theme.FONT_SUB, x1 - x0),
+                          font=theme.FONT_SUB, fill=theme.TEXT)
+            for i in range(10):
+                c.create_image(x0 + (3 + i * 14) * k, y + 17 * k, anchor="nw", image=self._dot(i < level))
+            y += row
+
+    def _dot(self, on):
+        """One point of a trait, spent or not."""
+        dots = self.__dict__.setdefault("_dots", {})
+        if on not in dots:
+            d = int(round(10 * self.k))
+            dots[on] = tk.PhotoImage(master=self, data=shapes.box(d, d, d / 2.0, theme.RED if on else theme.BG,
+                                                                 theme.RED_HI if on else theme.DIM))
+        return dots[on]
+
     def _colors(self, n):
         cell = self.cells[n]
-        fill = theme.PANEL2 if cell.small else theme.PANEL
-        line = theme.BORDER
+        fill, line = theme.PANEL2 if cell.kind == "small" else theme.PANEL, theme.BORDER
+        if cell.kind == "round":
+            line = theme.DIM
         if n == self._hover:
-            fill, line = theme.RAISED if cell.small else theme.HOVER, theme.mix(theme.BORDER, theme.RED_HI, 0.6)
+            fill, line = theme.RAISED, theme.mix(theme.BORDER, theme.RED_HI, 0.6)
         if self._pulse is not None and self._pulse[0] == n:
             p = self._pulse[1]
             return theme.mix(theme.mix(fill, theme.RED_HI, 0.45), fill, p), theme.mix(theme.RED_GLOW, line, p)
@@ -128,29 +202,50 @@ class LoadoutView(ttk.Frame):
         c, k, cell = self.c, self.k, self.cells[n]
         x0, y0, x1, y1 = cell.box
         fill, line = self._colors(n)
-        theme.rounded(c, x0, y0, x1, y1, fill=fill, outline=line, tags="b%d" % n)
-        empty = cell.name is None
+        mid, empty = (y0 + y1) / 2.0, cell.name is None
         name = t("lo_empty") if empty else cell.name
+        color = theme.DIM if empty else theme.TEXT
         fit = lambda s, font, room: TileGrid._fit(self, s, font, room)
-        if cell.small:
-            size, mid = int(18 * k), (y0 + y1) / 2.0
-            tx = x0 + size + 14 * k
+        if cell.kind == "round":
+            c.create_oval(x0, y0, x1, y1, fill=fill, outline=line, width=max(1, 1.5 * k), tags="b%d" % n)
+            ring = {"outline": theme.GOLD, "width": max(2, 2.5 * k)}
+            if (cell.level or 0) >= 10:                 # a full circle as an arc can come out as nothing
+                c.create_oval(x0, y0, x1, y1, fill="", **ring)
+            elif cell.level:
+                c.create_arc(x0, y0, x1, y1, start=90, extent=-36 * cell.level, style="arc", **ring)
+        else:
+            theme.rounded(c, x0, y0, x1, y1, fill=fill, outline=line, tags="b%d" % n)
+        dim = fill if empty else None
+        if cell.kind in ("round", "box"):
+            size = int((x1 - x0) * (0.56 if cell.kind == "round" else 0.62)) // 2 * 2
+            c.create_image((x0 + x1) / 2.0, mid, image=icons.photo(c, cell.icon, size, dim))
+            if cell.kind == "round":
+                if cell.level is not None:
+                    r, bx, by = 9.5 * k, x0 + 5 * k if cell.slot == 21 else x1 - 5 * k, y1 - 9 * k
+                    c.create_oval(bx - r, by - r, bx + r, by + r, fill=theme.BG, outline=theme.BORDER)
+                    c.create_text(bx, by, text=str(cell.level), font=theme.FONT_SUB, fill=theme.TEXT)
+                return
+            a, _, b, _ = cell.text
+            left = b <= x0
+            x, side = (b, "e") if left else (a, "w")
+            c.create_text(x, mid - k, anchor="s" + side, text=fit(name, theme.FONT, b - a), font=theme.FONT, fill=color)
+            c.create_text(x, mid + 2 * k, anchor="n" + side, text=fit(cell.note, theme.FONT_SUB, b - a),
+                          font=theme.FONT_SUB, fill=theme.MUTED)
+            return
+        small = cell.kind == "small"
+        size = int((18 if small else 28) * k)
+        pad = (8 if small else 12) * k
+        tx = x0 + pad + size + 7 * k
+        c.create_image(x0 + pad, mid, anchor="w", image=icons.photo(c, cell.icon, size, dim))
+        if small:
             note = c.create_text(x1 - 9 * k, mid, anchor="e", text=cell.note, font=theme.FONT_SUB, fill=theme.MUTED)
             room = (c.bbox(note) or (x1,))[0] - tx - 6 * k
-            c.create_text(tx, mid, anchor="w", text=fit(name, theme.FONT_SUB, room), font=theme.FONT_SUB,
-                          fill=theme.DIM if empty else theme.TEXT)
-            x = x0 + 8 * k
+            c.create_text(tx, mid, anchor="w", text=fit(name, theme.FONT_SUB, room), font=theme.FONT_SUB, fill=color)
         else:
-            size = int(28 * k)
-            mid = y0 + 28 * k if cell.slot in dict(CARDS) else (y0 + y1) / 2.0
-            tx = x0 + size + 24 * k
-            room = x1 - tx - 10 * k
-            c.create_text(tx, mid - k, anchor="sw", text=fit(name, theme.FONT, room), font=theme.FONT,
-                          fill=theme.DIM if empty else theme.TEXT)
-            c.create_text(tx, mid + 3 * k, anchor="nw", text=fit(cell.note, theme.FONT_SUB, room), font=theme.FONT_SUB,
-                          fill=theme.MUTED)
-            x = x0 + 12 * k
-        c.create_image(x, mid, anchor="w", image=icons.photo(c, cell.icon, size, fill if empty else None))
+            c.create_text(tx, mid - k, anchor="sw", text=fit(name, theme.FONT, x1 - tx - 8 * k), font=theme.FONT,
+                          fill=color)
+            c.create_text(tx, mid + 2 * k, anchor="nw", text=fit(cell.note, theme.FONT_SUB, x1 - tx - 8 * k),
+                          font=theme.FONT_SUB, fill=theme.MUTED)
 
     def _paint(self, n):
         if n is not None and n < len(self.cells):
@@ -168,9 +263,16 @@ class LoadoutView(ttk.Frame):
             self._paint(n)
             self.c.configure(cursor="hand2" if n is not None else "")
 
+    def _wheel(self, e):
+        if self._sb.winfo_ismapped():
+            self.c.yview_scroll(-1 if e.delta > 0 else 1, "units")
+
     def _click(self, e):
         n = self.at(e.x, e.y)
         if n is None:
+            b = self._traits_box
+            if b and self.cells and b[0] <= e.x <= b[2] and self.c.canvasy(e.y) <= b[3]:
+                self._on_open("traits")
             return
         cell = self.cells[n]
         if cell.edit and anim.enabled():
@@ -201,41 +303,45 @@ class LoadoutTab:
 
     def fill_loadout(self):
         d = db()
-        lo = Loadout(self.char)
+        char, lo = self.char, Loadout(self.char)
+        levels = {a.slot: a.level for a in char.archetypes() if a.slot in (0, 1)}
 
         def named(e, item):
             return d.item_name(e) if e is not None else item.name if item is not None else None
 
         def level(item, e):
-            if item is None or e is None or e["Type"] in ("prism", "mod") or not item.levelable:
+            if item is None or e is None or e["Type"] in ("prism", "mod", "skill") or not item.levelable:
                 return ""
             if e["Type"] == "fragment":
-                return fragment_rank(item.level or 1)
+                return fragment_rank(item.level or 1).replace("Ordinary ", "")
             return "+%d" % (item.level or 0)
         cells = []
-        for slot in LEFT + RIGHT + tuple(s for s, _ in CARDS):
-            if slot == "traits":
-                spent, avail = self.char.trait_budget()
-                cells.append(Cell(slot, None, None, "trait", t("tab_traits"), t("lo_points", spent, avail), True))
-                continue
+        for slot in (17, 18, 21, 22) + LEFT + RIGHT + CARDS:
             item = lo.worn.get(slot)
             e = entry_of(item)
             key = t("build_slot_" + build_slot(slot))
-            name, note = named(e, item), key
-            if slot in (21, 22):
-                skill = lo.worn.get(slot - 4)
-                name = name and archetype_label(self.char.archetype if slot == 21 else self.char.secondary)
-                note = named(entry_of(skill), skill) or key
-            elif level(item, e):
-                note = "%s · %s" % (key, level(item, e))
-            cells.append(Cell(slot, None, item, SLOT_ICONS.get(slot, "ring"), name, note, slot in EDITABLE))
+            name = named(e, item)
+            note = "%s · %s" % (key, level(item, e)) if level(item, e) else key
+            icon, kind, lvl = SLOT_ICONS.get(slot, "ring"), "card" if slot in CARDS else "box", None
+            if slot in (17, 18):                                 # the text beside a skill names the archetype too
+                engram = lo.worn.get(slot + 4)
+                note = archetype_label(arch_of(engram.path)) if engram is not None else key
+            elif slot in (21, 22):
+                kind, lvl = "round", levels.get(slot - 21)
+                icon = icons.kind_of(e) if e is not None else "engram"
+            edit = item is not None if slot in (17, 18, 21, 22) else slot in EDITABLE
+            cells.append(Cell(slot, None, item, icon, name, note, edit, kind, lvl))
             for s in lo.subs(item) if item is not None else ():
-                cells.append(Cell(slot, s, s.item, "mutator" if s.type == "mutator" else "mod" if s.type == "mod" else
-                                  "fragment" if s.type == "fragment" else "engram", named(s.entry, s.item),
-                                  t("lo_built_in") if s.type == "mod" and s.fixed else level(s.item, s.entry) if s.entry
-                                  else t("itype_" + s.type), not s.fixed, True))
-        who = " / ".join(archetype_label(a) for a in (self.char.archetype, self.char.secondary) if a)
-        self.lo_view.show(cells, who)
+                cells.append(Cell(slot, s, s.item, SUB_ICONS.get(s.type, s.type), named(s.entry, s.item),
+                                  t("lo_built_in") if s.type == "mod" and s.fixed else level(s.item, s.entry)
+                                  if s.entry else t("itype_" + s.type), not s.fixed, "small"))
+        spent, avail = char.trait_budget()
+        traits = [tr for tr in char.traits() if tr.level and tr.kind in char.SPENDABLE_KINDS]
+        traits.sort(key=lambda tr: (-tr.level, tr.name))
+        self.lo_view.show(cells, {
+            "power": char.power_level, "points": "%d / %d" % (spent, avail),
+            "traits": [(d.name_for_path(tr.path) or tr.name, tr.level) for tr in traits],
+            "arch": [icons.kind_of(entry_of(lo.worn[s])) if lo.worn.get(s) else None for s in (21, 22)]})
 
     # --- choosing ------------------------------------------------------------------------------------------------
 
@@ -243,8 +349,6 @@ class LoadoutTab:
         return t("itype_" + cell.sub.type) if cell.sub else t("build_slot_" + build_slot(cell.slot))
 
     def _lo_menu(self, cell):
-        if cell.slot == "traits":
-            return None
         out = []
         if cell.edit:
             out.append((t("lo_change"), lambda: self._lo_open(cell)))
@@ -256,13 +360,14 @@ class LoadoutTab:
 
     def _lo_open(self, cell):
         """Owned items for a slot, to pick one."""
-        if cell.slot == "traits":
+        if cell == "traits":
             return self.nb.select(TAB_TRAITS)
         if not cell.edit:
-            why = "arch" if cell.slot in (21, 22) else cell.sub.type
-            return self.set_status(t("lo_fixed_" + why))
+            return self.set_status(t("lo_fixed_" + (cell.sub.type if cell.sub else "arch")))
         lo = Loadout(self.char)
-        items = lo.sub_fits(cell.sub) if cell.sub else lo.fits(cell.slot)
+        items = lo.sub_fits(cell.sub) if cell.sub else lo.skill_fits(cell.slot) if cell.slot in (17, 18) else \
+            lo.fits(cell.slot)
+        arch = {a.name.replace(" ", ""): a.level for a in self.char.archetypes()}
         if not items:
             return messagebox.showinfo(TITLE, t("lo_nothing"))
         d = db()
@@ -279,9 +384,15 @@ class LoadoutTab:
 
         def sub(i):
             e, parts = entry_of(i), []
-            if e["Type"] == "fragment":
+            if e["Type"] == "engram":
+                parts.append(t("lo_level", arch.get(arch_of(i.path), 0)))
+                if not lo.skills(arch_of(i.path)):
+                    parts.append(t("lo_no_skill"))
+            elif e["Type"] == "skill":
+                parts.append(archetype_label(arch_of(i.path)))
+            elif e["Type"] == "fragment":
                 parts.append("%s (%d)" % (fragment_rank(i.level or 1), i.level or 1))
-            elif e["Type"] != "mod" and i.levelable:
+            elif e["Type"] not in ("mod", "engram", "skill") and i.levelable:
                 parts.append("+%d" % (i.level or 0))
             host, slot = lo.host_of(i), i.entry["EquipmentSlotIndex"].value
             if host is not None:
@@ -295,7 +406,9 @@ class LoadoutTab:
             shown[:] = [i for i in items if text in ("%s %s" % (d.item_name(entry_of(i)),
                                                                d.english_name(entry_of(i)))).lower()]
             grid.set_items([Tile(d.item_name(entry_of(i)), sub(i), icons.kind_of(entry_of(i)),
-                                 cell.item is not None and i.id == cell.item.id) for i in shown], key=text)
+                                 cell.item is not None and i.id == cell.item.id,
+                                 bright=cell.slot not in (21, 22) or bool(lo.skills(arch_of(i.path))))
+                            for i in shown], key=text)
             grid.select([n for n, i in enumerate(shown) if cell.item is not None and i.id == cell.item.id], see=True)
             picked()
 
@@ -304,6 +417,8 @@ class LoadoutTab:
             use.state(["!disabled" if ok else "disabled"])
 
         def take(item):
+            if cell.slot in (21, 22) and not lo.skills(arch_of(item.path)):
+                return messagebox.showinfo(TITLE, t("lo_arch_new"), parent=win)
             win.destroy()
             self._lo_set(cell, item)
 
@@ -336,6 +451,10 @@ class LoadoutTab:
             lo = Loadout(self.char)
             if cell.sub:
                 lo.attach(cell.sub, item)
+            elif cell.slot in (21, 22):
+                lo.set_archetype(cell.slot, item)
+            elif cell.slot in (17, 18):
+                lo.set_skill(cell.slot, item)
             else:
                 lo.equip(cell.slot, item)
         self._edit(self.pd, text, change)

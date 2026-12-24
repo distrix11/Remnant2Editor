@@ -6,7 +6,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from r2save.core import SaveFile  # noqa: E402
-from r2save.loadout import EDITABLE, REMOVABLE, Loadout, entry_of, problems  # noqa: E402
+from r2save.loadout import EDITABLE, REMOVABLE, Loadout, NoSkillError, entry_of, problems  # noqa: E402
 from r2save.profile import Profile  # noqa: E402
 
 
@@ -20,11 +20,25 @@ def state(ch):
 sf = SaveFile.load(sys.argv[1])
 ch = Profile(sf).active_character()
 assert problems(ch) == [], problems(ch)
+names = {k: ch._p(k) for k in ("Archetype", "SecondaryArchetype")}
 start, rnd = state(ch), random.Random(7)
-changes = {"wear": 0, "take off": 0, "attach": 0, "detach": 0}
+changes = {"wear": 0, "take off": 0, "attach": 0, "detach": 0, "archetype": 0, "skill": 0}
 for step in range(600):
     lo = Loadout(ch)
-    if rnd.random() < .5:
+    roll = rnd.random()
+    if roll < .15:
+        slot = rnd.choice((21, 22))
+        try:
+            lo.set_archetype(slot, rnd.choice(lo.fits(slot)))
+            changes["archetype"] += 1
+        except NoSkillError:
+            pass
+        assert problems(ch) == [], (step, problems(ch))
+    elif roll < .25:
+        slot = rnd.choice((17, 18))
+        lo.set_skill(slot, rnd.choice(lo.skill_fits(slot)))
+        changes["skill"] += 1
+    elif roll < .6:
         slot = rnd.choice(EDITABLE)
         off = slot in REMOVABLE and rnd.random() < .2
         fit = lo.fits(slot)
@@ -62,6 +76,10 @@ c2 = again.active_character()
 assert state(c2) == state(ch) and problems(c2) == []
 
 lo = Loadout(c2)                                              # back to how it was
+for slot in (21, 22, 21):
+    lo.set_archetype(slot, next(i for i in lo.items if start[0][i.id] == slot))
+for slot in (17, 18):
+    lo.set_skill(slot, next(i for i in lo.items if start[0][i.id] == slot))
 for slot in EDITABLE:
     want = next((i for i in lo.items if start[0][i.id] == slot), None)
     if want is not None or slot in REMOVABLE:
@@ -73,5 +91,6 @@ for (host, n), (item, _e) in start[1].items():
 assert problems(c2) == [], problems(c2)
 end = state(c2)
 diff = [(k, start[n][k], end[n].get(k)) for n in (0, 1) for k in start[n] if start[n][k] != end[n].get(k)]
+assert all(c2._p(k) == names[k] for k in names), "archetype paths"
 assert not diff and end == start, "not the same after putting everything back: %s" % diff
 print("loadout OK")

@@ -461,7 +461,6 @@ S = {
     "lo_note": ("Клик по слоту: выбрать предмет из инвентаря. Правый клик: снять.",
                 "Click a slot to pick an item you own. Right-click to take it off."),
     "lo_empty": ("пусто", "empty"),
-    "lo_points": ("Очки: %d / %d", "Points: %d / %d"),
     "lo_built_in": ("встроен", "built in"),
     "lo_change": ("Сменить…", "Change…"),
     "lo_equip": ("Надеть", "Equip"),
@@ -471,7 +470,14 @@ S = {
                    "You own nothing that fits here. Items can be added on the Inventory tab."),
     "lo_done": ("%s: %s", "%s: %s"),
     "lo_taken": ("%s: снято «%s»", "%s: took off %s"),
-    "lo_fixed_arch": ("Архетипы и навыки меняются в игре", "Archetypes and skills are changed in the game"),
+    "lo_fixed_arch": ("Второй архетип откроется по ходу игры", "The second archetype opens as you play"),
+    "lo_fragments": ("Фрагменты реликвии", "Relic fragments"),
+    "lo_level": ("уровень %d", "level %d"),
+    "lo_no_skill": ("нет навыка", "no skill"),
+    "lo_arch_new": ("Этот архетип персонаж ещё не использовал, у него не открыт ни один навык. Один раз надень его "
+                    "в самой игре, после этого его можно будет ставить здесь.",
+                    "The character has never used this archetype, so none of its skills is unlocked. Put it on once in "
+                    "the game; after that it can be set here."),
     "lo_fixed_mod": ("Этот мод встроен в оружие", "This mod is part of the weapon"),
     "lo_fixed_prism": ("Призма меняется в игре", "The prism is changed in the game"),
     # builds

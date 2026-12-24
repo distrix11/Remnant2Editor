@@ -6,7 +6,13 @@
   Nothing attached = no such properties at all.
 * A boss weapon has its mod built in (ModItemID -1), so that slot is fixed.
 
-Archetypes, skills and the prism are shown but not changed: they are tied to traits and to data of their own."""
+* An archetype in use is recorded in five places: the engram slot, the skill slot, SlotIndex of its Archetype_X trait
+  entry (0 primary, 1 secondary, else -1), the character's Archetype / SecondaryArchetype path, and the perks of the
+  two archetypes, listed among the traits as Transient (the game's own mark for entries it adds itself).
+
+The prism is shown but not changed."""
+import re
+
 from .build import SLOT_KEYS, SLOT_TYPES
 from .core import ObjectRef, Property, PropertyBag
 from .itemdb import db
@@ -16,6 +22,7 @@ RINGS = (12, 13, 14, 15)
 KINDS = {0: "long_gun", 1: "hand_gun", 3: "melee", 5: "head", 7: "body", 8: "gloves", 9: "legs"}
 REMOVABLE = (5, 7, 8, 9, 6) + RINGS          # weapons and the relic can only be replaced
 EDITABLE = (0, 1, 3, 10) + REMOVABLE
+SKILL_OF = {21: 17, 22: 18}                  # engram slot -> skill slot
 PRISM_SLOT = 3
 
 
@@ -26,6 +33,16 @@ def entry_of(item):
 def _int(v, default=0):
     v = getattr(v, "value", v)
     return v if isinstance(v, int) else default
+
+
+def arch_of(path):
+    """'Hunter' for anything in the folder of an archetype, else None."""
+    m = re.search(r"/Archetypes/([A-Za-z]+)/", path or "")
+    return m.group(1) if m else None
+
+
+class NoSkillError(ValueError):
+    """The archetype has no skill unlocked: it was never used in the game."""
 
 
 class Sub:
@@ -114,6 +131,19 @@ class Loadout:
         p = item._iprop("EquippedModItemID")
         return self.by_id.get(_int(p.value, -1)) if p is not None else None
 
+    def skills(self, archetype):
+        """Owned skills of an archetype, the first unlocked one first."""
+        return sorted((i for i in self.items if (entry_of(i) or {}).get("Type") == "skill"
+                       and arch_of(i.path) == archetype), key=lambda i: i.id)
+
+    def skill_fits(self, slot):
+        engram = self.worn.get(slot + 4)
+        return self.skills(arch_of(engram.path)) if engram is not None else []
+
+    def _trait_of(self, archetype):
+        return next((e for e in self.char._trait_entries()
+                     if (e["TraitBP"].value.path or "").endswith(".Archetype_%s_C" % archetype)), None)
+
     # --- changing ------------------------------------------------------------------------------------------------
 
     def equip(self, slot, item):
@@ -138,6 +168,64 @@ class Loadout:
         item.entry["EquipmentSlotIndex"].value = slot
         if slot == 10 and old is not None and not self._mods(item):
             self._move_mods(old, item)
+        return self.reload()
+
+    def set_skill(self, slot, item):
+        if slot not in SKILL_OF.values() or not any(i.id == item.id for i in self.skill_fits(slot)):
+            raise ValueError("this skill does not belong to the archetype")
+        self._put(slot, self.by_id[item.id])
+        return self.reload()
+
+    def _put(self, slot, item):
+        old = self.worn.get(slot)
+        if old is not None:
+            old.entry["EquipmentSlotIndex"].value = -1
+        item.entry["EquipmentSlotIndex"].value = slot
+        self.reload()
+
+    def set_archetype(self, slot, engram):
+        """Use another owned archetype. The one of the other slot: the two change places, skills included."""
+        engram = self.by_id.get(engram.id)
+        if slot not in SKILL_OF or engram is None or engram.id not in [i.id for i in self.fits(slot)]:
+            raise ValueError("this is not an archetype")
+        other = 43 - slot
+        now, second = self.worn.get(slot), self.worn.get(other)
+        if now is None:
+            raise ValueError("this slot is empty")      # the second one opens during the story
+        if now.id == engram.id:
+            return None
+        if second is not None and second.id == engram.id:
+            skills = self.worn.get(SKILL_OF[slot]), self.worn.get(SKILL_OF[other])
+            pairs = [(slot, second, skills[1]), (other, now, skills[0])]
+        else:
+            skills = self.skills(arch_of(engram.path))
+            if not skills:
+                raise NoSkillError("this archetype has no skill unlocked")
+            pairs = [(slot, engram, skills[0])]
+        plan = []
+        for s, e, skill in pairs:
+            entry = self._trait_of(arch_of(e.path))
+            field = self.char.obj.props.get("Archetype" if s == 21 else "SecondaryArchetype")
+            if entry is None or field is None or skill is None:
+                raise ValueError("this archetype was never used by the character")
+            plan.append((s, e, skill, entry, field))
+        gone = {arch_of(self.worn[s].path) for s, *_ in plan} | {arch_of(e.path) for _s, e, *_ in plan}
+        for s, *_ in plan:
+            self._trait_of(arch_of(self.worn[s].path))["SlotIndex"].value = -1
+            for k in (s, SKILL_OF[s]):
+                if self.worn.get(k) is not None:
+                    self.worn[k].entry["EquipmentSlotIndex"].value = -1
+        for s, e, skill, entry, field in plan:
+            e.entry["EquipmentSlotIndex"].value = s
+            skill.entry["EquipmentSlotIndex"].value = SKILL_OF[s]
+            entry["SlotIndex"].value = s - 21
+            name = arch_of(e.path)
+            field.value = "%s/Archetype_%s_UI.Archetype_%s_UI_C" % (
+                entry["TraitBP"].value.path.rsplit("/", 1)[0], name, name)
+        # perks of the archetypes that changed: the game adds the right ones for the new pair
+        traits = self.char._trait_entries()
+        traits[:] = [t for t in traits if not (t.get("Transient") and t["Transient"].value
+                                               and arch_of(t["TraitBP"].value.path) in gone)]
         return self.reload()
 
     def _move_mods(self, old, new):
@@ -226,6 +314,19 @@ def problems(char):
     """Broken links between items and what is attached to them, and slots worn twice (for the tests)."""
     lo, out = Loadout(char), []
     seen = {}
+    for slot, skill in SKILL_OF.items():
+        e, k = lo.worn.get(slot), lo.worn.get(skill)
+        if e is None:
+            continue
+        name = arch_of(e.path)
+        entry = lo._trait_of(name)
+        field = char._p("Archetype" if slot == 21 else "SecondaryArchetype") or ""
+        if k is None or arch_of(k.path) != name or entry is None or entry["SlotIndex"].value != slot - 21 \
+                or not field.endswith(".Archetype_%s_UI_C" % name):
+            out.append("archetype %s is not set the same everywhere" % name)
+    used = [t["SlotIndex"].value for t in char._trait_entries() if t["SlotIndex"].value != -1]
+    if len(set(used)) != len(used):
+        out.append("two archetypes in one place")
     for i in lo.items:
         s = i.entry["EquipmentSlotIndex"].value
         if s != -1 and seen.setdefault(s, i.id) != i.id:

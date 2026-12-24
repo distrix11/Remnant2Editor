@@ -560,10 +560,16 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
             self.wd, self.ws = None, None
             self.set_status(t("world_read_fail", os.path.basename(p), LOG_HINT), dirty=True)
 
+    def _name_chars(self):
+        self.char_cb["values"] = [t("slot", c.slot, archetype_label(c.archetype), archetype_label(c.secondary),
+                                    c.power_level) for c in self._chars]
+        if self.char in self._chars:
+            self.char_cb.current(self._chars.index(self.char))
+
     def _apply_loaded(self):
         """Push the loaded data into the (possibly freshly rebuilt) widgets."""
         chars = self._chars
-        self.char_cb["values"] = [t("slot", c.slot, archetype_label(c.archetype), archetype_label(c.secondary), c.power_level) for c in chars]
+        self._name_chars()
         if self.char is not None:
             self.char_cb.current(chars.index(self.char))
         else:
@@ -627,6 +633,7 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
         self._update_title()
         self._update_actions()
         if self.char is not None:
+            self._name_chars()
             self.fill_overview()
             self.fill_loadout()
             self.fill_currency()
