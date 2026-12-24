@@ -54,10 +54,12 @@ Pure Python · no dependencies · dark Remnant-style GUI + CLI · English / Ру
 <td align="center">Character</td>
 </tr>
 <tr>
-<td colspan="2"><img src="docs/screenshots/add_item.png" alt="Add item"></td>
+<td><img src="docs/screenshots/add_item.png" alt="All items"></td>
+<td><img src="docs/screenshots/winter.png" alt="Winter theme"></td>
 </tr>
 <tr>
-<td colspan="2" align="center">Item catalog</td>
+<td align="center">Inventory: all items</td>
+<td align="center">Winter theme (December to February)</td>
 </tr>
 </table>
 
