@@ -5,7 +5,7 @@ from collections import OrderedDict
 from .itemdb import db, ADD_RULES, world_label
 from .analyzer import analyze
 
-# Kinds tracked, in display order. Fragments are tracked but cannot be added by the editor.
+# Kinds tracked, in display order.
 TYPES = ("weapon", "mod", "mutator", "ring", "amulet", "relic", "fragment", "armor", "trait", "engram")
 
 
@@ -39,7 +39,7 @@ class CItem:
 
     @property
     def addable(self):
-        """The editor can add it: catalog kinds (weapons included) and traits (fragments need extra data)."""
+        """The editor can add it: catalog kinds and traits."""
         if self.type == "trait":
             from .profile import trait_kind
             return trait_kind(self.path) in ("trait", "archetype_trait")
@@ -59,7 +59,7 @@ def build(char, worlds=()):
     items = OrderedDict()
     for e in d.entries:
         p = e.get("ProfileId")
-        if not p or e.get("Type") not in TYPES or e["Id"].startswith("Item_HiddenContainer_"):
+        if not p or e.get("Type") not in TYPES or e["Id"].startswith("Item_HiddenContainer_") or e.get("Disabled"):
             continue
         if e.get("Type") == "trait":
             from .profile import trait_kind

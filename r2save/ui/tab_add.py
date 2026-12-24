@@ -114,7 +114,13 @@ class AddItemTab:
             n_owned += have
             self.cat_t.add(len(self._cat_rows) - 1, (name, t("itype_" + e["Type"]), world_label(e.get("World")),
                                                      "✓" if have else ""), tags=("muted",) if have else ())
-        self.cat_grid.set_items([Tile(d.item_name(e), "%s · %s" % (t("itype_" + e["Type"]), world_label(e.get("World"))),
+        levels = self.owned_levels()
+
+        def sub(e):
+            """Second line of a tile: the level of an owned item, else where it is from."""
+            lvl = levels.get(e["ProfileId"].lower())
+            return "%s · %s" % (t("itype_" + e["Type"]), lvl or world_label(e.get("World")))
+        self.cat_grid.set_items([Tile(d.item_name(e), sub(e),
                                       icons.kind_of(e), have, bright=not have)
                                  for e in self._cat_rows for have in (e["ProfileId"].lower() in owned,)],
                                 key=(q, typ, hide))
@@ -158,7 +164,9 @@ class AddItemTab:
         new = [e for e in rows if e["ProfileId"].lower() not in owned]
         d = db()
         if len(rows) > 1:
-            return [(t("add_selected_n", len(new)), self.add_from_catalog, bool(new)), None,
+            return [(t("add_selected_n", len(new)), self.add_from_catalog, bool(new))] + self.level_menu(
+                e["ProfileId"] for e in rows) + [
+                    None,
                     (t("menu_copy_names"), lambda: self.copy_text("\n".join(d.item_name(e) for e in rows)))]
         e = rows[0]
         note, path, name = e.get("Note") or "", e["ProfileId"], d.item_name(e)
@@ -166,6 +174,7 @@ class AddItemTab:
         if e["Type"] == "armor":
             out.append((t("add_set"), self.add_set_from_catalog))
         if not new:
+            out += self.level_menu([path])
             out.append((t("menu_mine"), lambda: self.show_in_inventory(path)))
         return out + [None, (t("menu_where"), lambda: self.show_where(name, note), bool(note)),
                       (t("menu_collection"), lambda: self.show_in_collection(path), self.in_collection(path)),

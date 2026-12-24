@@ -166,7 +166,7 @@ class Item:
 
     @property
     def max_level(self):
-        """10 for special (boss) weapons and mutators, 20 for standard weapons, None if unknown."""
+        """10 for special (boss) weapons and mutators, 20 for standard weapons, 31 for relic fragments, None if unknown."""
         from .itemdb import max_level_for
         return max_level_for(self.path)
 
@@ -422,6 +422,8 @@ class Character:
         e = db().by_path.get((path or "").lower())
         if instance_type == "weapon" or (e is not None and e.get("Type") == "weapon"):
             return self.add_weapon(path)
+        if instance_type == "fragment" or (e is not None and e.get("Type") == "fragment"):
+            return self.add_fragment(path)
         return self._add_entry(path, quantity, instance_type)
 
     def _add_entry(self, path, quantity, instance_type):
@@ -598,6 +600,25 @@ class Character:
         props.append(self.make_int("AmmoInClip", self.FULL_CLIP))
         if mod_path:
             props.append(self._builtin_mods_prop(mod_path))
+        return it
+
+    def best_fragment_level(self):
+        """Highest level among the character's relic fragments (1 when there are none)."""
+        from .itemdb import db
+        kinds = db().by_path
+        return max([it.level or 1 for it in self.items()
+                    if (kinds.get((it.path or "").lower()) or {}).get("Type") == "fragment"] or [1])
+
+    def add_fragment(self, path, level=None):
+        """Add a relic fragment. The game always stores its level (which decides the rarity); a new one gets the
+        level of the character's best fragment, so it is one the game has already given out."""
+        from .itemdb import db
+        e = db().by_path.get((path or "").lower())
+        if e is None or e.get("Type") != "fragment" or e.get("Disabled"):
+            raise ValueError("not a known relic fragment: %s" % path)
+        level = self.best_fragment_level() if level is None else int(level)
+        it = self._add_entry(e["ProfileId"], None, "EquipmentModInstanceData")
+        it.instance.props.props.append(self.make_byte("Level", level))
         return it
 
     def set_currency(self, path, qty):

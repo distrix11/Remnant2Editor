@@ -15,7 +15,10 @@ NOTES = {
             "Правая кнопка мыши: меню во всех таблицах и в «Коллекции» — уровень, максимум, «Где взять», копирование.",
             "Добавление пачкой: выбери несколько предметов (Ctrl/Shift+клик, Ctrl+A) во «Всех предметах» или "
             "«Коллекции», либо нажми «Добавить все недостающие». Ctrl+Z отменяет всё сразу.",
-            "Можно добавлять моды оружия: все 36 есть во «Всех предметах» и в «Коллекции».",
+            "Можно добавлять моды оружия (36) и фрагменты реликвий (45): во «Всех предметах» и в «Коллекции».",
+            "Из «Коллекции» убраны 16 предметов, которых в игре нет: вырезанные фрагменты и трейты.",
+            "В сетке по правой кнопке можно менять уровень предметов, которые уже есть, в том числе нескольких сразу.",
+            "Кнопка «Запустить игру» справа вверху (через Steam). Пока игра запущена, она красная.",
             "Кнопка «Сохранить» загорается, только когда есть несохранённые изменения.",
             "Зимой, с декабря по февраль, включается зимняя тема со снегом. Отключить её можно в окне «?».",
         ],
@@ -28,7 +31,10 @@ NOTES = {
             "Right-click menus in every table and in the Collection: level, upgrade to max, where to get it, copy.",
             "Add many items at once: select several (Ctrl/Shift+click, Ctrl+A) in All items or Collection, or press "
             "\"Add all missing\". Ctrl+Z undoes all of it.",
-            "Weapon mods can be added: all 36 are in All items and in the Collection.",
+            "Weapon mods (36) and relic fragments (45) can be added: in All items and in the Collection.",
+            "16 items that are not in the game (cut fragments and traits) are gone from the Collection.",
+            "Right-click a tile to change the level of items you own, several at once too.",
+            "A Launch Game button at the top right (through Steam). It is red while the game runs.",
             "The Save button lights up only when there are unsaved changes.",
             "A winter theme with snow from December to February; switch it off in the ? window.",
         ],

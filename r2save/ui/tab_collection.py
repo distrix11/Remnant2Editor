@@ -223,8 +223,13 @@ class CollectionTab:
     def _col_draw_tiles(self):
         if self.col_view.get() != "tiles":
             return
+        levels = self.owned_levels() if self.char is not None else {}
+
+        def sub(it):
+            lvl = levels.get(it.path.lower())
+            return self._col_label(it.type) + (" · " + lvl if lvl else "")
         self.col_grid.set_items(
-            [Tile(it.name, self._col_label(it.type), icons.kind_of(it.e), it.owned, bool(it.hits), bright=it.owned)
+            [Tile(it.name, sub(it), icons.kind_of(it.e), it.owned, bool(it.hits), bright=it.owned)
              for it in self._col_view_items],
             key=(self._col_type, self._col_world, self.col_q.get(), self.col_missing.get(), self.col_roll.get()))
         self.col_grid.select(self._col_marked_rows())
@@ -242,12 +247,13 @@ class CollectionTab:
         many = self._col_selected()
         if len(many) > 1:
             n = len(self._col_addable(many))
-            return [(t("add_selected_n", n), self.col_add, bool(n)), None,
+            return [(t("add_selected_n", n), self.col_add, bool(n))] + self.level_menu(x.path for x in many) + [
+                    None,
                     (t("menu_copy_names"), lambda: self.copy_text("\n".join(x.name for x in many)))]
         it = self._col_sel
         if it is None:
             return []
-        return [(t("col_add_btn"), self.col_add, bool(self._col_addable([it]))),
+        return [(t("col_add_btn"), self.col_add, bool(self._col_addable([it])))] + self.level_menu([it.path]) + [
                 (t("col_tp_btn"), self.col_teleport, bool(it.hits)), None,
                 (t("menu_where"), lambda: self.show_where(it.name, it.note), bool(it.note)),
                 (t("menu_copy_name"), lambda: self.copy_text(it.name)),
@@ -265,7 +271,7 @@ class CollectionTab:
 
     def in_collection(self, path):
         e = db().by_path.get((path or "").lower())
-        if e is None or e.get("Type") not in coll.TYPES:
+        if e is None or e.get("Type") not in coll.TYPES or e.get("Disabled"):
             return False
         return e["Type"] != "trait" or trait_kind(e["ProfileId"]) in ("trait", "archetype_trait")
 

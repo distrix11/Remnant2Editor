@@ -32,6 +32,18 @@ def _is_in_tasklist(output, exe=GAME_EXE):
     return exe[:25].lower() in output.lower()
 
 
+STEAM_APP_ID = 1282100
+
+
+def launch_game():
+    """Start Remnant 2 through Steam. Raises OSError when Steam links can't be opened."""
+    url = "steam://rungameid/%d" % STEAM_APP_ID
+    if sys.platform == "win32":
+        os.startfile(url)
+    else:
+        subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", url])
+
+
 def game_running():
     if sys.platform != "win32":
         return False

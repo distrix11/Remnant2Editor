@@ -76,6 +76,11 @@ new_mod = next((e for e in db().entries if e.get("Type") == "mod" and e["Profile
 if new_mod is not None:
     ch.add_item(new_mod["ProfileId"], None, "EquipmentModInstanceData")
     print("added mod: %s" % new_mod["Id"])
+new_fr = next((e for e in db().catalog() if e["Type"] == "fragment" and e["ProfileId"].lower() not in owned), None)
+if new_fr is not None:
+    best = ch.best_fragment_level()
+    ch.add_item(new_fr["ProfileId"], None, "ItemInstanceData")     # wrong kind on purpose, as for weapons
+    print("added fragment: %s level %d" % (new_fr["Id"], best))
 new_weapons = {}
 for kind, e in picks.items():
     it = ch.add_item(e["ProfileId"], None, "EquipmentInstanceData")   # wrong kind on purpose: weapons get their own shape
@@ -101,6 +106,10 @@ assert ch2.find_item(weapon.path).level == 2
 assert [a for a in ch2.archetypes() if a.path == arch.path][0].xp == 1000
 if victim is not None:
     assert ch2.find_item(victim_path) is None
+if new_fr is not None:
+    m = ch2.find_item(new_fr["ProfileId"])
+    assert m.instance_type == "EquipmentModInstanceData" and m.level == best and m.max_level == 31
+    assert [(p.name.name, p.type.name) for p in m.instance.props] == [("Level", "ByteProperty")]
 if new_mod is not None:
     m = ch2.find_item(new_mod["ProfileId"])
     assert m is not None and m.instance_type == "EquipmentModInstanceData" and not m.instance.props.props

@@ -26,6 +26,9 @@ for version, langs in whatsnew.NOTES.items():
     for lang in ("ru", "en"):
         if not whatsnew.notes(version, lang):
             bad.append("whatsnew %s: no %s notes" % (version, lang))
+from r2save.itemdb import fragment_rank  # noqa: E402
+ranks = [fragment_rank(n) for n in (0, 1, 5, 6, 14, 21, 30, 31, 40)]
+assert ranks == ["Cracked", "Cracked", "Cracked +4", "Ordinary", "Solid +3", "Regal", "Flawless +4", "Mythic", "Mythic"], ranks
 if bad:
     raise SystemExit("\n".join(bad))
 print("i18n OK (%d strings)" % len(i18n.S))

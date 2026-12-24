@@ -114,12 +114,26 @@ class InventoryTab:
                 self.inv_empty_btn.pack(pady=(10, 0))
         self.inv_empty.place(relx=0.5, rely=0.4, anchor="center")
 
+    def owned_levels(self):
+        """{path: "+5 / 10"} of the character's items that have a level."""
+        out = {}
+        for it in self.char.items():
+            if it.path and it.levelable:
+                mx = it.max_level
+                if self._level_range(it)[0] == 1:              # a relic fragment: the rarity the game shows
+                    out[it.path.lower()] = "%s (%d)" % (fragment_rank(it.level), it.level or 1)
+                elif mx:
+                    out[it.path.lower()] = "+%d / %d" % (it.level or 0, mx)
+                elif it.level:
+                    out[it.path.lower()] = t("tile_level", it.level)
+        return out
+
     def _inv_menu(self):
         items = [self._inv_items[i] for i in self.inv_t.selected_all() if i in self._inv_items]
         up = [it for it in items if it.levelable and it.max_level and (it.level or 0) < it.max_level]
         if len(items) > 1:
-            return [(t("menu_max_n", len(up)), lambda: self.inv_max_levels(up), bool(up)), None,
-                    (t("menu_copy_names"), lambda: self.copy_text("\n".join(it.name for it in items)))]
+            return self.level_menu([it.path for it in items]) + [
+                None, (t("menu_copy_names"), lambda: self.copy_text("\n".join(it.name for it in items)))]
         it = items[0]
         note = (db().by_path.get((it.path or "").lower()) or {}).get("Note") or ""
         return [(t("qty_btn"), self.inv_qty, it.instance is not None and it.stackable),
@@ -239,22 +253,63 @@ class InventoryTab:
 
     def inv_level(self):
         it = self._one_item()
-        if it is None:
-            return
+        if it is not None:
+            self.ask_level(it)
+
+    def _level_range(self, it):
+        """(lowest, highest, prompt) for the upgrade level of an item."""
+        mx = it.max_level
+        if (db().by_path.get((it.path or "").lower()) or {}).get("Type") == "fragment":
+            best = self.char.best_fragment_level()
+            return 1, MAX_LEVEL_FRAGMENT, t("level_prompt_fragment", best, fragment_rank(best))
+        if mx is None:
+            return 0, 20, t("level_prompt")
+        return 0, mx, t("level_prompt_special" if it.is_special_weapon else "level_prompt_max", mx)
+
+    def ask_level(self, it):
+        """Ask for the upgrade level of one item and set it."""
         if not it.levelable:
             return messagebox.showinfo(TITLE, t("not_levelable", it.name, it.instance_type))
         old = it.level or 0
-        mx = it.max_level
-        if mx is None:
-            prompt, hi = t("level_prompt"), 20
-        elif it.is_special_weapon:
-            prompt, hi = t("level_prompt_special", mx), mx
-        else:
-            prompt, hi = t("level_prompt_max", mx), mx
-        v = _ask_int(self, it.name, prompt, min(old, hi), 0, hi)
+        lo, hi, prompt = self._level_range(it)
+        v = _ask_int(self, it.name, prompt, max(lo, min(old, hi)), lo, hi)
         if v is None or v == old:
             return
         self._edit(self.pd, "%s: +%d → +%d" % (it.name, old, v), lambda: it.set_level(v))
+
+    def ask_levels(self, items):
+        """One level for several items; each stops at its own limits."""
+        ranges = [self._level_range(it) for it in items]
+        lo, hi = min(r[0] for r in ranges), max(r[1] for r in ranges)
+        v = _ask_int(self, TITLE, t("level_prompt_many", len(items)), hi, lo, hi)
+        if v is None:
+            return
+        todo = [(it, max(r[0], min(v, r[1]))) for it, r in zip(items, ranges)]
+        todo = [(it, x) for it, x in todo if x != (it.level or 0)]
+        if not todo:
+            return
+
+        def apply():
+            for it, x in todo:
+                it.set_level(x)
+        self._edit(self.pd, t("levels_change", len(todo), v), apply)
+
+    def level_menu(self, paths):
+        """Right-click entries that change the level of the items the character owns among `paths` (used by the
+        tiles of All items and the Collection); empty when none of them has a level."""
+        want = {(p or "").lower() for p in paths}
+        # only kinds whose limits are known: weapons, mutators, fragments
+        items = [it for it in self.char.items() if (it.path or "").lower() in want and it.levelable
+                 and (it.max_level or self._level_range(it)[0] == 1)]
+        up = [it for it in items if it.max_level and (it.level or 0) < it.max_level]
+        if not items:
+            tr = next((x for x in self.char.traits() if (x.path or "").lower() in want), None)
+            return [(t("trait_level_btn"), lambda: self.trait_level(tr))] if tr is not None and len(want) == 1 else []
+        if len(items) == 1 and len(want) == 1:
+            return [(t("level_btn"), lambda: self.ask_level(items[0])),
+                    (t("menu_max"), lambda: self.inv_max_levels(up), bool(up))]
+        return [(t("menu_level_n", len(items)), lambda: self.ask_levels(items)),
+                (t("menu_max_n", len(up)), lambda: self.inv_max_levels(up), bool(up))]
 
     def inv_delete(self):
         it = self._one_item()
@@ -264,7 +319,7 @@ class InventoryTab:
     def inv_max_levels(self, only=None):
         """Upgrade several items to the game's maximum level in one undoable change: the selected rows when two or
         more are selected, otherwise every item the list shows (after search and category). Only items whose
-        maximum is known (weapons, mutators) are changed, and levels only go up. `only`: these items (right-click)."""
+        maximum is known (weapons, mutators, relic fragments) are changed, and levels only go up. `only`: these items (right-click)."""
         sel = self.inv_t.selected_all()
         many = only is not None or len(sel) > 1
         rows = sel if many else list(self.inv_t.tv.get_children())

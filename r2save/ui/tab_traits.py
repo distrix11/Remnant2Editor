@@ -41,11 +41,13 @@ class TraitsTab:
         spent, avail = self.char.trait_budget()
         return (spent, avail) if avail is not None and spent > avail else None
 
-    def trait_level(self):
-        sel = self.tr_t.selected()
-        if sel is None:
-            return
-        tr = self._traits[int(sel)]
+    def trait_level(self, tr=None):
+        """Ask for the level of a trait: `tr`, or the selected row."""
+        if tr is None:
+            sel = self.tr_t.selected()
+            if sel is None:
+                return
+            tr = self._traits[int(sel)]
         v = _ask_int(self, tr.name, t("trait_prompt"), tr.level, 0, 10)
         if v is None:
             return

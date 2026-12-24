@@ -354,10 +354,16 @@ S = {
     "already_have": ("%s уже есть в инвентаре — количество меняется в «Моих предметах»",
                      "%s is already in the inventory — change the quantity in «My items»"),
     "pick_item": ("Выбери предмет в таблице", "Select an item in the table"),
-    "catalog_note": ("Оружие добавляется на +0, у оружия боссов — сразу со встроенным модом. Фрагменты реликвий и "
-                     "навыки отсюда не добавляются — игре нужны для них дополнительные данные.",
-                     "Weapons are added at +0, boss weapons with their built-in mod. Relic fragments and skills "
-                     "can't be added here — the game needs extra data for them."),
+    "catalog_note": ("Оружие добавляется на +0, у оружия боссов — сразу со встроенным модом. Фрагменты реликвий получают "
+                     "уровень лучшего фрагмента персонажа. Навыки отсюда не добавляются.",
+                     "Weapons are added at +0, boss weapons with their built-in mod. Relic fragments get the level of "
+                     "the character's best fragment. Skills can't be added here."),
+    "level_prompt_fragment": ("Уровень фрагмента: от него зависит редкость.\n"
+                              "1 Cracked, 6 Ordinary, 11 Solid, 16 Polished, 21 Regal, 26 Flawless, 31 Mythic.\n"
+                              "Лучший фрагмент этого персонажа: %d (%s).",
+                              "Fragment level: it decides the rarity.\n"
+                              "1 Cracked, 6 Ordinary, 11 Solid, 16 Polished, 21 Regal, 26 Flawless, 31 Mythic.\n"
+                              "This character's best fragment: %d (%s)."),
     "itype_ring": ("Кольцо", "Ring"), "itype_amulet": ("Амулет", "Amulet"), "itype_armor": ("Броня", "Armor"),
     "itype_relic": ("Реликвия", "Relic"), "itype_engram": ("Энграмма", "Engram"),
     "itype_consumable": ("Расходник", "Consumable"), "itype_concoction": ("Настойка", "Concoction"),
@@ -377,10 +383,10 @@ S = {
     "tip_res_all": ("Одно количество всем ресурсам одной правкой", "One quantity for every resource in one change"),
     "tip_qty": ("Количество выбранного предмета", "Quantity of the selected item"),
     "tip_inv_max": ("Выделенные предметы (Ctrl/Shift+клик) или, если выделено не больше одного, все в списке — "
-                    "до игрового максимума: оружие +20 (оружие боссов +10), мутаторы +10. Одна правка, Ctrl+Z "
+                    "до игрового максимума: оружие +20 (оружие боссов +10), мутаторы +10, фрагменты реликвий 31 (Mythic). Одна правка, Ctrl+Z "
                     "отменяет всё сразу",
                     "The selected items (Ctrl/Shift+click) or, with one or none selected, everything in the list, "
-                    "to the in-game maximum: weapons +20 (boss weapons +10), mutators +10. One change, Ctrl+Z "
+                    "to the in-game maximum: weapons +20 (boss weapons +10), mutators +10, relic fragments 31 (Mythic). One change, Ctrl+Z "
                     "undoes all of it"),
     "tip_level": ("Уровень улучшения оружия, мутатора или фрагмента (до игрового максимума)",
                   "Upgrade level of a weapon, mutator or fragment (up to the game's maximum)"),
@@ -432,6 +438,24 @@ S = {
     "menu_copy_path": ("Копировать путь", "Copy path"),
     "menu_copy_value": ("Копировать значение", "Copy value"),
     "copied": ("Скопировано: %s", "Copied: %s"),
+    "menu_level_n": ("Уровень улучшения (%d)…", "Upgrade level (%d)…"),
+    "level_prompt_many": ("Уровень для предметов: %d шт.\nУ каждого он будет не выше его максимума. У кого уровень выше указанного, он понизится.",
+                          "Level for %d items.\nEach one stops at its own maximum. Items above this level are lowered to it."),
+    "levels_change": ("Уровень у предметов (%d): %d", "Level of items (%d): %d"),
+    "tile_level": ("уровень %d", "level %d"),
+    "launch_btn": ("Запустить игру", "Launch Game"),
+    "launched_btn": ("Игра запущена", "Launched"),
+    "tip_launch": ("Запустить Remnant 2 через Steam. Несохранённые изменения редактор предложит сохранить.",
+                   "Start Remnant 2 through Steam. The editor offers to save unsaved changes first."),
+    "launch_epic": ("Эти сохранения из версии Epic Games. Кнопка запускает только версию Steam — запусти игру из Epic.",
+                    "These saves belong to the Epic Games version. The button starts the Steam version only: launch "
+                    "the game from Epic."),
+    "launch_running": ("Remnant 2 уже запущен.", "Remnant 2 is already running."),
+    "launch_save": ("Есть несохранённые изменения (%d). Сохранить их и запустить игру?",
+                    "There are unsaved changes (%d). Save them and launch the game?"),
+    "launch_fail": ("Не удалось запустить игру через Steam: %s\n\nЗапусти её как обычно.",
+                    "Could not start the game through Steam: %s\n\nStart it the usual way."),
+    "launch_status": ("Запускаю Remnant 2 через Steam…", "Starting Remnant 2 through Steam…"),
     # adding many items at once
     "add_selected_n": ("Добавить выбранные (%d)", "Add selected (%d)"),
     "cat_n_selected": ("Выбрано: %d, ещё нет у персонажа: %d. Добавятся одним изменением.",

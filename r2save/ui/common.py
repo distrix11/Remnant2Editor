@@ -16,10 +16,10 @@ from ..core import SaveFile, ByteProp, SaveFormatError, KNOWN_FILE_VERSIONS, pee
 from ..nav import walk, fmt_value
 from ..profile import (Profile, CURRENCIES, ARCHETYPE_MAX_XP, ARCHETYPE_LEVEL_XP, archetype_level_for_xp,
                        archetype_xp_for_level, trait_kind, archetype_trait_of)
-from ..storage import default_save_dirs, game_running, list_backups, restore, save_dir_of
+from ..storage import default_save_dirs, game_running, launch_game, list_backups, restore, save_dir_of
 from ..world import WorldSave, is_world_save, point_hint, quest_id_of
 from ..doc import Doc, StaleFileError, UnknownFormatError
-from ..itemdb import db, ADD_RULES, world_label, localized, archetype_label
+from ..itemdb import MAX_LEVEL_FRAGMENT, fragment_rank, db, ADD_RULES, world_label, localized, archetype_label
 from ..analyzer import analyze
 
 messagebox = theme
@@ -303,7 +303,7 @@ class Tooltip:
 
 # hints for buttons and checkboxes, matched by their (translated) label: label key -> hint key
 TOOLTIPS = {
-    "open": "tip_open", "reload": "tip_reload", "save": "tip_save", "undo": "tip_undo", "backups": "tip_backups",
+    "launch_btn": "tip_launch", "open": "tip_open", "reload": "tip_reload", "save": "tip_save", "undo": "tip_undo", "backups": "tip_backups",
     "set_xp": "tip_set_xp", "max_level": "tip_max_level", "edit": "tip_res_edit", "res_all_btn": "tip_res_all",
     "qty_btn": "tip_qty", "level_btn": "tip_level", "inv_max_btn": "tip_inv_max", "del_btn": "tip_del", "qi_btn": "tip_qi",
     "trait_level_btn": "tip_trait_level", "trait_add_btn": "tip_trait_add",

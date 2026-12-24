@@ -73,6 +73,8 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
             self.withdraw()
             sp = anim.Splash(self, __version__)
             sp.step(0.15, t("sp_ui"))
+        self._game_state = False
+        self._game_thread = None
         self._build()
         self._place_window()
         self.protocol("WM_DELETE_WINDOW", self.on_close)
@@ -82,8 +84,6 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
         self.bind("<F5>", lambda e: self.reload())
         if path is None:
             path = self._default_profile()
-        self._game_state = False
-        self._game_thread = None
         if sp is None:
             self._start(path)
             return
@@ -146,7 +146,7 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
         scale = max(1.0, self.winfo_fpixels("1i") / 96.0)
         sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
         req_w, req_h = self.winfo_reqwidth(), self.winfo_reqheight()
-        self.minsize(min(int(1000 * scale), sw), min(int(560 * scale), sh))
+        self.minsize(min(int(1080 * scale), sw), min(int(560 * scale), sh))
         w = min(max(int(1180 * scale), req_w), sw - 40)
         h = min(max(int(760 * scale), req_h), sh - 80)
         geo = "%dx%d" % (w, h)
@@ -238,6 +238,11 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
             w.focus_set()
             w.select_range(0, "end")
 
+    def _show_launch_state(self):
+        """The launch button: "Launch Game", or a red "Launched" while the game runs."""
+        on = self._game_state
+        self.launch_btn.config(text=t("launched_btn" if on else "launch_btn"), style="Accent.TButton" if on else "TButton")
+
     def _game_tick(self):
         """Every few seconds: show a banner while Remnant 2 runs. `tasklist` runs in a thread so the UI never waits."""
         import threading
@@ -250,6 +255,7 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
         if self._game_thread is None or not self._game_thread.is_alive():
             self._game_thread = threading.Thread(target=work, daemon=True)
             self._game_thread.start()
+        self._show_launch_state()
         shown = self.game_banner.winfo_manager() != ""
         self.game_banner.config(wraplength=max(360, self.winfo_width() - 90))
         if self._game_state and not shown:
@@ -343,6 +349,9 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
         self.undo_btn = ttk.Button(bar, text=t("undo"), command=self.undo_last)
         self.undo_btn.pack(side="left", padx=(6, 0))
         ttk.Button(bar, text=t("backups"), command=self.show_backups).pack(side="left", padx=(6, 0))
+        self.launch_btn = ttk.Button(bar, command=self.launch)
+        self._show_launch_state()
+        self.launch_btn.pack(side="right", padx=(12, 0))
         ttk.Label(bar, text=t("character")).pack(side="left", padx=(18, 4))
         self.char_cb = ttk.Combobox(bar, state="readonly", width=34)
         self.char_cb.pack(side="left")
@@ -646,7 +655,26 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
             except (KeyError, tk.TclError):
                 tm.snap()
 
-    def save(self):
+    def launch(self):
+        """Start the game through Steam; unsaved changes are saved first (the game would overwrite the files)."""
+        if game_running():
+            return messagebox.showinfo(TITLE, t("launch_running"))
+        if self.main_doc is not None and "EOS" in os.path.normpath(self.main_doc.path).split(os.sep):
+            return messagebox.showinfo(TITLE, t("launch_epic"))
+        if self.dirty:
+            if not messagebox.askyesno(TITLE, t("launch_save", len(self.log))):
+                return
+            self.save(quiet=True)
+            if self.dirty:              # refused or failed: save() has said why
+                return
+        try:
+            launch_game()
+        except OSError as e:
+            return messagebox.showerror(TITLE, t("launch_fail", e))
+        self.set_status(t("launch_status"))
+
+    def save(self, quiet=False):
+        """Write the changed files. quiet: without the confirmation and the "saved" message (errors still show)."""
         docs = [d for d in self.docs() if d.dirty]
         if not docs:
             return messagebox.showinfo(TITLE, t("nothing_to_save"))
@@ -665,7 +693,7 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
         lines = ["• %s" % x for _, x in self.log[-15:]]
         if len(self.log) > 15:
             lines.insert(0, "…")
-        if not messagebox.askyesno(TITLE, t("save_confirm", len(self.log), "\n".join(lines))):
+        if not quiet and not messagebox.askyesno(TITLE, t("save_confirm", len(self.log), "\n".join(lines))):
             return
         baks = []
         saved = []
@@ -695,7 +723,8 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
         bak = "\n".join(str(b) for b in baks)
         self.load(self.main_doc.path, quiet=True)
         self.set_status(t("saved_status", bak.replace("\n", "; ")))
-        messagebox.showinfo(TITLE, t("saved_msg", bak))
+        if not quiet:
+            messagebox.showinfo(TITLE, t("saved_msg", bak))
 
     def set_status(self, s, dirty=False):
         if s and not s.startswith(("●", "⚠", "◆")):

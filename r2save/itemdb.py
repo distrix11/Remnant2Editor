@@ -42,7 +42,7 @@ def localized(key, fallback=None):
     return v or fallback
 
 # db type -> (instance data class, has quantity). Derived from how the game stores these
-# item kinds in real inventories. Everything else (fragments, skills, archetypes,
+# item kinds in real inventories. Everything else (skills, archetypes,
 # prisms...) needs extra data and is not offered for adding.
 ADD_RULES = {
     "ring": ("EquipmentInstanceData", False),
@@ -58,6 +58,8 @@ ADD_RULES = {
     "mod": ("EquipmentModInstanceData", False),      # empty until it is put on a weapon, like a mutator
     # weapons have their own shape (ammo, built-in mod): Character.add_item hands them to add_weapon
     "weapon": ("weapon", False),
+    # relic fragments always carry a level: add_item hands them to add_fragment
+    "fragment": ("fragment", False),
 }
 
 # Special / boss weapons: crafted from a boss material, upgraded with Lumenite + Simulacrum, max +10.
@@ -86,7 +88,24 @@ def max_level_for(path):
         return MAX_LEVEL_SPECIAL if is_special_weapon(e) else MAX_LEVEL_STANDARD
     if e.get("Type") == "mutator":
         return MAX_LEVEL_MUTATOR
+    if e.get("Type") == "fragment":
+        return MAX_LEVEL_FRAGMENT
     return None
+
+
+# Relic fragment level -> the rarity in its name: five steps per rarity (+0..+4), then Mythic.
+# Seen in game: level 21 is "Regal" without a plus, level 31 is "Mythic" with the full bonus.
+FRAGMENT_RANKS = ("Cracked", "Ordinary", "Solid", "Polished", "Regal", "Flawless", "Mythic")
+MAX_LEVEL_FRAGMENT = 31
+
+
+def fragment_rank(level):
+    """'Regal' for 21, 'Solid +3' for 14, 'Mythic' from 31."""
+    level = max(1, int(level or 1))
+    if level >= MAX_LEVEL_FRAGMENT:
+        return FRAGMENT_RANKS[-1]
+    tier, plus = divmod(level - 1, 5)
+    return FRAGMENT_RANKS[tier] + (" +%d" % plus if plus else "")
 
 
 LOOT_TYPES = {"ring", "amulet", "armor", "relic", "engram", "consumable", "concoction", "material",
@@ -154,8 +173,9 @@ class DB:
         return e if e is not None and e.get("Type") in ("event", "quest") else None
 
     def traits(self):
-        """Every trait in the database (where to get it is in "Note"), sorted by name."""
-        out = [e for e in self.entries if e.get("ProfileId") and e.get("Type") == "trait"]
+        """Every trait in the database (where to get it is in "Note"), sorted by name. Entries marked "Disabled"
+        were cut from the game (2 traits, 14 relic fragments) and are never offered."""
+        out = [e for e in self.entries if e.get("ProfileId") and e.get("Type") == "trait" and not e.get("Disabled")]
         out.sort(key=lambda e: self.item_name(e).lower())
         return out
 
@@ -166,7 +186,7 @@ class DB:
         found in the world and turned into the archetype's engram; added by the editor the game does not accept
         them (reported by a player), and the engram itself can be added directly."""
         out = [e for e in self.entries if e.get("ProfileId") and e.get("Type") in ADD_RULES
-               and not e["Id"].startswith("Item_HiddenContainer_")]
+               and not e["Id"].startswith("Item_HiddenContainer_") and not e.get("Disabled")]
         out.sort(key=lambda e: (e["Type"], self.item_name(e).lower()))
         return out
 
