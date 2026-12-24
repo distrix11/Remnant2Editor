@@ -3,28 +3,56 @@
 The dialog functions keep the tkinter API (showinfo/showerror/askyesno/askstring/askfloat),
 so the GUI can use them as drop-in replacements.
 """
+import datetime
 import os
 import sys
 import tkinter as tk
 from tkinter import ttk
 from tkinter import font as tkfont
 
+from . import shapes
 from .i18n import t
 
 # --- palette -----------------------------------------------------------------
-BG = "#0c0a09"        # window
-PANEL = "#141110"     # tables, cards
-PANEL2 = "#1b1714"    # alternate rows, buttons
-RAISED = "#26201c"    # hover
-FIELD = "#0f0d0b"     # entries
-BORDER = "#2f2622"
-TEXT = "#ddd2c3"      # bone
-MUTED = "#8d8178"
-DIM = "#5c534d"
-RED = "#8f1a14"       # blood red
-RED_HI = "#b8261d"
-RED_GLOW = "#e0473b"
-RED_DK = "#3e0d0a"    # selection
+# Warm dark greys in clear steps (window < panel < button < hover). Red means "action" or "selected", gold means
+# "worth a look" (loot still missing, an item the current roll has), so neither has to shout over the other.
+BG = "#131110"        # window
+PANEL = "#1b1816"     # tables, cards
+ROW_ALT = "#1e1b19"   # alternate rows
+PANEL2 = "#26211f"    # buttons, headers
+RAISED = "#332c29"    # hover
+HOVER = "#282220"     # table row under the mouse
+FIELD = "#171413"     # entries
+BORDER = "#372f2c"
+TEXT = "#e6ddd1"      # bone
+BRIGHT = "#fff6ee"    # text on red
+MUTED = "#a4988d"
+DIM = "#6d635c"
+RED = "#a3281f"       # blood red
+RED_HI = "#c73a2e"
+RED_GLOW = "#ec6655"
+RED_DK = "#482019"
+SEL = "#482019"       # selected rows
+GOLD = "#dcb16c"
+
+RADIUS = 6            # corner radius at 100 % display scaling
+SCALE = 1.0           # display scaling, set by apply()
+
+# In winter the greys turn cold and selections icy; red and gold stay.
+_NORMAL = {n: globals()[n] for n in ("BG", "PANEL", "ROW_ALT", "PANEL2", "RAISED", "HOVER", "FIELD", "BORDER", "TEXT",
+                                     "MUTED", "DIM", "SEL")}
+_WINTER = {"BG": "#0f1419", "PANEL": "#161d24", "ROW_ALT": "#192129", "PANEL2": "#212b35", "RAISED": "#2d3a47",
+           "HOVER": "#1f2933", "FIELD": "#121920", "BORDER": "#32404d", "TEXT": "#e1e8ed", "MUTED": "#98a8b5",
+           "DIM": "#637482", "SEL": "#26475f"}
+WINTER = False        # the winter look is on, set by apply()
+
+
+def is_winter(day=None):
+    """December to February by the system clock, unless switched off in the ? window."""
+    from . import settings
+    day = day or datetime.date.today()
+    return day.month in (12, 1, 2) and settings.get("winter") is not False
+
 
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 FONTS_DIR = os.path.join(ASSETS, "fonts")
@@ -99,39 +127,150 @@ def tab_image(name):
 
 
 def section(parent, text):
-    """Section title with an ornamental divider:  TITLE  ◆─────────"""
+    """Section title with a thin divider:  TITLE  ─────────"""
     f = ttk.Frame(parent)
     ttk.Label(f, text=text, style="Section.TLabel").pack(side="left")
-    c = tk.Canvas(f, height=10, bg=BG, highlightthickness=0, bd=0)
-    c.pack(side="left", fill="x", expand=True, padx=(10, 0))
-
-    def draw(_e=None):
-        c.delete("all")
-        w = c.winfo_width()
-        c.create_polygon(4, 5, 8, 1, 12, 5, 8, 9, fill=RED_HI, outline="")
-        c.create_line(16, 5, max(16, w - 2), 5, fill=BORDER)
-    c.bind("<Configure>", draw)
+    tk.Frame(f, bg=BORDER, height=1).pack(side="left", fill="x", expand=True, padx=(12, 0))
     return f
 
 
 def card(parent, style="Info.TLabel", **label_kw):
-    """Panel with a crimson accent bar on the left. Returns (frame, label)."""
-    f = tk.Frame(parent, bg=PANEL)
-    tk.Frame(f, bg=RED_HI, width=3).pack(side="left", fill="y")
+    """Rounded panel with a text in it. Returns (frame, label)."""
+    f = ttk.Frame(parent, style="Card.TFrame", padding=(px(16), px(11)))
     lbl = ttk.Label(f, style=style, **label_kw)
     lbl.pack(side="left", fill="both", expand=True)
     return f, lbl
 
 
+def px(n):
+    """Pixels at 100 % display scaling -> pixels on this display."""
+    return int(round(n * SCALE))
+
+
+def rounded(canvas, x0, y0, x1, y1, r=None, **kw):
+    """Rounded rectangle on a canvas (a smoothed polygon); returns the item id."""
+    r = min(px(RADIUS) if r is None else r, (x1 - x0) / 2.0, (y1 - y0) / 2.0)
+    pts = (x0 + r, y0, x0 + r, y0, x1 - r, y0, x1 - r, y0, x1, y0, x1, y0 + r, x1, y0 + r, x1, y1 - r, x1, y1 - r,
+           x1, y1, x1 - r, y1, x1 - r, y1, x0 + r, y1, x0 + r, y1, x0, y1, x0, y1 - r, x0, y1 - r, x0, y0 + r,
+           x0, y0 + r, x0, y0)
+    return canvas.create_polygon(pts, smooth=True, **kw)
+
+
+def menu(parent):
+    """Empty context menu in the colours of the theme."""
+    return tk.Menu(parent, tearoff=0, bg=PANEL2, fg=TEXT, activebackground=RED, activeforeground=BRIGHT,
+                   disabledforeground=DIM, bd=0, activeborderwidth=0, relief="flat", font=FONT_M)
+
+
+def _rounded_elements(root, s):
+    """Replace clam's square buttons, inputs, indicators and scrollbars with rounded ones drawn by shapes.py."""
+    keep = root._theme_images = []          # Tk drops images nobody holds
+    root._theme_n = n_theme = getattr(root, "_theme_n", 0) + 1      # elements can't be redefined: new names each time
+    pre = "R%d." % n_theme
+    r, size = px(RADIUS), px(RADIUS) * 2 + 24
+
+    def img(*a, **kw):
+        im = tk.PhotoImage(master=root, data=shapes.box(*a, **kw))
+        keep.append(im)
+        return im
+
+    def box(fill, border=None):
+        return img(size, size, r, fill, border, max(1.0, SCALE))
+
+    def element(name, default, *states, **kw):
+        if "border" in kw:      # stretched images: the corners are the smallest size, not the whole picture
+            kw.update(width=2 * r + 2, height=2 * r + 2, padding=0)
+        s.element_create(name, "image", default, *states, **kw)
+
+    def button(name, normal, hover, pressed, off, focus):
+        element(name, box(*normal), ("disabled", box(*off)), ("pressed", box(*pressed)), ("active", box(*hover)),
+                ("focus", box(*focus)), border=r + 1, sticky="nswe")
+    button(pre + "button", (PANEL2, BORDER), (RAISED, DIM), (RED_DK, RED), (PANEL, PANEL2), (PANEL2, RED_HI))
+    button(pre + "accent", (RED, RED_HI), (RED_HI, RED_GLOW), (RED_DK, RED), (PANEL, PANEL2), (RED, RED_GLOW))
+    for style, el in (("TButton", pre + "button"), ("Accent.TButton", pre + "accent")):
+        s.layout(style, [(el, {"sticky": "nswe", "children": [
+            ("Button.padding", {"sticky": "nswe", "children": [("Button.label", {"sticky": "nswe"})]})]})])
+    s.layout("Link.TButton", [("Button.padding", {"sticky": "nswe", "children": [
+        ("Button.label", {"sticky": "nswe"})]})])
+
+    element(pre + "card", box(PANEL, PANEL2), border=r + 1, sticky="nswe")
+    s.layout("Card.TFrame", [(pre + "card", {"sticky": "nswe"})])
+
+    element(pre + "field", box(FIELD, BORDER), ("focus", box(FIELD, RED_HI)), ("active", box(FIELD, DIM)),
+            border=r + 1, sticky="nswe")
+    s.layout("TEntry", [(pre + "field", {"sticky": "nswe", "children": [
+        ("Entry.padding", {"sticky": "nswe", "children": [("Entry.textarea", {"sticky": "nswe"})]})]})])
+    aw, ah, m = px(22), px(16), SCALE
+    pts = [(aw / 2.0 - 7 * m, ah / 2.0 - 2 * m), (aw / 2.0 - 3 * m, ah / 2.0 + 2 * m),
+           (aw / 2.0 + 1 * m, ah / 2.0 - 2 * m)]
+    element(pre + "chevron", img(aw, ah, 0, None, stroke=pts, stroke_color=MUTED, stroke_width=1.5 * m),
+            ("active", img(aw, ah, 0, None, stroke=pts, stroke_color=TEXT, stroke_width=1.5 * m)), sticky="")
+    s.layout("TCombobox", [(pre + "field", {"sticky": "nswe", "children": [
+        (pre + "chevron", {"side": "right", "sticky": ""}),
+        ("Combobox.padding", {"sticky": "nswe", "expand": 1, "children": [
+            ("Combobox.textarea", {"sticky": "nswe"})]})]})])
+
+    # two buttons that switch between views, the chosen one is lit
+    element(pre + "seg", box(PANEL, PANEL2), ("selected", box(SEL, RED_HI)), ("active", box(RAISED, DIM)),
+            border=r + 1, sticky="nswe")
+    s.layout("Seg.TRadiobutton", [(pre + "seg", {"sticky": "nswe", "children": [
+        ("Radiobutton.padding", {"sticky": "nswe", "children": [("Radiobutton.label", {"sticky": "nswe"})]})]})])
+
+    n = px(16)
+    tick = [(n * 0.27, n * 0.52), (n * 0.44, n * 0.69), (n * 0.75, n * 0.33)]
+
+    def check(fill, border, on=False):
+        return img(n, n, px(4), fill, border, max(1.0, SCALE), stroke=tick if on else None,
+                   stroke_color=BRIGHT, stroke_width=1.8 * m, gap=px(7))
+
+    def radio(fill, border, on=False):
+        return img(n, n, n / 2.0, fill, border, max(1.0, SCALE), dot=(n * 0.2, BRIGHT) if on else None,
+                   gap=px(7))
+    for kind, make in (("Checkbutton", check), ("Radiobutton", radio)):
+        el = pre + kind.lower()
+        element(el, make(FIELD, DIM), ("selected", "active", make(RED_HI, RED_GLOW, True)),
+                ("selected", make(RED, RED_HI, True)), ("active", make(RAISED, MUTED)), sticky="")
+        s.layout("T" + kind, [(kind + ".padding", {"sticky": "nswe", "children": [
+            (el, {"side": "left", "sticky": ""}),
+            (kind + ".label", {"side": "left", "sticky": "nswe"})]})])
+
+    # slider: a round knob on a thin track
+    kn, tr = px(18), px(6)
+    s.element_create(pre + "Scale.trough", "image", img(tr * 4, tr, tr / 2.0, PANEL2), border=tr // 2, height=tr,
+                     sticky="we")
+    s.element_create(pre + "Scale.slider", "image", img(kn, kn, kn / 2.0, RED_HI, RED_GLOW, max(1.0, SCALE)),
+                     ("active", img(kn, kn, kn / 2.0, RED_GLOW, BRIGHT, max(1.0, SCALE))), sticky="")
+    s.layout("Level.Horizontal.TScale", [(pre + "Scale.trough", {"sticky": "we"}),
+                                         (pre + "Scale.slider", {"side": "left", "sticky": ""})])
+
+    # slim scrollbars without arrows
+    b = px(10)
+    for orient, sticky in (("Vertical", "ns"), ("Horizontal", "we")):
+        w, h = (b, b * 3) if orient == "Vertical" else (b * 3, b)
+
+        def thumb(c):
+            return img(w, h, b / 2.0, c, PANEL, 2 * max(1.0, SCALE))
+        el = pre + orient + ".thumb"
+        s.element_create(el, "image", thumb(BORDER), ("pressed", thumb(RED_HI)), ("active", thumb(DIM)),
+                         border=b // 2, width=b, height=b, sticky="nswe")
+        s.layout(orient + ".TScrollbar", [(orient + ".Scrollbar.trough", {"sticky": sticky, "children": [
+            (el, {"expand": "1", "sticky": "nswe"})]})])
+
+
 def apply(root):
+    global SCALE, WINTER
+    WINTER = is_winter()
+    globals().update(_WINTER if WINTER else _NORMAL)
+    SCALE = max(1.0, root.winfo_fpixels("1i") / 96.0)
     _resolve_fonts(root)
     root.configure(bg=BG)
     s = ttk.Style(root)
     s.theme_use("clam")
     s.configure(".", background=BG, foreground=TEXT, fieldbackground=FIELD, bordercolor=BORDER,
                 lightcolor=BORDER, darkcolor=BORDER, troughcolor=BG, focuscolor=RED,
-                selectbackground=RED_DK, selectforeground=TEXT, insertcolor=TEXT, font=FONT)
+                selectbackground=SEL, selectforeground=TEXT, insertcolor=TEXT, font=FONT)
     s.map(".", foreground=[("disabled", DIM)])
+    _rounded_elements(root, s)
 
     s.configure("TFrame", background=BG)
     s.configure("Panel.TFrame", background=PANEL)
@@ -142,97 +281,74 @@ def apply(root):
     s.configure("Section.TLabel", foreground=TEXT, font=FONT_B)
     s.configure("Title.TLabel", foreground=TEXT, font=FONT_H)
     s.configure("Brand.TLabel", foreground=RED_GLOW, font=FONT_H)
-    s.configure("Info.TLabel", background=PANEL, foreground=TEXT, font=FONT_INFO, padding=(14, 10))
-    s.configure("InfoWarn.TLabel", background=PANEL, foreground=RED_GLOW, font=FONT_INFO, padding=(14, 10))
-    s.configure("Status.TLabel", background=PANEL, foreground=MUTED, font=FONT_SUB, padding=(10, 4))
-    s.configure("Dirty.TLabel", background=PANEL, foreground=RED_GLOW, font=FONT_SUB, padding=(10, 4))
+    s.configure("Info.TLabel", background=PANEL, foreground=TEXT, font=FONT_INFO)
+    s.configure("InfoWarn.TLabel", background=PANEL, foreground=RED_GLOW, font=FONT_INFO)
+    s.configure("Banner.TLabel", background=RED_DK, foreground=BRIGHT, font=FONT, padding=(px(14), px(8)))
+    s.configure("CardMuted.TLabel", background=PANEL, foreground=MUTED, font=FONT_SUB)
+    s.configure("CardText.TLabel", background=PANEL, foreground=TEXT, font=FONT_M)
+    s.configure("CardTitle.TLabel", background=PANEL, foreground=TEXT, font=FONT_H)
+    s.configure("Status.TLabel", background=PANEL, foreground=MUTED, font=FONT_SUB, padding=(px(14), px(5)))
+    s.configure("Dirty.TLabel", background=PANEL, foreground=RED_GLOW, font=FONT_SUB, padding=(px(14), px(5)))
 
-    # buttons
-    s.configure("TButton", background=PANEL2, foreground=TEXT, bordercolor=BORDER, lightcolor=PANEL2,
-                darkcolor=PANEL2, focusthickness=0, padding=(12, 5), relief="flat", font=FONT_M)
-    s.map("TButton",
-          background=[("pressed", RED_DK), ("active", RAISED), ("disabled", PANEL)],
-          bordercolor=[("active", RED), ("focus", RED)],
-          lightcolor=[("active", RAISED)], darkcolor=[("active", RAISED)])
-    s.configure("Accent.TButton", background=RED, foreground="#fff4ec", bordercolor=RED_HI,
-                lightcolor=RED, darkcolor=RED, font=FONT_B)
-    s.map("Accent.TButton",
-          background=[("disabled", PANEL2), ("pressed", RED_DK), ("active", RED_HI)],
-          foreground=[("disabled", DIM)],
-          lightcolor=[("disabled", PANEL2), ("active", RED_HI)], darkcolor=[("disabled", PANEL2), ("active", RED_HI)],
-          bordercolor=[("disabled", BORDER), ("active", RED_GLOW)])
+    # buttons (their shape comes from _rounded_elements; Panel.* are for buttons that sit on a card)
+    s.configure("TButton", background=BG, foreground=TEXT, padding=(px(13), px(6)), font=FONT_M, anchor="center")
+    s.map("TButton", background=[], foreground=[("disabled", DIM), ("active", BRIGHT)])
+    s.configure("Accent.TButton", foreground=BRIGHT, font=FONT_B)
+    s.map("Accent.TButton", background=[], foreground=[("disabled", DIM)])
+    s.configure("Panel.TButton", background=PANEL)
+    s.configure("Panel.Accent.TButton", background=PANEL)
 
-    # slider (archetype level)
-    s.configure("Level.Horizontal.TScale", background=RED_HI, troughcolor=PANEL2, bordercolor=BORDER,
-                lightcolor=RED_HI, darkcolor=RED, sliderthickness=18, gripcount=0)
-    s.map("Level.Horizontal.TScale", background=[("active", RED_GLOW), ("pressed", RED_GLOW)])
+    s.configure("Level.Horizontal.TScale", background=BG)
 
     # flat text button (fold / unfold a section)
-    s.configure("Link.TButton", background=BG, foreground=TEXT, bordercolor=BG, lightcolor=BG, darkcolor=BG,
-                focusthickness=0, padding=(0, 4), relief="flat", font=FONT_B)
-    s.map("Link.TButton", background=[("active", BG), ("pressed", BG)], foreground=[("active", RED_GLOW)],
-          bordercolor=[("active", BG), ("focus", BG)], lightcolor=[("active", BG)], darkcolor=[("active", BG)])
+    s.configure("Link.TButton", background=BG, foreground=MUTED, padding=(0, 4), font=FONT_B)
+    s.map("Link.TButton", foreground=[("active", TEXT)])
 
-    # notebook
-    s.configure("TNotebook", background=BG, borderwidth=0, tabmargins=(0, 4, 0, 0))
-    s.configure("TNotebook.Tab", background=BG, foreground=MUTED, padding=(12, 7), bordercolor=BG,
+    # notebook: flat tabs, the selected one is marked by the underline of ui/anim.py TabMotion
+    s.configure("TNotebook", background=BG, borderwidth=0, tabmargins=(0, 2, 0, 0), bordercolor=BG, lightcolor=BG,
+                darkcolor=BG)
+    tab_pad = (px(10), px(8), px(10), px(9))
+    s.configure("TNotebook.Tab", background=BG, foreground=MUTED, padding=tab_pad, bordercolor=BG,
                 lightcolor=BG, darkcolor=BG, font=FONT_TAB)
     s.map("TNotebook.Tab",
-          background=[("selected", PANEL2), ("active", PANEL)],
-          foreground=[("selected", TEXT), ("active", TEXT), ("disabled", DIM)],
-          lightcolor=[("selected", RED_HI)],
-          bordercolor=[("selected", BORDER)])
+          background=[("selected", BG), ("active", PANEL)],
+          foreground=[("disabled", DIM), ("selected", BRIGHT), ("active", TEXT)],
+          lightcolor=[("selected", BG)], bordercolor=[("selected", BG)],
+          padding=[("selected", tab_pad)], expand=[("selected", (0, 0, 0, 0))])   # no jump when selected
 
     # tables
     s.configure("Treeview", background=PANEL, fieldbackground=PANEL, foreground=TEXT, bordercolor=BORDER,
-                lightcolor=PANEL, darkcolor=PANEL, rowheight=26, font=FONT)
-    s.map("Treeview", background=[("selected", RED_DK)], foreground=[("selected", "#fff4ec")])
-    s.configure("Treeview.Heading", background=PANEL2, foreground=MUTED, bordercolor=BORDER,
-                lightcolor=PANEL2, darkcolor=PANEL2, relief="flat", font=FONT_B, padding=(6, 5))
-    s.map("Treeview.Heading", background=[("active", RAISED)], foreground=[("active", TEXT)])
+                lightcolor=PANEL, darkcolor=PANEL, rowheight=px(27), font=FONT)
+    s.map("Treeview", background=[("selected", SEL)], foreground=[("selected", BRIGHT)])
+    s.configure("Treeview.Heading", background=PANEL2, foreground=MUTED, bordercolor=PANEL2,
+                lightcolor=PANEL2, darkcolor=PANEL2, relief="flat", font=FONT_SUB, padding=(px(8), px(6)))
+    s.configure("Treeview.Cell", padding=(px(8), 0))
+    s.map("Treeview.Heading", background=[("active", RAISED)], foreground=[("active", TEXT)],
+          bordercolor=[("active", RAISED)], lightcolor=[("active", RAISED)], darkcolor=[("active", RAISED)])
     s.layout("Treeview", [("Treeview.treearea", {"sticky": "nswe"})])  # no inner border
 
     # inputs
-    s.configure("TEntry", fieldbackground=FIELD, foreground=TEXT, bordercolor=BORDER, lightcolor=FIELD,
-                darkcolor=FIELD, insertcolor=TEXT, padding=(6, 4))
-    s.map("TEntry", bordercolor=[("focus", RED_HI)], lightcolor=[("focus", RED)])
-    s.configure("TCombobox", fieldbackground=FIELD, background=PANEL2, foreground=TEXT, arrowcolor=MUTED,
-                bordercolor=BORDER, lightcolor=FIELD, darkcolor=FIELD, padding=(6, 3))
-    s.map("TCombobox",
-          fieldbackground=[("readonly", FIELD)], selectbackground=[("readonly", FIELD)],
-          selectforeground=[("readonly", TEXT)], foreground=[("readonly", TEXT)],
-          background=[("active", RAISED)], arrowcolor=[("active", RED_GLOW)],
-          bordercolor=[("focus", RED_HI), ("active", RED)])
+    s.configure("TEntry", foreground=TEXT, insertcolor=TEXT, padding=(px(9), px(5)))
+    s.configure("TCombobox", foreground=TEXT, padding=(px(9), px(5), 0, px(5)))
+    s.map("TCombobox", selectbackground=[("readonly", FIELD)], selectforeground=[("readonly", TEXT)],
+          foreground=[("disabled", DIM), ("readonly", TEXT)])
+    root.option_add("*TCombobox.font", FONT)
+    root.option_add("*TEntry.font", FONT)
     root.option_add("*TCombobox*Listbox.background", PANEL)
     root.option_add("*TCombobox*Listbox.foreground", TEXT)
-    root.option_add("*TCombobox*Listbox.selectBackground", RED_DK)
-    root.option_add("*TCombobox*Listbox.selectForeground", "#fff4ec")
+    root.option_add("*TCombobox*Listbox.selectBackground", SEL)
+    root.option_add("*TCombobox*Listbox.selectForeground", BRIGHT)
     root.option_add("*TCombobox*Listbox.font", FONT)
     root.option_add("*TCombobox*Listbox.borderWidth", 0)
 
-    s.configure("TRadiobutton", background=BG, foreground=TEXT, indicatorcolor=FIELD,
-                indicatorbackground=FIELD, indicatorforeground=RED_GLOW, upperbordercolor=BORDER,
-                lowerbordercolor=BORDER, bordercolor=BORDER, focusthickness=0, padding=(2, 3))
-    s.map("TRadiobutton",
-          indicatorcolor=[("selected", RED_HI), ("active", RAISED)],
-          indicatorbackground=[("selected", RED_HI), ("active", RAISED)],
-          upperbordercolor=[("selected", RED_GLOW)], lowerbordercolor=[("selected", RED_GLOW)],
-          background=[("active", BG)], foreground=[("active", TEXT)])
-
-    s.configure("TCheckbutton", background=BG, foreground=TEXT, indicatorcolor=FIELD,
-                indicatorbackground=FIELD, indicatorforeground="#fff4ec", upperbordercolor=BORDER,
-                lowerbordercolor=BORDER, bordercolor=BORDER, focusthickness=0, padding=(2, 3))
-    s.map("TCheckbutton",
-          indicatorcolor=[("selected", RED_HI), ("active", RAISED)],
-          indicatorbackground=[("selected", RED_HI), ("active", RAISED)],
-          upperbordercolor=[("selected", RED_GLOW)], lowerbordercolor=[("selected", RED_GLOW)],
-          background=[("active", BG)], foreground=[("active", TEXT)])
-
+    for kind in ("TRadiobutton", "TCheckbutton"):
+        s.configure(kind, background=BG, foreground=TEXT, padding=(px(2), px(4)))
+        s.map(kind, background=[], foreground=[("disabled", DIM), ("active", BRIGHT)])
+    s.configure("Seg.TRadiobutton", padding=(px(16), px(7)), font=FONT_B, foreground=MUTED)
+    s.map("Seg.TRadiobutton", foreground=[("disabled", DIM), ("selected", BRIGHT), ("active", TEXT)])
     for orient in ("Vertical", "Horizontal"):
-        s.configure("%s.TScrollbar" % orient, background=PANEL2, troughcolor=PANEL, bordercolor=PANEL,
-                    lightcolor=PANEL2, darkcolor=PANEL2, arrowcolor=MUTED, gripcount=0)
-        s.map("%s.TScrollbar" % orient, background=[("active", RED_DK), ("pressed", RED)],
-              arrowcolor=[("active", TEXT)])
+        s.configure("%s.TScrollbar" % orient, troughcolor=PANEL, bordercolor=PANEL, lightcolor=PANEL,
+                    darkcolor=PANEL, background=PANEL)
     return s
 
 

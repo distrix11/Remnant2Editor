@@ -1,0 +1,94 @@
+"""Small anti-aliased images for the theme (rounded boxes, check marks, chevrons), drawn in pure Python.
+
+ttk's own elements only have square corners. Instead of shipping a PNG for every colour and display scaling, the few
+shapes the theme needs are rendered at startup as in-memory PNGs, so there is no extra dependency and no extra file."""
+import base64
+import math
+import struct
+import zlib
+
+
+def _rgb(c):
+    return tuple(int(c[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def _png(w, h, px):
+    """PNG (base64, as tk.PhotoImage takes it) of a list of (r, g, b, a) pixels."""
+    raw = bytearray()
+    for y in range(h):
+        raw.append(0)
+        for x in range(w):
+            raw.extend(px[y * w + x])
+
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xffffffff)
+    return base64.b64encode(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+                            + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b""))
+
+
+def _cover(d):
+    """Share of a pixel covered by a shape whose edge is `d` px away (negative = inside)."""
+    return min(1.0, max(0.0, 0.5 - d))
+
+
+def _seg(px, py, a, b):
+    """Distance from a point to the segment a-b."""
+    vx, vy = b[0] - a[0], b[1] - a[1]
+    t = ((px - a[0]) * vx + (py - a[1]) * vy) / float(vx * vx + vy * vy)
+    t = min(1.0, max(0.0, t))
+    return math.hypot(px - a[0] - t * vx, py - a[1] - t * vy)
+
+
+def _over(dst, color, a):
+    """Paint `color` with opacity `a` over an (r, g, b, a) pixel (alpha 0..255)."""
+    if a <= 0:
+        return dst
+    da = dst[3] / 255.0
+    oa = a + da * (1 - a)
+    return tuple(int(round((c * a + d * da * (1 - a)) / oa)) for c, d in zip(color, dst)) + (int(round(oa * 255)),)
+
+
+def box(w, h, radius, fill, border=None, line=1.0, stroke=None, stroke_color=None, stroke_width=1.6, dot=None,
+        gap=0):
+    """Rounded rectangle on a transparent background. `stroke`: polyline points drawn on top (check mark, chevron);
+    `dot`: (radius, colour) of a filled circle in the middle (radio button). fill=None leaves only the strokes.
+    `gap`: empty pixels added on the right (space between an indicator and its label)."""
+    fc = _rgb(fill) if fill else None
+    bc = _rgb(border) if border else fc
+    sc = _rgb(stroke_color) if stroke_color else None
+    out = []
+    for y in range(h):
+        for x in range(w):
+            px, py = x + 0.5, y + 0.5
+            p = (0, 0, 0, 0)
+            if fc is not None:
+                qx = abs(px - w / 2.0) - (w / 2.0 - radius)
+                qy = abs(py - h / 2.0) - (h / 2.0 - radius)
+                d = math.hypot(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - radius
+                p = _over(p, bc, _cover(d))
+                p = _over(p, fc, _cover(d + line)) if border else p
+            if dot is not None:
+                p = _over(p, _rgb(dot[1]), _cover(math.hypot(px - w / 2.0, py - h / 2.0) - dot[0]))
+            if stroke:
+                d = min(_seg(px, py, a, b) for a, b in zip(stroke, stroke[1:])) - stroke_width / 2.0
+                p = _over(p, sc, _cover(d))
+            out.append(p)
+        out.extend([(0, 0, 0, 0)] * gap)
+    return _png(w + gap, h, out)
+
+
+def flake(size, color):
+    """A six-armed snow crystal."""
+    m, r = size / 2.0, size / 2.0 - 0.5
+    segs = []
+    for i in range(6):
+        a = math.radians(60 * i + 30)
+        ex, ey = m + r * math.cos(a), m + r * math.sin(a)
+        segs.append(((m, m), (ex, ey)))
+        bx, by = m + r * 0.55 * math.cos(a), m + r * 0.55 * math.sin(a)
+        for side in (-50, 50):
+            b = a + math.radians(side)
+            segs.append(((bx, by), (bx + r * 0.36 * math.cos(b), by + r * 0.36 * math.sin(b))))
+    c, half = _rgb(color), max(0.45, size / 26.0)
+    return _png(size, size, [c + (int(round(255 * _cover(min(_seg(x + 0.5, y + 0.5, p, q) for p, q in segs) - half))),)
+                             for y in range(size) for x in range(size)])

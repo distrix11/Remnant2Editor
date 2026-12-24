@@ -1,4 +1,4 @@
-"""Add item tab: catalog and manual path."""
+"""All items: the catalog to add from and adding by path. Shown inside the Inventory tab (tab_inventory.py)."""
 import re
 
 from .common import *  # noqa: F401,F403
@@ -6,15 +6,8 @@ from .common import _ask_int, _fmt_local, _INT_TYPES, _ask_int as ask_int  # noq
 
 
 class AddItemTab:
-    def _tab_add(self):
-        f = self._frame(t("tab_add"), "add")
-        top = ttk.Frame(f)
-        top.pack(fill="x", pady=(0, 6))
-        ttk.Label(top, text=t("search")).pack(side="left")
-        self.cat_q = tk.StringVar()
-        self.cat_q_entry = ttk.Entry(top, textvariable=self.cat_q, width=28)
-        self.cat_q_entry.pack(side="left", padx=4)
-        self.cat_q.trace_add("write", lambda *a: self.fill_catalog())
+    def _catalog_page(self, top, f):
+        """Build the catalog: its filters go into `top` (next to the shared search box), the rest into `f`."""
         ttk.Label(top, text=t("item_type")).pack(side="left", padx=(12, 4))
         self.cat_type = ttk.Combobox(top, state="readonly", width=16)
         self._cat_types = [ALL] + sorted(ADD_RULES)
@@ -28,7 +21,7 @@ class AddItemTab:
         self.cat_count = ttk.Label(top, text="", style="Muted.TLabel")
         self.cat_count.pack(side="left", padx=12)
         self.cat_t = Table(f, [("name", t("col_item")), ("type", t("col_type_s")), ("world", t("col_world")),
-                               ("have", t("col_have"))], [320, 130, 220, -70])
+                               ("have", t("col_have"))], [320, 130, 220, -90], multi=True)
         self.cat_t.pack(fill="both", expand=True)
         self.cat_note = ttk.Label(f, text="", style="Muted.TLabel", wraplength=1050, justify="left")
         self.cat_note.pack(anchor="w", pady=(4, 0))
@@ -44,8 +37,9 @@ class AddItemTab:
         ttk.Button(r, text=t("remove_selected"), command=self.remove_from_catalog).pack(side="left", padx=(18, 0))
         ttk.Label(f, text=t("catalog_note"), style="Muted.TLabel", wraplength=1050).pack(anchor="w")
         self.cat_t.tv.bind("<<TreeviewSelect>>", self._cat_sel)
-        self.cat_t.tv.bind("<Double-1>", lambda e: self.add_from_catalog())
+        self.cat_t.tv.bind("<Double-1>", lambda e: self._cat_dbl())
         self.cat_t.tv.bind("<Delete>", lambda e: self.remove_from_catalog())
+        self.cat_t.on_menu(self._cat_menu)
 
         # manual add by blueprint path: for advanced users, folded away so the catalog gets the space
         self.manual_btn = ttk.Button(f, text="", style="Link.TButton", command=self._toggle_manual)
@@ -88,7 +82,7 @@ class AddItemTab:
         if self.char is None:
             return
         d = db()
-        q = self.cat_q.get().lower().strip()
+        q = self.inv_q.get().lower().strip()
         ti = self.cat_type.current()
         typ = self._cat_types[ti] if 0 <= ti < len(self._cat_types) else ALL
         owned = self._owned_paths()
@@ -96,32 +90,78 @@ class AddItemTab:
         self.cat_t.clear()
         self._cat_rows = []
         n_owned = 0
-        for e in d.catalog():
+        matches = self._cat_matches(q)
+        self.inv_seg["all"].config(text="%s (%d)" % (t("inv_all"), len(d.catalog())))
+        for e in matches:
             if typ != ALL and e["Type"] != typ:
                 continue
             have = e["ProfileId"].lower() in owned
             if hide and have:
                 continue
             name = d.item_name(e)
-            if q and q not in (name + " " + d.english_name(e) + " " + e["Id"]).lower():
-                continue
             self._cat_rows.append(e)
             n_owned += have
             self.cat_t.add(len(self._cat_rows) - 1, (name, t("itype_" + e["Type"]), world_label(e.get("World")),
                                                      "✓" if have else ""), tags=("muted",) if have else ())
         self.cat_count.config(text=t("count_owned", len(self._cat_rows), n_owned))
-        self.cat_note.config(text="")
-        self._update_set_btn()
+        self._cat_sel()
+
+    @staticmethod
+    def _cat_matches(q):
+        """Catalog entries whose name (shown or English) or id contains q."""
+        d = db()
+        return [e for e in d.catalog()
+                if not q or q in (d.item_name(e) + " " + d.english_name(e) + " " + e["Id"]).lower()]
+
+    def _cat_dbl(self):
+        """Double click: add the item, or go to it when the character already has it."""
+        rows = self._cat_selected()
+        if len(rows) == 1 and rows[0]["ProfileId"].lower() in self._owned_paths():
+            return self.show_in_inventory(rows[0]["ProfileId"])
+        return self.add_from_catalog()
+
+    def _cat_selected(self):
+        """Catalog entries of the selected rows."""
+        return [self._cat_rows[int(i)] for i in self.cat_t.selected_all() if int(i) < len(self._cat_rows)]
+
+    def _cat_menu(self):
+        rows = self._cat_selected()
+        if not rows:
+            return []
+        owned = self._owned_paths()
+        new = [e for e in rows if e["ProfileId"].lower() not in owned]
+        d = db()
+        if len(rows) > 1:
+            return [(t("add_selected_n", len(new)), self.add_from_catalog, bool(new)), None,
+                    (t("menu_copy_names"), lambda: self.copy_text("\n".join(d.item_name(e) for e in rows)))]
+        e = rows[0]
+        note, path, name = e.get("Note") or "", e["ProfileId"], d.item_name(e)
+        out = [(t("add_selected"), self.add_from_catalog, bool(new))]
+        if e["Type"] == "armor":
+            out.append((t("add_set"), self.add_set_from_catalog))
+        if not new:
+            out.append((t("menu_mine"), lambda: self.show_in_inventory(path)))
+        return out + [None, (t("menu_where"), lambda: self.show_where(name, note), bool(note)),
+                      (t("menu_collection"), lambda: self.show_in_collection(path), self.in_collection(path)),
+                      (t("menu_copy_name"), lambda: self.copy_text(name)),
+                      (t("menu_copy_path"), lambda: self.copy_text(path)), None,
+                      (t("remove_selected"), self.remove_from_catalog, not new)]
 
     def _cat_sel(self, _e=None):
-        sel = self.cat_t.selected()
-        if sel is None:
+        rows = self._cat_selected()
+        n_new = 0
+        if len(rows) > 1:
+            owned = self._owned_paths()
+            n_new = sum(e["ProfileId"].lower() not in owned for e in rows)
+        self.cat_add_btn.config(text=t("add_selected_n", n_new) if len(rows) > 1 else t("add_selected"))
+        if len(rows) != 1:
+            self.cat_note.config(text=t("cat_n_selected", len(rows), n_new) if rows else "")
+            self._update_set_btn()
             return
-        e = self._cat_rows[int(sel)]
-        note = e.get("Note") or ""
-        text = (t("where_get", note) + "   ·   " if note else "") + e["ProfileId"]
+        e = rows[0]
+        text = self._hint_line(e.get("Note") or "", e["ProfileId"])
         if e.get("Type") == "engram":
-            text = t("engram_hint") + "\n" + text
+            text = (t("engram_hint") + "\n" + text).strip()
         self.cat_note.config(text=text)
         self._update_set_btn()
 
@@ -131,6 +171,9 @@ class AddItemTab:
         sel = self.cat_t.selected()
         if sel is None:
             return messagebox.showinfo(TITLE, t("pick_item"))
+        rows = self._cat_selected()
+        if len(rows) > 1:
+            return self.add_many(rows, self.cat_qty.get())
         e = self._cat_rows[int(sel)]
         name = db().item_name(e)
         if e["ProfileId"].lower() in self._owned_paths():
@@ -153,6 +196,61 @@ class AddItemTab:
         path = e["ProfileId"]
         self._edit(self.pd, t("added", name) + ("" if qty is None else " x%d" % qty),
                    lambda: ch.add_item(path, qty, inst))
+
+    def add_many(self, entries, qty="1"):
+        """Add several catalog entries (and traits, from the Collection) in one undoable change. Items the character
+        has and traits the game would take away again are left out; the rest is listed for confirmation."""
+        if self.char is None or self.pd is None:
+            return
+        if self.pd.read_only:
+            return messagebox.showinfo(TITLE, t("ro_edit", self.pd.name))
+        d, ch = db(), self.char
+        owned = self._owned_paths() | {(x.path or "").lower() for x in ch.traits()}
+        todo, skipped, seen = [], [], set()
+        levels = {a.name.lower(): a.level or 0 for a in ch.archetypes()}
+        for e in entries:
+            key = e["ProfileId"].lower()
+            if key in owned or key in seen:
+                continue
+            seen.add(key)
+            arch = archetype_trait_of(e["ProfileId"]) if e["Type"] == "trait" else None
+            if arch is not None and levels.get(arch.lower(), 0) < 10:
+                skipped.append(e)
+            else:
+                todo.append(e)
+        if not todo:
+            return messagebox.showinfo(TITLE, t("many_none") if not skipped else t("many_arch", len(skipped)))
+        n = 1
+        if any(e["Type"] != "trait" and ADD_RULES[e["Type"]][1] for e in todo):
+            try:
+                n = int(qty)
+                if not 1 <= n <= 999999:
+                    raise ValueError
+            except ValueError:
+                return messagebox.showerror(TITLE, t("qty_int"))
+
+        def rule(e):
+            return (None, False) if e["Type"] == "trait" else ADD_RULES[e["Type"]]
+        lines = ["• " + d.item_name(e) + (" ×%d" % n if rule(e)[1] and n > 1 else "") for e in todo[:15]]
+        if len(todo) > 15:
+            lines.append(t("max_more", len(todo) - 15))
+        msg = t("many_confirm", len(todo)) + "\n\n" + "\n".join(lines)
+        dlc = sum((e.get("World") or "").startswith("World_DLC") for e in todo)
+        if dlc:
+            msg += "\n\n" + t("many_dlc", dlc)
+        if skipped:
+            msg += "\n\n" + t("many_arch", len(skipped))
+        if not messagebox.askyesno(TITLE, msg):
+            return
+
+        def add_all():
+            for e in todo:
+                if e["Type"] == "trait":
+                    ch.add_trait(e["ProfileId"])
+                else:
+                    inst, has_qty = ADD_RULES[e["Type"]]
+                    ch.add_item(e["ProfileId"], n if has_qty else None, inst)
+        self._edit(self.pd, t("many_added", len(todo)), add_all)
 
     def _update_set_btn(self):
         """'Add whole set' makes sense only for armor: show it while the Armor filter is on or an armor row is selected."""
@@ -231,6 +329,8 @@ class AddItemTab:
         sel = self.cat_t.selected()
         if sel is None:
             return messagebox.showinfo(TITLE, t("pick_item"))
+        if len(self.cat_t.selected_all()) > 1:
+            return messagebox.showinfo(TITLE, t("del_one_only"))
         e = self._cat_rows[int(sel)]
         path = e["ProfileId"].lower()
         it = next((i for i in self.char.items() if i.path and i.path.lower() == path), None)

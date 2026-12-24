@@ -1,16 +1,48 @@
 """Character tab: overview and archetype XP."""
 from .common import *  # noqa: F401,F403
 from .common import _ask_int, _fmt_local, _INT_TYPES, _ask_int as ask_int  # noqa: F401
+from .. import collection
 
 
 class CharacterTab:
     def _tab_overview(self):
         f = self._frame(t("tab_char"), "character")
-        card, self.ov_lbl = theme.card(f, text="", justify="left")
-        card.pack(anchor="w", fill="x")
+        k = theme.px
+        top = ttk.Frame(f)
+        top.pack(fill="x")
+        self._ov_arch = []
+        for i, key in enumerate(("primary", "secondary")):
+            top.columnconfigure(i, weight=1, uniform="arch")
+            c = ttk.Frame(top, style="Card.TFrame", padding=(k(16), k(11)))
+            c.grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else k(4), k(4) if i == 0 else 0))
+            ttk.Label(c, text=t("ov_" + key), style="CardMuted.TLabel").pack(anchor="w")
+            row = ttk.Frame(c, style="Panel.TFrame")
+            row.pack(fill="x", pady=(k(2), k(7)))
+            name = ttk.Label(row, text="", style="CardTitle.TLabel")
+            name.pack(side="left")
+            level = ttk.Label(row, text="", style="CardText.TLabel")
+            level.pack(side="right", anchor="s", pady=(0, k(3)))
+            bar = tk.Canvas(c, height=k(6), bg=theme.PANEL, highlightthickness=0, bd=0)
+            bar.pack(fill="x")
+            self._ov_arch.append({"name": name, "level": level, "bar": bar, "share": 0.0, "row": None})
+            bar.bind("<Configure>", lambda e, n=i: self._ov_bar(n))
+            self._clickable(c, lambda n=i: self._ov_arch_click(n))
+        tiles = ttk.Frame(f)
+        tiles.pack(fill="x", pady=(k(8), 0))
+        self._ov_tiles = {}
+        for i, key in enumerate(("power", "items", "traits", "xp", "coll")):
+            tiles.columnconfigure(i, weight=1, uniform="tile")
+            c = ttk.Frame(tiles, style="Card.TFrame", padding=(k(16), k(9)))
+            c.grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else k(4), 0 if i == 4 else k(4)))
+            ttk.Label(c, text=t("ov_" + key), style="CardMuted.TLabel").pack(anchor="w")
+            v = ttk.Label(c, text="", style="CardTitle.TLabel")
+            v.pack(anchor="w")
+            self._ov_tiles[key] = v
+            if key in ("traits", "coll"):
+                self._clickable(c, lambda n=TAB_TRAITS if key == "traits" else TAB_COL: self.nb.select(n))
         theme.section(f, t("archetypes_hdr")).pack(fill="x", pady=(14, 6))
         self.arch_t = Table(f, [("name", t("col_arch")), ("level", t("col_level")), ("xp", "XP"),
-                                ("slot", t("col_equipped"))], [220, -100, -100, 140])
+                                ("slot", t("col_equipped"))], [220, -100, -120, 160])
         self.arch_t.pack(fill="both", expand=True)
         b = ttk.Frame(f)
         b.pack(anchor="w", pady=(6, 0))
@@ -19,15 +51,61 @@ class CharacterTab:
             side="left", padx=6)
         ttk.Label(f, style="Muted.TLabel", text=t("arch_note")).pack(anchor="w", pady=(8, 0))
         self.arch_t.tv.bind("<Double-1>", lambda e: self.arch_set_xp())
+        self.arch_t.on_menu(lambda: [(t("set_xp"), self.arch_set_xp),
+                                     (t("max_level"), lambda: self.arch_set_xp(ARCHETYPE_MAX_XP))])
+
+    def _clickable(self, w, command):
+        """Make a card and everything in it react to a click."""
+        w.configure(cursor="hand2")
+        w.bind("<Button-1>", lambda e: command())
+        for c in w.winfo_children():
+            self._clickable(c, command)
+
+    def _ov_bar(self, n):
+        a = self._ov_arch[n]
+        c = a["bar"]
+        w, h = c.winfo_width(), c.winfo_height()
+        c.delete("all")
+        if w < 20:
+            return
+        theme.rounded(c, 0, 0, w - 1, h - 1, r=h / 2.0, fill=theme.PANEL2, outline="")
+        if a["share"] > 0:
+            theme.rounded(c, 0, 0, max(h, (w - 1) * a["share"]), h - 1, r=h / 2.0, fill=theme.RED_HI, outline="")
+
+    def _ov_arch_click(self, n):
+        """Click on an archetype card: pick its level."""
+        row = self._ov_arch[n]["row"]
+        if row is not None:
+            self.arch_t.select(row)
+            self.arch_set_xp()
 
     def fill_overview(self):
         c = self.char
-        self.ov_lbl.config(text=t("overview", archetype_label(c.archetype), archetype_label(c.secondary), c.power_level, c.item_level,
-                                  c.trait_rank, c.trait_points, c.experience))
+        num = lambda v: "—" if v is None else "{:,}".format(v).replace(",", " ")
+        archs = c.archetypes()
+        for n, label in enumerate((c.archetype, c.secondary)):
+            card = self._ov_arch[n]
+            i = next((i for i, a in enumerate(archs) if a.slot == n), None)
+            lvl = (archs[i].level or 0) if i is not None else 0
+            card["row"] = i
+            card["share"] = min(1.0, (archs[i].xp or 0) / float(ARCHETYPE_MAX_XP)) if i is not None else 0.0
+            card["name"].config(text=archetype_label(label) if label else "—")
+            card["level"].config(text=t("ov_level", lvl) if i is not None else "")
+            self._ov_bar(n)
+        spent, avail = c.trait_budget()
+        over = avail is not None and spent > avail
+        self._ov_tiles["power"].config(text=num(c.power_level))
+        self._ov_tiles["items"].config(text=num(c.item_level))
+        self._ov_tiles["traits"].config(text="%d / %s" % (spent, num(avail)),
+                                        foreground=theme.RED_GLOW if over else theme.TEXT)
+        self._ov_tiles["xp"].config(text=num(c.experience))
+        items = collection.build(c)
+        self._ov_tiles["coll"].config(text="%d%%" % round(100.0 * sum(x.owned for x in items) / (len(items) or 1)))
         self.arch_t.clear()
-        for i, a in enumerate(c.archetypes()):
+        for i, a in enumerate(archs):
             slot = {0: t("primary"), 1: t("secondary")}.get(a.slot, "")
-            self.arch_t.add(i, (archetype_label(a.name), a.level, a.xp, slot))
+            self.arch_t.add(i, (archetype_label(a.name), a.level, num(a.xp), slot),
+                            tags=() if a.xp else ("muted",))
 
     def arch_set_xp(self, value=None):
         sel = self.arch_t.selected()

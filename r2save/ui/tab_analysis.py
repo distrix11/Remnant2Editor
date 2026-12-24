@@ -24,7 +24,20 @@ class AnalysisTab:
         b.pack(anchor="w", pady=(6, 0))
         ttk.Button(b, text=t("an_to_tp"), command=self.analysis_to_teleport).pack(side="left")
         ttk.Button(b, text=t("an_copy_btn"), command=self.analysis_copy_missing).pack(side="left", padx=(6, 0))
+        self.an_t.on_menu(self._an_menu)
         ttk.Label(f, style="Muted.TLabel", text=t("an_note"), wraplength=1050).pack(anchor="w", pady=(8, 0))
+
+    def _an_menu(self):
+        sel = self.an_t.selected()
+        out = [(t("an_to_tp"), self.analysis_to_teleport)]
+        e = self._an_rows.get(sel)
+        if e is not None and "_" in sel:         # a loot row "e<entry>_<item>"
+            l = e.loot[int(sel.rsplit("_", 1)[1])]
+            out += [None, (t("menu_collection"), lambda: self.show_in_collection(l.path), self.in_collection(l.path)),
+                    (t("menu_copy_name"), lambda: self.copy_text(l.name))]
+        elif e is not None:
+            out += [None, (t("menu_copy_name"), lambda: self.copy_text(e.name))]
+        return out
 
     def _an_pick_world(self):
         i = self.an_world_cb.current()
@@ -71,9 +84,9 @@ class AnalysisTab:
             n_missing += len(miss)
             if only_missing and not miss:
                 continue
-            loot = "%d/%d" % (len(e.loot) - len(miss), len(e.loot)) if e.loot else ""
+            loot = "%s%d/%d" % ("◆ " if miss else "", len(e.loot) - len(miss), len(e.loot)) if e.loot else ""
             kind = t("an_" + e.kind.replace(" ", "_")) if ("an_" + e.kind.replace(" ", "_")) in i18n.S else e.kind
-            tags = ("muted",) if (e.done and not miss) else (("miss",) if miss else ())
+            tags = () if miss else ("muted",)      # nothing left to find here: fades; the missing items are gold
             iid = "e%d" % i
             tv.insert("", "end", iid=iid, text=e.name, values=(kind, e.where or "", t("state_done") if e.done else "",
                                                                loot), tags=tags, open=bool(miss) and only_missing)

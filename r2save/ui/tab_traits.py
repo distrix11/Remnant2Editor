@@ -17,6 +17,8 @@ class TraitsTab:
         ttk.Button(b, text=t("trait_add_btn"), command=self.show_add_trait).pack(side="left", padx=(6, 0))
         ttk.Label(f, style="Muted.TLabel", text=t("traits_note"), wraplength=1000).pack(anchor="w", pady=(8, 0))
         self.tr_t.tv.bind("<Double-1>", lambda e: self.trait_level())
+        self.tr_t.on_menu(lambda: [(t("trait_level_btn"), self.trait_level), None,
+                                   (t("trait_add_btn"), self.show_add_trait)])
 
     def fill_traits(self):
         self.tr_t.clear()

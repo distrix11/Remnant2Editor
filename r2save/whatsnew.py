@@ -5,6 +5,30 @@ lists of lines.
 """
 
 NOTES = {
+    "1.8.0": (
+        [
+            "Обновлённый дизайн: мягче цвета, скруглённые кнопки и карточки, ровные таблицы. Во вкладке «Персонаж» — "
+            "карточки архетипов и главных показателей.",
+            "«Добавить предмет» теперь внутри «Инвентаря»: сверху переключатель «Мои предметы» / «Все предметы», поиск "
+            "общий. Чего нет у персонажа, можно сразу найти и добавить.",
+            "Правая кнопка мыши: меню во всех таблицах и в «Коллекции» — уровень, максимум, «Где взять», копирование.",
+            "Добавление пачкой: выбери несколько предметов (Ctrl/Shift+клик, Ctrl+A) во «Всех предметах» или "
+            "«Коллекции», либо нажми «Добавить все недостающие». Ctrl+Z отменяет всё сразу.",
+            "Кнопка «Сохранить» загорается, только когда есть несохранённые изменения.",
+            "Зимой, с декабря по февраль, включается зимняя тема со снегом. Отключить её можно в окне «?».",
+        ],
+        [
+            "Refreshed design: softer colours, rounded buttons and cards, tidy tables. The Character tab shows the "
+            "archetypes and key numbers as cards.",
+            "\"Add item\" is now part of the Inventory tab: switch between \"My items\" and \"All items\" at the top; "
+            "both share the search. What the character lacks can be found and added right there.",
+            "Right-click menus in every table and in the Collection: level, upgrade to max, where to get it, copy.",
+            "Add many items at once: select several (Ctrl/Shift+click, Ctrl+A) in All items or Collection, or press "
+            "\"Add all missing\". Ctrl+Z undoes all of it.",
+            "The Save button lights up only when there are unsaved changes.",
+            "A winter theme with snow from December to February; switch it off in the ? window.",
+        ],
+    ),
     "1.7.0": (
         [
             "Теперь можно добавлять оружие: все 112 видов есть в каталоге «Добавить предмет» (тип «Оружие») "

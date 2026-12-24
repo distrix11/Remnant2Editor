@@ -119,7 +119,7 @@ class DB:
         if not n:
             from .profile import pretty_name
             n = pretty_name(e.get("ProfileId") or e["Id"], use_db=False)
-        return self._labelled(e, n)
+        return self._labelled(e, n.strip())      # a few names in the database have stray spaces
 
     @staticmethod
     def _labelled(e, name):
@@ -138,7 +138,7 @@ class DB:
         if e is None:
             return None
         n = localized(e["Id"], e.get("Name"))
-        return self._labelled(e, n) if n else None
+        return self._labelled(e, n.strip()) if n else None
 
     def by_id_ci(self, item_id):
         e = self.by_id.get(item_id)

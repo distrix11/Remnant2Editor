@@ -12,6 +12,7 @@ from .tab_raw import RawTab
 from .tab_collection import CollectionTab
 from .dialogs import DialogsMixin
 from . import anim
+from .header import Header
 
 
 def _geometry_on_screen(geo):
@@ -145,7 +146,7 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
         scale = max(1.0, self.winfo_fpixels("1i") / 96.0)
         sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
         req_w, req_h = self.winfo_reqwidth(), self.winfo_reqheight()
-        self.minsize(min(int(860 * scale), sw), min(int(560 * scale), sh))
+        self.minsize(min(int(1000 * scale), sw), min(int(560 * scale), sh))
         w = min(max(int(1180 * scale), req_w), sw - 40)
         h = min(max(int(760 * scale), req_h), sh - 80)
         geo = "%dx%d" % (w, h)
@@ -165,14 +166,15 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
             settings.set("window_zoomed", zoomed)
             if self.state() == "normal":
                 settings.set("window", self.geometry())
-            settings.set("tab", self.nb.index("current"))
+            settings.set("tab_id", TAB_IDS[self.nb.index("current")])
         except tk.TclError:
             pass
 
     def _restore_tab(self):
-        tab = settings.get("tab")
-        if not isinstance(tab, int) or not 0 <= tab < len(self.nb.tabs()):
+        tab = settings.get("tab_id")
+        if tab not in TAB_IDS:
             return
+        tab = TAB_IDS.index(tab)
         if self.prof is None and tab in PROFILE_TABS:
             return      # load() picked the right tab for a world-only file
         try:
@@ -229,7 +231,7 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
             tab = self.nb.index("current")
         except tk.TclError:
             return
-        entry = {2: "inv_q_entry", TAB_ADD: "cat_q_entry", TAB_TP: "tp_q_entry", TAB_COL: "col_q_entry",
+        entry = {TAB_INV: "inv_q_entry", TAB_TP: "tp_q_entry", TAB_COL: "col_q_entry",
                  TAB_RAW: "raw_q_entry"}.get(tab)
         w = getattr(self, entry, None) if entry else None
         if w is not None:
@@ -323,27 +325,11 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
 
     def _build(self):
         self.show_tech = tk.BooleanVar(value=bool(settings.get("show_tech")))
-        head = ttk.Frame(self, padding=(14, 10, 14, 6))
-        head.pack(fill="x")
-        em = theme.image("emblem_36")
-        if em is not None:
-            ttk.Label(head, image=em).pack(side="left", padx=(0, 10))
-        ttk.Label(head, text="REMNANT", style="Brand.TLabel").pack(side="left")
-        ttk.Label(head, text=" II", style="Title.TLabel").pack(side="left")
-        ttk.Label(head, text="   " + "  ".join("SAVE EDITOR".split(" ")).replace("", " ").strip(),
-                  style="Muted.TLabel").pack(side="left", padx=(10, 0), pady=(6, 0))
-        langs = ttk.Frame(head)
-        langs.pack(side="right")
-        ttk.Button(langs, text="?", width=3, command=self.show_about).pack(side="right", padx=(10, 0))
-        # one button with the current language; a click opens the list of languages
-        self.lang_btn = ttk.Button(langs, text=i18n.get_lang().upper() + "  ▾", width=6,
-                                   command=self._lang_menu)
-        self.lang_btn.pack(side="right")
-        self.file_lbl = ttk.Label(head, text="", style="Muted.TLabel", anchor="e")
-        self.file_lbl.pack(side="right", fill="x", expand=True, pady=(6, 0), padx=(18, 14))
+        self.header = Header(self, self._header_buttons)
+        self.header.pack(fill="x")
         self._set_file_label()
-        tk.Frame(self, bg=theme.RED, height=2).pack(fill="x", padx=14)
-        self.game_banner = ttk.Label(self, text=t("game_banner"), style="InfoWarn.TLabel", wraplength=1080,
+        tk.Frame(self, bg=theme.BORDER, height=1).pack(fill="x", padx=14)
+        self.game_banner = ttk.Label(self, text=t("game_banner"), style="Banner.TLabel", wraplength=1080,
                                      justify="left")
         bar = ttk.Frame(self, padding=(14, 10, 14, 6))
         bar.pack(fill="x")
@@ -354,7 +340,8 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
         self.save_btn.pack(side="left", padx=(6, 0))
         self.changes_btn = ttk.Button(bar, text=t("changes", 0), command=self.show_changes)
         self.changes_btn.pack(side="left", padx=(6, 0))
-        ttk.Button(bar, text=t("undo"), command=self.undo_last).pack(side="left", padx=(6, 0))
+        self.undo_btn = ttk.Button(bar, text=t("undo"), command=self.undo_last)
+        self.undo_btn.pack(side="left", padx=(6, 0))
         ttk.Button(bar, text=t("backups"), command=self.show_backups).pack(side="left", padx=(6, 0))
         ttk.Label(bar, text=t("character")).pack(side="left", padx=(18, 4))
         self.char_cb = ttk.Combobox(bar, state="readonly", width=34)
@@ -370,15 +357,25 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
         self._tab_currency()
         self._tab_inventory()
         self._tab_traits()
-        self._tab_add()
         self._tab_teleport()
         self._tab_analysis()
         self._tab_collection()
         self._tab_raw()
         self._apply_tech()
         attach_tooltips(self)
+        self._update_actions()
         self.tab_motion = anim.TabMotion(self.nb)
         self.after(60, self.tab_motion.snap)
+
+    def _header_buttons(self, master):
+        """Language and ? buttons at the right end of the header."""
+        langs = ttk.Frame(master)
+        ttk.Button(langs, text="?", width=3, command=self.show_about).pack(side="right", padx=(10, 0))
+        # one button with the current language; a click opens the list of languages
+        self.lang_btn = ttk.Button(langs, text=i18n.get_lang().upper() + "  ▾", width=6,
+                                   command=self._lang_menu)
+        self.lang_btn.pack(side="right")
+        return langs
 
     def _frame(self, title, icon=None):
         f = ttk.Frame(self.nb, padding=(4, 12, 4, 4))
@@ -390,8 +387,7 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
         return f
 
     def _lang_menu(self):
-        m = tk.Menu(self, tearoff=0, bg=theme.PANEL, fg=theme.TEXT, activebackground=theme.RED_DK,
-                    activeforeground="#fff4ec", bd=0, font=theme.FONT_M)
+        m = theme.menu(self)
         cur = i18n.get_lang()
         for code in i18n.LANGS:
             m.add_command(label="%s  %s  %s" % ("●" if code == cur else "  ", code.upper(), i18n.LANG_NAMES[code]),
@@ -406,28 +402,38 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
         """Path of the open file, shortened from the left so it fits next to the title (Backups… shows it in full)."""
         doc = self.main_doc
         if doc is None:
-            self.file_lbl.config(text=t("no_file"))
+            self.header.set_path(t("no_file"))
             return
         p = os.path.normpath(doc.path)
         parts = p.split(os.sep)
         text = p if len(p) <= 60 else "…" + os.sep + os.sep.join(parts[-3:])
         if len(text) > 60:
             text = "…" + text[-59:]
-        self.file_lbl.config(text=text)
+        self.header.set_path(text)
 
     def switch_lang(self, lang):
-        if lang == i18n.get_lang():
-            return
+        if lang != i18n.get_lang():
+            self._rebuild(lambda: i18n.set_lang(lang))
+
+    def apply_theme(self):
+        """Redraw everything in the current theme (the winter switch in the ? window)."""
+        def restyle():
+            theme.apply(self)
+            theme.dark_titlebar(self)
+        self._rebuild(restyle)
+
+    def _rebuild(self, change):
+        """Build all widgets anew after change() (language, theme), keeping filters, tab and unsaved edits."""
         state = {
             "tab": self.nb.index("current") if self.nb.tabs() else 0,
-            "inv_q": self.inv_q.get(), "raw_q": self.raw_q.get(), "cat_q": self.cat_q.get(),
+            "inv_q": self.inv_q.get(), "raw_q": self.raw_q.get(), "inv_view": self.inv_view.get(),
             "cat_hide": self.cat_hide.get(), "cat_type": self.cat_type.current(),
             "add_path": self.add_path.get(), "add_kind": self.add_kind.get(), "add_qty": self.add_qty.get(),
             "tp_unvisited": self.tp_unvisited.get(), "tp_links": self.tp_links.get(),
             "an_missing": self.an_missing.get(),
         }
         self._tp_q_keep = self.tp_q.get()
-        i18n.set_lang(lang)
+        change()
         for w in self.winfo_children():
             if not isinstance(w, tk.Toplevel):
                 w.destroy()
@@ -445,7 +451,8 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
         if self.main_doc is not None:
             self._apply_loaded()
         self.inv_q.set(state["inv_q"])
-        self.cat_q.set(state["cat_q"])
+        self.inv_view.set(state["inv_view"])
+        self._inv_switch_view()
         try:
             self.nb.select(state["tab"])
         except tk.TclError:
@@ -605,7 +612,7 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
 
     def refresh(self):
         self._update_title()
-        self.changes_btn.config(text=t("changes", len(self.log)))
+        self._update_actions()
         if self.char is not None:
             self.fill_overview()
             self.fill_currency()
@@ -694,6 +701,21 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
         if s and not s.startswith(("●", "⚠", "◆")):
             s = "◆  " + s
         self.status.config(text=s, style="Dirty.TLabel" if dirty else "Status.TLabel")
+
+    def _update_actions(self):
+        """Save lights up only when there is something to save; Changes and Undo follow the change list."""
+        self.changes_btn.config(text=t("changes", len(self.log)))
+        self.save_btn.state(["!disabled" if self.dirty else "disabled"])
+        for b in (self.changes_btn, self.undo_btn):
+            b.state(["!disabled" if self.log else "disabled"])
+
+    def copy_text(self, text):
+        self.clipboard_clear()
+        self.clipboard_append(text)
+        self.set_status(t("copied", text if len(text) <= 90 else text[:89] + "…"))
+
+    def show_where(self, name, note):
+        messagebox.showinfo(name, t("where_get", note))
 
     def _update_title(self):
         doc = self.main_doc

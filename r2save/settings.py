@@ -12,6 +12,7 @@ DEFAULTS = {
     "backups_keep": 20,      # editor backups kept per save file; 0 = keep everything
     "check_updates": True,   # ask GitHub once a day whether a newer release exists (notify only)
     "last_update_check": 0,
+    "winter": True,          # winter look with snow from December to February
     "skipped_version": "",   # a release the user already declined, so we do not ask again
 }
 

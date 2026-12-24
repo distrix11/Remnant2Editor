@@ -1,4 +1,5 @@
-"""Inventory tab: search, quantity, upgrade level (one item or many at once), delete."""
+"""Inventory tab: the character's items (quantity, upgrade level, delete) and, behind a switch, the catalog of all
+items to add from (tab_add.py). Both share the search box."""
 from .common import *  # noqa: F401,F403
 from .common import _ask_int, _fmt_local, _INT_TYPES, _ask_int as ask_int  # noqa: F401
 
@@ -6,37 +7,129 @@ from .common import _ask_int, _fmt_local, _INT_TYPES, _ask_int as ask_int  # noq
 class InventoryTab:
     def _tab_inventory(self):
         f = self._frame(t("tab_inv"), "inventory")
+        head = ttk.Frame(f)
+        head.pack(fill="x", pady=(0, 6))
+        self.inv_view = tk.StringVar(value="mine")
+        self.inv_seg = {}
+        for val in ("mine", "all"):
+            b = ttk.Radiobutton(head, text=t("inv_" + val), value=val, variable=self.inv_view, style="Seg.TRadiobutton",
+                                command=self._inv_switch_view)
+            b.pack(side="left", padx=(0, 6))
+            self.inv_seg[val] = b
+        ttk.Button(head, text=t("qi_btn"), command=self.show_quest_items).pack(side="right")
         top = ttk.Frame(f)
         top.pack(fill="x", pady=(0, 6))
+        ttk.Checkbutton(top, text=t("show_tech"), variable=self.show_tech,
+                        command=self._apply_tech).pack(side="right")
         ttk.Label(top, text=t("search")).pack(side="left")
         self.inv_q = tk.StringVar()
-        self.inv_q_entry = ttk.Entry(top, textvariable=self.inv_q, width=30)
+        self.inv_q_entry = ttk.Entry(top, textvariable=self.inv_q, width=26)
         self.inv_q_entry.pack(side="left", padx=4)
-        self.inv_q.trace_add("write", lambda *a: self.fill_inventory())
+        self.inv_q.trace_add("write", lambda *a: self._inv_search())
+        self.inv_filters = {"mine": ttk.Frame(top), "all": ttk.Frame(top)}
+        self.inv_pages = {"mine": ttk.Frame(f), "all": ttk.Frame(f)}
+        self._inv_mine(self.inv_filters["mine"], self.inv_pages["mine"])
+        self._catalog_page(self.inv_filters["all"], self.inv_pages["all"])
+        self._inv_switch_view()
+
+    def _inv_mine(self, top, f):
         ttk.Label(top, text=t("category")).pack(side="left", padx=(12, 4))
         self.inv_cat = ttk.Combobox(top, state="readonly", width=20)
         self.inv_cat.pack(side="left")
         self.inv_cat.bind("<<ComboboxSelected>>", self._on_cat)
         self.inv_count = ttk.Label(top, text="", style="Muted.TLabel")
         self.inv_count.pack(side="left", padx=12)
-        ttk.Checkbutton(top, text=t("show_tech"), variable=self.show_tech,
-                        command=self._apply_tech).pack(side="right")
         self.inv_t = Table(f, [("name", t("col_item")), ("cat", t("col_cat")), ("type", t("col_type")),
                                ("qty", t("col_qty_s")), ("lvl", t("col_level")), ("id", "ID")],
                            [300, 150, 200, -80, -100, -60], multi=True)
         self.inv_t.pack(fill="both", expand=True)
+        # shown over the empty table when a search finds nothing here
+        self.inv_empty = ttk.Frame(self.inv_t, style="Panel.TFrame")
+        self.inv_empty_lbl = ttk.Label(self.inv_empty, text="", style="CardText.TLabel")
+        self.inv_empty_lbl.pack()
+        self.inv_empty_btn = ttk.Button(self.inv_empty, text="", style="Panel.Accent.TButton",
+                                        command=lambda: self.show_catalog())
         b = ttk.Frame(f)
         b.pack(anchor="w", pady=(6, 0))
-        ttk.Button(b, text=t("qty_btn"), command=self.inv_qty).pack(side="left")
+        ttk.Button(b, text=t("tab_add"), style="Accent.TButton", command=lambda: self.show_catalog()).pack(side="left")
+        ttk.Button(b, text=t("qty_btn"), command=self.inv_qty).pack(side="left", padx=(18, 0))
         ttk.Button(b, text=t("level_btn"), command=self.inv_level).pack(side="left", padx=6)
         ttk.Button(b, text=t("inv_max_btn"), command=self.inv_max_levels).pack(side="left")
         ttk.Button(b, text=t("del_btn"), command=self.inv_delete).pack(side="left", padx=(18, 0))
-        ttk.Button(b, text=t("qi_btn"), command=self.show_quest_items).pack(side="left", padx=(18, 0))
         self.inv_path = ttk.Label(f, text="", style="Muted.TLabel", wraplength=1050, justify="left")
         self.inv_path.pack(anchor="w", pady=(6, 0))
         self.inv_t.tv.bind("<<TreeviewSelect>>", self._inv_sel)
         self.inv_t.tv.bind("<Double-1>", lambda e: self.inv_dbl())
         self.inv_t.tv.bind("<Delete>", lambda e: self.inv_delete())
+        self.inv_t.on_menu(self._inv_menu)
+
+    # --- my items / all items -----------------------------------------------------------------------------------
+
+    def _inv_switch_view(self):
+        view = self.inv_view.get()
+        for val in ("mine", "all"):
+            if val != view:
+                self.inv_filters[val].pack_forget()
+                self.inv_pages[val].pack_forget()
+        self.inv_filters[view].pack(side="left", fill="x", expand=True)
+        self.inv_pages[view].pack(fill="both", expand=True)
+
+    def _inv_search(self):
+        self.fill_inventory()
+        self.fill_catalog()
+
+    def show_catalog(self):
+        """Switch to all items; the search text stays, so what was not found here is found there."""
+        self.cat_type.current(0)
+        self.inv_view.set("all")
+        self._inv_switch_view()
+        self.fill_catalog()
+        self.inv_q_entry.focus_set()
+
+    def show_in_inventory(self, path):
+        """Switch to the character's items and select the one with this path."""
+        self.inv_q.set("")
+        self._cat_value = ALL
+        self.inv_cat.current(0)
+        self.inv_view.set("mine")
+        self._inv_switch_view()
+        self.fill_inventory()
+        iid = next((i for i, it in self._inv_items.items() if (it.path or "").lower() == path.lower()), None)
+        if iid is not None:
+            self.inv_t.select(iid)
+
+    def _inv_show_empty(self, shown, q):
+        """Nothing found among the character's items: say so and offer the catalog."""
+        self.inv_empty.place_forget()
+        self.inv_empty_btn.pack_forget()
+        if shown or not q:
+            return
+        n = len(self._cat_matches(q))
+        if self._cat_value != ALL:
+            self.inv_empty_lbl.config(text=t("inv_empty_cat"))
+        else:
+            self.inv_empty_lbl.config(text=t("inv_empty_have", n) if n else t("inv_empty_none"))
+            if n:
+                self.inv_empty_btn.config(text=t("inv_empty_btn"))
+                self.inv_empty_btn.pack(pady=(10, 0))
+        self.inv_empty.place(relx=0.5, rely=0.4, anchor="center")
+
+    def _inv_menu(self):
+        items = [self._inv_items[i] for i in self.inv_t.selected_all() if i in self._inv_items]
+        up = [it for it in items if it.levelable and it.max_level and (it.level or 0) < it.max_level]
+        if len(items) > 1:
+            return [(t("menu_max_n", len(up)), lambda: self.inv_max_levels(up), bool(up)), None,
+                    (t("menu_copy_names"), lambda: self.copy_text("\n".join(it.name for it in items)))]
+        it = items[0]
+        note = (db().by_path.get((it.path or "").lower()) or {}).get("Note") or ""
+        return [(t("qty_btn"), self.inv_qty, it.instance is not None and it.stackable),
+                (t("level_btn"), self.inv_level, it.levelable),
+                (t("menu_max"), lambda: self.inv_max_levels(up), bool(up)), None,
+                (t("menu_where"), lambda: self.show_where(it.name, note), bool(note)),
+                (t("menu_collection"), lambda: self.show_in_collection(it.path), self.in_collection(it.path)),
+                (t("menu_copy_name"), lambda: self.copy_text(it.name)),
+                (t("menu_copy_path"), lambda: self.copy_text(it.path or "")), None,
+                (t("del_btn"), self.inv_delete)]
 
     def _apply_tech(self):
         """Technical columns (data type, IDs) are hidden unless "Technical columns" is ticked (remembered)."""
@@ -45,6 +138,10 @@ class InventoryTab:
         self.inv_t.show_columns(() if on else ("type", "id"))
         if hasattr(self, "tp_t"):
             self.tp_t.show_columns(() if on else ("id",))
+        # item paths under the tables are technical too
+        self._inv_sel()
+        if hasattr(self, "cat_t"):
+            self._cat_sel()
 
     def _on_cat(self, _e=None):
         i = self.inv_cat.current()
@@ -62,7 +159,7 @@ class InventoryTab:
         for it in sorted(self.char.items(), key=lambda x: (cat_label(x.category).lower(), x.name.lower())):
             if cat != ALL and it.category != cat:
                 continue
-            if q and q not in ("%s %s" % (it.name, it.path)).lower():
+            if q and q not in ("%s %s %s" % (it.name, self._english(it.path), it.path)).lower():
                 continue
             qty = it.quantity
             lvl = it.level
@@ -72,6 +169,8 @@ class InventoryTab:
                                    1 if qty is None else qty, "" if lvl is None else ("+%d / %d" % (lvl, mx) if mx else "+%d" % lvl), it.id))
             n += 1
         self.inv_count.config(text=t("count", n))
+        self.inv_seg["mine"].config(text="%s (%d)" % (t("inv_mine"), len(self.char.items())))
+        self._inv_show_empty(n, q)
 
     def _owned_paths(self):
         return {i.path.lower() for i in self.char.items() if i.path} if self.char is not None else set()
@@ -88,7 +187,20 @@ class InventoryTab:
             return
         e = db().by_path.get((it.path or "").lower())
         note = (e or {}).get("Note") or ""
-        self.inv_path.config(text=(t("where_get", note) + "   ·   " if note else "") + (it.path or ""))
+        self.inv_path.config(text=self._hint_line(note, it.path))
+
+    @staticmethod
+    def _english(path):
+        """English name of an item, so a search works in either language (as in the catalog)."""
+        e = db().by_path.get((path or "").lower())
+        return db().english_name(e) if e is not None else ""
+
+    def _hint_line(self, note, path):
+        """'Where to get it' line under a table; the item path is added with "Technical columns" on."""
+        parts = [t("where_get", note)] if note else []
+        if self.show_tech.get() and path:
+            parts.append(path)
+        return "   ·   ".join(parts)
 
     def _cur_item(self):
         """The selected item when exactly one row is selected."""
@@ -149,14 +261,14 @@ class InventoryTab:
         if it is not None:
             self.delete_item(it)
 
-    def inv_max_levels(self):
+    def inv_max_levels(self, only=None):
         """Upgrade several items to the game's maximum level in one undoable change: the selected rows when two or
         more are selected, otherwise every item the list shows (after search and category). Only items whose
-        maximum is known (weapons, mutators) are changed, and levels only go up."""
+        maximum is known (weapons, mutators) are changed, and levels only go up. `only`: these items (right-click)."""
         sel = self.inv_t.selected_all()
-        many = len(sel) > 1
+        many = only is not None or len(sel) > 1
         rows = sel if many else list(self.inv_t.tv.get_children())
-        items = [self._inv_items[i] for i in rows if i in self._inv_items]
+        items = list(only) if only is not None else [self._inv_items[i] for i in rows if i in self._inv_items]
         todo = [it for it in items if it.levelable and it.max_level and (it.level or 0) < it.max_level]
         unknown = [it for it in items if it.levelable and not it.max_level]
         if not todo:

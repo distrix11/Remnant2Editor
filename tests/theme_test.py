@@ -1,0 +1,45 @@
+"""The theme: winter months, the switch, and that every rounded element can be built (twice: the winter switch and
+the language menu rebuild the window) on the Tk version at hand."""
+import datetime
+import os
+import sys
+import tempfile
+import tkinter as tk
+from tkinter import ttk
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from r2save import settings  # noqa: E402
+
+tmp = tempfile.mkdtemp()
+settings.PATH = os.path.join(tmp, "settings.json")
+from r2save import theme  # noqa: E402
+
+months = [m for m in range(1, 13) if theme.is_winter(datetime.date(2027, m, 15))]
+assert months == [1, 2, 12], months
+settings.set("winter", False)
+assert not theme.is_winter(datetime.date(2027, 1, 15)), "the switch must win over the date"
+
+root = tk.Tk()
+root.withdraw()
+real = theme.is_winter
+seen = []
+for winter in (False, True, False):
+    theme.is_winter = lambda day=None, w=winter: w
+    theme.apply(root)
+    seen.append(theme.BG)
+    f = ttk.Frame(root)
+    for w in (ttk.Button(f, text="a"), ttk.Button(f, text="a", style="Accent.TButton"),
+              ttk.Button(f, text="a", style="Panel.Accent.TButton"), ttk.Button(f, text="a", style="Link.TButton"),
+              ttk.Entry(f), ttk.Combobox(f, state="readonly", values=["a"]), ttk.Checkbutton(f, text="a"),
+              ttk.Radiobutton(f, text="a"), ttk.Radiobutton(f, text="a", style="Seg.TRadiobutton"),
+              ttk.Scrollbar(f), ttk.Frame(f, style="Card.TFrame", padding=4),
+              ttk.Scale(f, style="Level.Horizontal.TScale"), ttk.Notebook(f), ttk.Treeview(f, columns=("a",))):
+        w.pack()
+    root.update_idletasks()
+    f.destroy()
+theme.is_winter = real
+assert seen[0] == seen[2] != seen[1], seen
+root.destroy()
+os.remove(settings.PATH)
+os.rmdir(tmp)
+print("theme OK")

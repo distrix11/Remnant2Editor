@@ -46,9 +46,9 @@ class TeleportTab:
         self.bm_lbl = ttk.Label(bm, text="", style="Muted.TLabel")
         self.bm_lbl.pack(side="left", padx=(10, 0))
         self.bm_warn = ttk.Label(f, text="", style="Warn.TLabel")
-        self.bm_warn.pack(anchor="w", pady=(0, 6))
         holder = ttk.Frame(f)
-        holder.pack(fill="both", expand=True)
+        holder.pack(fill="both", expand=True, pady=(4, 0))
+        self._tp_holder = holder
         self.tp_t = Table(holder, [("zone", t("col_zone")), ("point", t("col_point")), ("type", t("col_type_s")),
                                    ("open", t("col_open")), ("lvl", t("col_level")), ("id", t("col_id"))],
                           [210, 330, 130, 110, -90, 190])
@@ -64,8 +64,17 @@ class TeleportTab:
         ttk.Label(f, style="Muted.TLabel", text=t("tp_note")).pack(anchor="w", pady=(8, 0))
         ttk.Label(f, style="Warn.TLabel", text=t("tp_warn"), wraplength=1050).pack(anchor="w", pady=(4, 0))
         self.tp_t.tv.bind("<Double-1>", lambda e: self.teleport())
+        self.tp_t.on_menu(lambda: [(t("tp_btn"), self.teleport), (t("stone_open_btn"), self.open_stone)])
         # keep the map's highlight in step with the table selection (also when a refresh restores it)
         self.tp_t.tv.bind("<<TreeviewSelect>>", lambda e: self._tp_render_map(), add="+")
+
+    def _bm_set_warn(self, text):
+        """Blood Moon warning; takes no room while there is nothing to say."""
+        self.bm_warn.config(text=text)
+        if text:
+            self.bm_warn.pack(anchor="w", pady=(2, 2), before=self._tp_holder)
+        else:
+            self.bm_warn.pack_forget()
 
     def _tp_switch_view(self, save=True):
         if self.tp_view.get() == "map":
@@ -148,7 +157,7 @@ class TeleportTab:
         self.tp_t.clear()
         self._tp_rows = []
         worlds = self._tp_worlds()
-        self.bm_warn.config(text="")
+        self._bm_set_warn("")
         if not worlds:
             self.tp_world_cb["values"] = []
             self.tp_world_cb.set("")
@@ -181,7 +190,7 @@ class TeleportTab:
             self.bm_btn.state(["!disabled"])
             self.bm_reset_btn.state(["!disabled"])
             if bmo.stuck:
-                self.bm_warn.config(text=t("bm_stuck"))
+                self._bm_set_warn(t("bm_stuck"))
         cur = w.respawn
         qnames = self._quest_names(w)
         needle = self.tp_q.get().strip().lower()

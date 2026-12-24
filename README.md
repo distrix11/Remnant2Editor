@@ -27,7 +27,7 @@ Pure Python · no dependencies · dark Remnant-style GUI + CLI · English / Ру
 | **Inventory** | Searchable list with categories; stack quantity and upgrade level of weapons, mutators and relic fragments — capped at the game's maximum (**+10 for special / boss weapons**, +20 for standard weapons, 10 for mutators), shown as `+7 / 10`; **Upgrade to max…** for the selected items or the whole list at once; **delete** rings, amulets, armor, mutators, consumables and materials (refuses anything equipped, attached to a weapon or bound to the radial menu) |
 | **Quest items** | List the quest items each world keeps in `save_N.sav` (keys, coins…); duplicate Crimson King Coins; add the **Override Pin** (N'Erud) to a world that lacks it |
 | **Traits** | Trait levels with a live budget: points spent vs. available, a warning before you overspend and again on save. **Add trait** unlocks traits you don't have yet (e.g. the co-op trait Leech), with where to get them in game |
-| **Add item** | Catalog of ~790 weapons, rings, amulets, armor, relics, engrams, mutators, consumables and materials by name, with "where to get it in game" |
+| **Add item** (Inventory → *All items*) | Catalog of ~790 weapons, rings, amulets, armor, relics, engrams, mutators, consumables and materials by name, with "where to get it in game" |
 | **Teleport** | Pick where the game spawns you on the next load: world stones and checkpoints of the campaign or adventure, with the game's own world stone names (*World stone · Mournful Promenade*) and readable checkpoints (*Checkpoint · end*); search by zone or point. **Map** view: a diagram of the zones joined by their transitions, with clickable stones and checkpoints |
 | **Open world stones** | Activate a world stone (or all stones of a world) so it appears in the in-game travel menu without walking there |
 | **Blood Moon** | Make the game roll a Blood Moon on the next zone load, then reset the chance afterwards |
@@ -347,6 +347,23 @@ on Windows, zips it, builds the script package (`tools/make_script_package.py`, 
 with this changelog as notes.
 
 ## Changelog
+
+**1.8.0**
+- **Refreshed design**: softer colours in clear steps, rounded buttons, inputs and cards (drawn at startup by
+  `r2save/shapes.py`, no extra files or dependencies), column headers aligned with their data, row highlight under
+  the mouse. The **Character** tab shows both archetypes and the key numbers as cards.
+- **Add item is part of the Inventory tab**: a switch at the top shows *My items* or *All items* (the catalog), with
+  one search box for both. When a search finds nothing among the character's items, the editor offers the matches
+  from the catalog. Double-clicking an owned item in the catalog jumps to it in *My items*.
+- **Right-click menus** in every table and on the Collection tiles.
+- **Add many items at once**: multi-select in **All items** and **Collection** (Ctrl/Shift+click, Ctrl+A), and
+  **Add all missing…** for everything the Collection filters show. One undoable change. Traits of archetypes below
+  level 10 are left out, because the game removes them on load.
+- **Save**, **Changes** and **Undo** are active only when there is something to save or undo.
+- **World analysis**: only missing items are highlighted (gold), finished places fade.
+- **Winter theme** with snow from December to February by the system clock; a switch in the **?** window.
+- Item paths under the tables are shown only with *Technical columns* on (or use *Copy path* in the menu).
+- Fixed: two item names with stray spaces (*Disciple Vambraces* was sorted first).
 
 **1.7.0**
 - **Weapons can be added**: all 112 weapons are in the **Add item** catalog (type *Weapon*) and can be added from

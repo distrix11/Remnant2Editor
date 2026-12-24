@@ -15,6 +15,7 @@ class ResourcesTab:
         self.cur_all_btn.pack(side="left", padx=(6, 0))
         ttk.Label(f, style="Muted.TLabel", text=t("res_note")).pack(anchor="w", pady=(8, 0))
         self.cur_t.tv.bind("<Double-1>", lambda e: self.cur_edit())
+        self.cur_t.on_menu(lambda: [(t("edit"), self.cur_edit)])
 
     def fill_currency(self):
         self.cur_t.clear()

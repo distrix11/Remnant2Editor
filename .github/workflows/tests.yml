@@ -39,3 +39,4 @@ jobs:
           python tests/i18n_test.py
           python tests/game_running_test.py
           python tests/updates_test.py
+          python tests/theme_test.py

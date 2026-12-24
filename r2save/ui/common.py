@@ -28,12 +28,14 @@ simpledialog = theme
 TITLE = "Remnant 2 Save Editor"
 LOG_HINT = r"%APPDATA%\Remnant2SaveEditor\editor.log"
 RAW_LIMIT = 3000
-TAB_ADD = 4
-TAB_TP = 5
-TAB_AN = 6
-TAB_COL = 7
-TAB_RAW = 8
-PROFILE_TABS = (0, 1, 2, 3, 4, TAB_COL)
+TAB_INV = 2
+TAB_TRAITS = 3
+TAB_TP = 4
+TAB_AN = 5
+TAB_COL = 6
+TAB_RAW = 7
+TAB_IDS = ("character", "resources", "inventory", "traits", "teleport", "analysis", "collection", "raw")
+PROFILE_TABS = (0, 1, TAB_INV, TAB_TRAITS, TAB_COL)
 ALL = "__all__"
 
 _INT_TYPES = {
@@ -58,6 +60,29 @@ def _fmt_local(ts):
     return datetime.datetime.fromtimestamp(ts).strftime("%d.%m.%Y %H:%M:%S")
 
 
+def popup(widget, entries, x, y, old=None):
+    """Show a context menu at screen position x, y; entries as in Table.on_menu. Returns the menu (pass it as
+    `old` next time: Tk menus are not freed on their own)."""
+    if old is not None:
+        try:
+            old.destroy()
+        except tk.TclError:
+            pass
+    m = theme.menu(widget)
+    for en in entries or ():
+        if en is None:
+            m.add_separator()
+        else:
+            m.add_command(label="  %s  " % en[0], command=en[1],
+                          state="normal" if len(en) < 3 or en[2] else "disabled")
+    if entries:
+        try:
+            m.tk_popup(x, y)
+        finally:
+            m.grab_release()
+    return m
+
+
 class Table(ttk.Frame):
     """Treeview + scrollbar with sortable columns. tree=True shows a first tree column.
 
@@ -77,11 +102,12 @@ class Table(ttk.Frame):
                                height=height, selectmode="extended" if multi else "browse")
         if tree:
             label, w = tree
-            self.tv.heading("#0", text=label)
+            self.tv.heading("#0", text=label, anchor="w")
             self.tv.column("#0", width=w, stretch=True)
         for (cid, label), w in zip(columns, widths):
             self.tv.heading(cid, text=label, command=(lambda c=cid: self.sort(c)) if not tree else "")
-            anchor = "e" if w < 0 else "w"
+            anchor = "e" if w < 0 else "w"          # numbers to the right; the header sits over its data
+            self.tv.heading(cid, anchor=anchor)
             self.tv.column(cid, width=abs(w), anchor=anchor, stretch=(w > 200))
         sb = ttk.Scrollbar(self, orient="vertical", command=self.tv.yview)
         self.tv.configure(yscrollcommand=sb.set)
@@ -89,14 +115,55 @@ class Table(ttk.Frame):
         sb.grid(row=0, column=1, sticky="ns")
         self.rowconfigure(0, weight=1)
         self.columnconfigure(0, weight=1)
-        self.tv.tag_configure("odd", background=theme.PANEL2)
+        self.tv.tag_configure("odd", background=theme.ROW_ALT)
         self.tv.tag_configure("muted", foreground=theme.MUTED)
-        self.tv.tag_configure("miss", foreground=theme.RED_GLOW)
-        self.tv.tag_configure("cur", foreground="#fff4ec")
+        self.tv.tag_configure("miss", foreground=theme.GOLD)
+        self.tv.tag_configure("cur", foreground=theme.BRIGHT)
+        self.tv.tag_configure("hover", background=theme.HOVER)
         self._rev = {}
+        self._hover = None
+        self._menu = None
+        self.tv.bind("<Motion>", lambda e: self._set_hover(self.tv.identify_row(e.y)), add="+")
+        self.tv.bind("<Leave>", lambda e: self._set_hover(None), add="+")
+        if multi:
+            self.tv.bind("<Control-KeyPress>", self._select_all_key, add="+")
+
+    def _set_hover(self, iid):
+        """Light up the row under the mouse."""
+        iid = iid or None
+        if iid == self._hover:
+            return
+        for row, on in ((self._hover, False), (iid, True)):
+            if row and self.tv.exists(row):
+                tags = [tg for tg in self.tv.item(row, "tags") if tg != "hover"]
+                self.tv.item(row, tags=(["hover"] if on else []) + tags)
+        self._hover = iid
+
+    def _select_all_key(self, e):
+        """Ctrl+A (by key code on Windows, so it works with a Cyrillic layout too)."""
+        if (e.keycode == 65) if sys.platform == "win32" else (e.keysym.lower() == "a"):
+            self.tv.selection_set(self.tv.get_children())
+            return "break"
+        return None
+
+    def on_menu(self, build):
+        """Right-click menu. build() returns the entries for the current selection: (label, command) or
+        (label, command, enabled), None for a separator. A row outside the selection is selected first."""
+        def show(e):
+            row = self.tv.identify_row(e.y)
+            if not row:
+                return
+            if row not in self.tv.selection():
+                self.tv.selection_set(row)
+            self.tv.focus(row)
+            self.tv.focus_set()
+            self.update_idletasks()
+            self._menu = popup(self.tv, build(), e.x_root, e.y_root, self._menu)
+        self.tv.bind("<Button-3>", show)
 
     def clear(self):
         tv = self.tv
+        self._hover = None
         if self._pending is None:
             keys = []
             for iid in tv.selection():
@@ -240,7 +307,7 @@ TOOLTIPS = {
     "set_xp": "tip_set_xp", "max_level": "tip_max_level", "edit": "tip_res_edit", "res_all_btn": "tip_res_all",
     "qty_btn": "tip_qty", "level_btn": "tip_level", "inv_max_btn": "tip_inv_max", "del_btn": "tip_del", "qi_btn": "tip_qi",
     "trait_level_btn": "tip_trait_level", "trait_add_btn": "tip_trait_add",
-    "add_selected": "tip_add_selected", "add_set": "tip_add_set", "remove_selected": "tip_remove_selected",
+    "tab_add": "tip_inv_add", "add_selected": "tip_add_selected", "add_set": "tip_add_set", "remove_selected": "tip_remove_selected",
     "tp_btn": "tip_tp", "stone_open_btn": "tip_stone_open", "stone_open_all_btn": "tip_stone_open_all",
     "bm_btn": "tip_bm", "bm_reset_btn": "tip_bm_reset", "an_to_tp": "tip_an_to_tp", "an_copy_btn": "tip_an_copy",
     "show_tech": "tip_show_tech", "show_unvisited": "tip_show_unvisited", "show_links": "tip_show_links",

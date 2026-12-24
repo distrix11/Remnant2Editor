@@ -28,6 +28,12 @@ class RawTab:
         ttk.Button(b, text=t("edit"), command=self.raw_edit).pack(side="left")
         ttk.Label(f, style="Muted.TLabel", text=t("raw_note")).pack(anchor="w", pady=(6, 0))
         self.raw_t.tv.bind("<Double-1>", lambda e: self.raw_edit())
+        self.raw_t.on_menu(self._raw_menu)
+
+    def _raw_menu(self):
+        path, p = self._raw_rows[int(self.raw_t.selected())]
+        return [(t("edit"), self.raw_edit), None, (t("menu_copy_path"), lambda: self.copy_text(path)),
+                (t("menu_copy_value"), lambda: self.copy_text(str(fmt_value(p.value))))]
 
     def _raw_doc(self):
         return self.pd if self._raw_src == "p" else self.wd

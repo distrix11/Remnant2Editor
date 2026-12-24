@@ -150,7 +150,7 @@ class DialogsMixin:
     def show_about(self):
         import platform
         import webbrowser
-        win = DarkWindow(self, t("about_title"), "640x500")
+        win = DarkWindow(self, t("about_title"), "720x510")
         bar = ttk.Frame(win.body)
         bar.pack(fill="x", side="bottom", pady=(10, 0))
         ttk.Button(bar, text="GitHub", command=lambda: webbrowser.open(REPO_URL)).pack(side="left")
@@ -165,6 +165,16 @@ class DialogsMixin:
         ttk.Checkbutton(win.body, text=t("anim_box"), variable=anim_var,
                         command=lambda: settings.set("animations", bool(anim_var.get()))).pack(
                             side="bottom", anchor="w", pady=(4, 0))
+        win_var = tk.BooleanVar(value=settings.get("winter") is not False)
+
+        def on_winter():
+            settings.set("winter", bool(win_var.get()))
+            if theme.is_winter() != theme.WINTER:       # nothing to redraw outside the winter months
+                win.destroy()
+                self.apply_theme()
+                self.show_about()
+        ttk.Checkbutton(win.body, text=t("winter_box"), variable=win_var, command=on_winter).pack(
+            side="bottom", anchor="w", pady=(4, 0))
         upd_var = tk.BooleanVar(value=updates.enabled())
         ttk.Checkbutton(win.body, text=t("upd_check_box"), variable=upd_var,
                         command=lambda: settings.set("check_updates", bool(upd_var.get()))).pack(
