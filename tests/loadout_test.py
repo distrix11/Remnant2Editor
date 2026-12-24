@@ -1,0 +1,77 @@
+"""Changing equipment on a COPY of a real profile.sav: usage: loadout_test.py profile.sav
+Random changes keep every link intact, survive writing and reading, and putting everything back restores the values."""
+import os
+import random
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from r2save.core import SaveFile  # noqa: E402
+from r2save.loadout import EDITABLE, REMOVABLE, Loadout, entry_of, problems  # noqa: E402
+from r2save.profile import Profile  # noqa: E402
+
+
+def state(ch):
+    lo = Loadout(ch)
+    return ({i.id: i.entry["EquipmentSlotIndex"].value for i in lo.items},
+            {(i.id, s.n): (s.item.id if s.item else None, (s.entry or {}).get("Id")) for i in lo.items
+             for s in lo.subs(i)})
+
+
+sf = SaveFile.load(sys.argv[1])
+ch = Profile(sf).active_character()
+assert problems(ch) == [], problems(ch)
+start, rnd = state(ch), random.Random(7)
+changes = {"wear": 0, "take off": 0, "attach": 0, "detach": 0}
+for step in range(600):
+    lo = Loadout(ch)
+    if rnd.random() < .5:
+        slot = rnd.choice(EDITABLE)
+        off = slot in REMOVABLE and rnd.random() < .2
+        fit = lo.fits(slot)
+        if not off and not fit:
+            continue
+        lo.equip(slot, None if off else rnd.choice(fit))
+        changes["take off" if off else "wear"] += 1
+    else:
+        # the editor shows the worn relic only: fragments always travel with it
+        hosts = [i for i in lo.items if (entry_of(i) or {}).get("Type") == "weapon"] + [lo.worn[10]] * 9
+        subs = [s for s in lo.subs(rnd.choice(hosts)) if not s.fixed]
+        if not subs:
+            continue
+        sub = rnd.choice(subs)
+        off, fit = rnd.random() < .2, lo.sub_fits(sub)
+        if not off and not fit:
+            continue
+        lo.attach(sub, None if off else rnd.choice(fit))
+        changes["detach" if off else "attach"] += 1
+    if step % 20 == 0:
+        assert problems(ch) == [], (step, problems(ch))
+assert problems(ch) == [], problems(ch)
+prisms = [s for i in Loadout(ch).items for s in Loadout(ch).subs(i) if s.type == "prism" and s.item]
+print("changes", changes, "prisms worn", len(prisms))
+
+import tempfile  # noqa: E402
+with tempfile.TemporaryDirectory() as tmp:
+    p = os.path.join(tmp, "profile.sav")
+    with open(p, "wb") as f:
+        f.write(sf.to_bytes())
+    again, exact = SaveFile.load_checked(p)
+assert exact
+again = Profile(again)
+c2 = again.active_character()
+assert state(c2) == state(ch) and problems(c2) == []
+
+lo = Loadout(c2)                                              # back to how it was
+for slot in EDITABLE:
+    want = next((i for i in lo.items if start[0][i.id] == slot), None)
+    if want is not None or slot in REMOVABLE:
+        lo.equip(slot, want)
+for (host, n), (item, _e) in start[1].items():
+    sub = next(s for s in lo.subs(lo.by_id[host]) if s.n == n)
+    if not sub.fixed:
+        lo.attach(sub, lo.by_id.get(item))
+assert problems(c2) == [], problems(c2)
+end = state(c2)
+diff = [(k, start[n][k], end[n].get(k)) for n in (0, 1) for k in start[n] if start[n][k] != end[n].get(k)]
+assert not diff and end == start, "not the same after putting everything back: %s" % diff
+print("loadout OK")

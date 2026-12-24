@@ -11,6 +11,7 @@ from .tab_analysis import AnalysisTab
 from .tab_raw import RawTab
 from .tab_collection import CollectionTab
 from .dialogs import DialogsMixin
+from .tab_loadout import LoadoutTab
 from .build_window import BuildMixin
 from . import anim
 from .header import Header
@@ -36,7 +37,7 @@ def _geometry_on_screen(geo):
     return left <= x + 60 and x + w - 60 <= left + width and top <= y and y + 40 <= top + height
 
 
-class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, TeleportTab, AnalysisTab, CollectionTab,
+class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, TeleportTab, AnalysisTab, CollectionTab,
           RawTab, DialogsMixin, BuildMixin, tk.Tk):
     def __init__(self, path=None, splash=False):
         theme.register_fonts()
@@ -365,6 +366,7 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
         self.nb.pack(fill="both", expand=True, padx=14, pady=(0, 8))
         self.nb.bind("<<NotebookTabChanged>>", self._on_tab)
         self._tab_overview()
+        self._tab_loadout()
         self._tab_currency()
         self._tab_inventory()
         self._tab_traits()
@@ -626,6 +628,7 @@ class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, Telep
         self._update_actions()
         if self.char is not None:
             self.fill_overview()
+            self.fill_loadout()
             self.fill_currency()
             cats = sorted({it.category for it in self.char.items()}, key=lambda c: cat_label(c).lower())
             self._cat_keys = [ALL] + cats

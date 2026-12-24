@@ -256,4 +256,4 @@ def describe(build):
             lines.append("%s: %s" % (title, "; ".join(got)))
     if build.traits:
         lines.append("Traits: " + ", ".join("%s %d" % (english(p), p.level) for p in build.traits))
-    return "\n".join(lines + ["", "Open it in Remnant 2 Save Editor (Character > Open a build):", build.code()])
+    return "\n".join(lines + ["", "Open it in Remnant 2 Save Editor (Loadout > Open a build):", build.code()])

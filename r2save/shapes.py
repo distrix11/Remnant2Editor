@@ -129,3 +129,43 @@ def flake(size, color):
     c, half = _rgb(color), max(0.45, size / 26.0)
     return _png(size, size, [c + (int(round(255 * _cover(min(_seg(x + 0.5, y + 0.5, p, q) for p, q in segs) - half))),)
                              for y in range(size) for x in range(size)])
+
+
+def curve(points, n=6):
+    """A closed smooth line through the points (Catmull-Rom)."""
+    out, m = [], len(points)
+    for i in range(m):
+        p0, p1, p2, p3 = (points[(i + d) % m] for d in (-1, 0, 1, 2))
+        for s in range(n):
+            u = s / float(n)
+            out.append(tuple(0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u
+                                    + (3 * b - a - 3 * c + d) * u ** 3) for a, b, c, d in zip(p0, p1, p2, p3)))
+    return out
+
+
+def picture(w, h, layers):
+    """Filled polygons painted over each other: [(points, "#rrggbb", opacity)], on a transparent background."""
+    sub = 4
+    buf = [[0.0, 0.0, 0.0, 0.0] for _ in range(w * h)]           # premultiplied r, g, b, alpha
+    for points, color, opacity in layers:
+        r, g, b = _rgb(color)
+        edges = [(p, q) if p[1] < q[1] else (q, p) for p, q in zip(points, points[1:] + points[:1]) if p[1] != q[1]]
+        top, bottom = min(p[1] for p in points), max(p[1] for p in points)
+        for y in range(max(0, int(top)), min(h, int(bottom) + 1)):
+            row = {}
+            for k in range(sub):
+                sy = y + (k + 0.5) / sub
+                xs = sorted(p[0] + (q[0] - p[0]) * (sy - p[1]) / (q[1] - p[1]) for p, q in edges if p[1] <= sy < q[1])
+                for a, z in zip(xs[::2], xs[1::2]):
+                    a, z = max(0.0, a), min(float(w), z)
+                    for x in range(int(a), min(w, int(z) + 1)):
+                        c = min(z, x + 1) - max(a, x)
+                        if c > 0:
+                            row[x] = row.get(x, 0.0) + c / sub
+            for x, c in row.items():
+                a = min(1.0, c) * opacity
+                p = buf[y * w + x]
+                p[:] = (r * a + p[0] * (1 - a), g * a + p[1] * (1 - a), b * a + p[2] * (1 - a), a + p[3] * (1 - a))
+    px = [tuple(int(round(v / p[3])) for v in p[:3]) + (int(round(255 * p[3])),) if p[3] > 0.002 else (0, 0, 0, 0)
+          for p in buf]
+    return _png(w, h, px)

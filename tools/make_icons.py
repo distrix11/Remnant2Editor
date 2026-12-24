@@ -115,7 +115,17 @@ def ic_collection(d, c):
                                 width=int(1.3 * S))
 
 
+def ic_loadout(d, c):
+    """Loadout: a figure between two columns of slots."""
+    d.ellipse(P((8, 2.6), (12, 6.6)), fill=c)
+    d.polygon(P((7, 8), (13, 8), (14, 17.4), (6, 17.4)), fill=c)
+    for x in (1.6, 15.6):
+        for y in (3, 8.4, 13.8):
+            d.rectangle(P((x, y), (x + 2.8, y + 3.4)), fill=c)
+
+
 TABS = {
+    "loadout": ic_loadout,
     "character": ic_character, "resources": ic_resources, "inventory": ic_inventory, "traits": ic_traits,
     "add": ic_add, "teleport": ic_teleport, "analysis": ic_analysis, "raw": ic_raw, "collection": ic_collection,
 }
