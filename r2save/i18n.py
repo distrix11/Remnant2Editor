@@ -295,6 +295,8 @@ S = {
                         "\n\nUnsaved edits in the editor (%d) will be lost."),
     "bk_restored": ("Восстановлено: %s\nиз %s\n\nПрежний файл сохранён:\n%s",
                     "Restored: %s\nfrom %s\n\nThe previous file was saved to:\n%s"),
+    "col_inside": ("Что внутри", "Contents"),
+    "bk_inside": ("%s · трейты %d / %d", "%s · traits %d / %d"),
     "bk_details_profile": ("Персонажей: %d · активный: %s", "Characters: %d · active: %s"),
     "bk_details_world": ("Активный мир: %s · загрузка: %s · наиграно %.1f ч",
                          "Active world: %s · loads into: %s · played %.1f h"),

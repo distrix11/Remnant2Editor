@@ -49,20 +49,50 @@ class DialogsMixin:
         sdir = save_dir_of(doc.path)
         win = DarkWindow(self, t("bk_title"), "900x520")
         tbl = Table(win.body, [("file", t("col_file")), ("src", t("col_source")), ("date", t("col_date")),
-                               ("size", t("col_size"))], [160, 120, 220, -110], height=13)
+                               ("inside", t("col_inside")), ("size", t("col_size"))], [130, 110, 190, 330, -90],
+                    height=13)
         tbl.pack(fill="both", expand=True)
         details = ttk.Label(win.body, text="", style="Muted.TLabel", wraplength=860, justify="left")
         details.pack(anchor="w", pady=(6, 0))
-        rows = []
+        rows, job = [], [None]
+        known = self.__dict__.setdefault("_bk_inside", {})      # what a backup holds; the files never change
+
+        def inside(b):
+            """Archetypes and trait points of a profile, the active world of a world save."""
+            try:
+                sf = SaveFile.load(b["path"])
+                if sf.is_profile:
+                    ch = Profile(sf).active_character()
+                    names = " / ".join(archetype_label(a) for a in (ch.archetype, ch.secondary) if a)
+                    return t("bk_inside", names or "—", *ch.trait_budget())
+                w = WorldSave(sf).active_world()
+                return self._world_name(w) if w else "—"
+            except Exception:                                   # damaged or foreign file: still listed
+                return "—"
+
+        def read_next(todo):
+            """Read the backups one by one, small ones first, so the window opens at once."""
+            job[0] = None
+            if not todo or not tbl.winfo_exists():
+                return
+            i, b = todo.pop(0)
+            key = (b["path"], b["mtime"], i18n.get_lang())
+            if key not in known:
+                known[key] = inside(b)
+            tbl.tv.set(str(i), "inside", known[key])
+            job[0] = self.after(1, read_next, todo)
 
         def fill():
             tbl.clear()
+            if job[0] is not None:
+                self.after_cancel(job[0])
             rows[:] = list_backups(sdir)
             for i, b in enumerate(rows):
-                tbl.add(i, (b["target"], t("src_" + b["source"]), _fmt_local(b["mtime"]),
+                tbl.add(i, (b["target"], t("src_" + b["source"]), _fmt_local(b["mtime"]), "…",
                             "%.0f KB" % (b["size"] / 1024.0)))
+            read_next(sorted(enumerate(rows), key=lambda x: x[1]["size"] > 200000))
             if not rows:
-                tbl.add("none", (t("bk_none"), "", "", ""), tags=("muted",))
+                tbl.add("none", (t("bk_none"), "", "", "", ""), tags=("muted",))
 
         def on_sel(_e=None):
             sel = tbl.selected()
