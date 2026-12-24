@@ -181,22 +181,24 @@ def _rounded_elements(root, s):
     keep = root._theme_images = []          # Tk drops images nobody holds
     root._theme_n = n_theme = getattr(root, "_theme_n", 0) + 1      # elements can't be redefined: new names each time
     pre = "R%d." % n_theme
-    r, size = px(RADIUS), px(RADIUS) * 2 + 24
+    r = px(RADIUS)
 
     def img(*a, **kw):
         im = tk.PhotoImage(master=root, data=shapes.box(*a, **kw))
         keep.append(im)
         return im
 
-    def box(fill, border=None):
-        return img(size, size, r, fill, border, max(1.0, SCALE))
+    def box(fill, border=None, w=170, h=44):
+        """Image of a stretched element, about as large as the widget so that ttk need not tile it."""
+        im = tk.PhotoImage(master=root, data=shapes.panel(px(w), px(h), r, fill, border, max(1.0, SCALE)))
+        keep.append(im)
+        return im
 
-    def flash(fill, border, to_fill, to_border):
+    def flash(fill, border, to_fill, to_border, **size):
         """The click flash as state images: from (fill, border) to the colours the widget settles on. ui/anim.py
         steps a clicked widget through the FLASH states; without animations they are never set."""
-        small = 2 * r + 8
-        return [(st, img(small, small, r, mix(fill, to_fill, i / 6.0), mix(border, to_border, i / 6.0),
-                         max(1.0, SCALE))) for i, st in enumerate(FLASH)]
+        return [(st, box(mix(fill, to_fill, i / 6.0), mix(border, to_border, i / 6.0), **size))
+                for i, st in enumerate(FLASH)]
 
     def element(name, default, *states, **kw):
         if "border" in kw:      # stretched images: the corners are the smallest size, not the whole picture
@@ -217,7 +219,9 @@ def _rounded_elements(root, s):
         ("Button.label", {"sticky": "nswe"})]})])
 
     # a card lights up only its border: the labels on it have a background of their own
-    element(pre + "card", box(PANEL, PANEL2), *flash(PANEL, RED_GLOW, PANEL, PANEL2), border=r + 1, sticky="nswe")
+    big = {"w": 560, "h": 100}
+    element(pre + "card", box(PANEL, PANEL2, **big), *flash(PANEL, RED_GLOW, PANEL, PANEL2, **big), border=r + 1,
+            sticky="nswe")
     s.layout("Card.TFrame", [(pre + "card", {"sticky": "nswe"})])
 
     element(pre + "field", box(FIELD, BORDER), ("focus", box(FIELD, RED_HI)), ("active", box(FIELD, DIM)),
@@ -235,7 +239,8 @@ def _rounded_elements(root, s):
             ("Combobox.textarea", {"sticky": "nswe"})]})]})])
 
     # two buttons that switch between views, the chosen one is lit
-    element(pre + "seg", box(PANEL, PANEL2), *flash(RED, RED_GLOW, SEL, RED_HI), ("selected", box(SEL, RED_HI)), ("active", box(RAISED, DIM)),
+    element(pre + "seg", box(PANEL, PANEL2), *flash(RED, RED_GLOW, SEL, RED_HI), ("selected", box(SEL, RED_HI)),
+            ("active", box(RAISED, DIM)),
             border=r + 1, sticky="nswe")
     s.layout("Seg.TRadiobutton", [(pre + "seg", {"sticky": "nswe", "children": [
         ("Radiobutton.padding", {"sticky": "nswe", "children": [("Radiobutton.label", {"sticky": "nswe"})]})]})])

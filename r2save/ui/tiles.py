@@ -179,26 +179,32 @@ class TileGrid(ttk.Frame):
         top = c.canvasy(0)
         first = max(0, int(top // step)) * self._cols
         last = min(len(self.items), (int((top + c.winfo_height()) // step) + 1) * self._cols)
-        size = int(30 * k)
         for i in range(first, last):
-            it = self.items[i]
-            x0, y0, x1, y1 = self.box(i)
-            sel = i in self.sel
-            fill, line = self._colors(i)
-            theme.rounded(c, *self._shape(i), fill=fill, outline=line, tags="t%d" % i)
-            mid, tx = (y0 + y1) / 2.0, x0 + size + 22 * k
-            c.create_image(x0 + 11 * k, mid, anchor="w",
-                           image=icons.photo(c, it.icon, size, None if it.bright or sel else theme.BG))
-            room = x1 - tx - 24 * k
-            c.create_text(tx, mid - 1 * k, anchor="sw", text=self._fit(it.name, theme.FONT, room), font=theme.FONT,
-                          fill=theme.TEXT if it.bright or sel else theme.MUTED)
-            c.create_text(tx, mid + 3 * k, anchor="nw", text=self._fit(it.sub, theme.FONT_SUB, room + 14 * k),
-                          font=theme.FONT_SUB, fill=theme.MUTED if it.bright or sel else theme.DIM)
-            if it.owned:
-                c.create_text(x1 - 9 * k, y0 + 6 * k, text="✓", anchor="ne", fill=theme.MUTED, font=theme.FONT_B)
-            elif it.mark:
-                mx, my, s = x1 - 14 * k, y0 + 14 * k, 5 * k
-                c.create_polygon(mx, my - s, mx + s, my, mx, my + s, mx - s, my, fill=theme.GOLD, outline="")
+            self._draw_tile(i)
+
+    def _draw_tile(self, i):
+        """Draw one tile; everything in it carries the tag g<i>."""
+        c, k, g = self.c, self.k, "g%d" % i
+        size = int(30 * k)
+        it = self.items[i]
+        x0, y0, x1, y1 = self.box(i)
+        sel = i in self.sel
+        fill, line = self._colors(i)
+        theme.rounded(c, *self._shape(i), fill=fill, outline=line, tags=("t%d" % i, g))
+        mid, tx = (y0 + y1) / 2.0, x0 + size + 22 * k
+        c.create_image(x0 + 11 * k, mid, anchor="w", tags=g,
+                       image=icons.photo(c, it.icon, size, None if it.bright or sel else theme.BG))
+        room = x1 - tx - 24 * k
+        c.create_text(tx, mid - 1 * k, anchor="sw", tags=g, text=self._fit(it.name, theme.FONT, room), font=theme.FONT,
+                      fill=theme.TEXT if it.bright or sel else theme.MUTED)
+        c.create_text(tx, mid + 3 * k, anchor="nw", tags=g, text=self._fit(it.sub, theme.FONT_SUB, room + 14 * k),
+                      font=theme.FONT_SUB, fill=theme.MUTED if it.bright or sel else theme.DIM)
+        if it.owned:
+            c.create_text(x1 - 9 * k, y0 + 6 * k, text="✓", tags=g, anchor="ne", fill=theme.MUTED, font=theme.FONT_B)
+        elif it.mark:
+            mx, my, s = x1 - 14 * k, y0 + 14 * k, 5 * k
+            c.create_polygon(mx, my - s, mx + s, my, mx, my + s, mx - s, my, fill=theme.GOLD, outline="",
+                             tags=g)
 
     def _fit(self, text, font, room):
         """Text cut to `room` pixels with an ellipsis."""
@@ -231,8 +237,12 @@ class TileGrid(ttk.Frame):
         self._scroll_to(self.c.canvasy(0) - e.delta / 120.0 * (TILE_H + GAP) * self.k)
 
     def _choose(self, sel, focus):
-        self.sel, self.focus_i = set(sel), focus
-        self._redraw()
+        old, self.sel, self.focus_i = self.sel, set(sel), focus
+        if self._job is None:                       # else the whole grid is about to be drawn anyway
+            for i in old ^ self.sel:                # only the tiles that changed and are in view
+                if i < len(self.items) and self.c.find_withtag("g%d" % i):
+                    self.c.delete("g%d" % i)
+                    self._draw_tile(i)
         self._on_select(self.sel, focus)
 
     def _click(self, e):

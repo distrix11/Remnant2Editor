@@ -14,16 +14,17 @@ def _rgb(c):
 
 def _png(w, h, px):
     """PNG (base64, as tk.PhotoImage takes it) of a list of (r, g, b, a) pixels."""
-    raw = bytearray()
-    for y in range(h):
-        raw.append(0)
-        for x in range(w):
-            raw.extend(px[y * w + x])
+    return _png_rows(w, h, [b"".join(bytes(p) for p in px[y * w:(y + 1) * w]) for y in range(h)])
+
+
+def _png_rows(w, h, rows):
+    """The same from ready rows of RGBA bytes."""
+    raw = b"".join(b"\0" + r for r in rows)
 
     def chunk(tag, data):
         return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xffffffff)
     return base64.b64encode(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
-                            + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b""))
+                            + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
 
 
 def _cover(d):
@@ -48,11 +49,31 @@ def _over(dst, color, a):
     return tuple(int(round((c * a + d * da * (1 - a)) / oa)) for c, d in zip(color, dst)) + (int(round(oa * 255)),)
 
 
+def panel(w, h, radius, fill, border=None, line=1.0):
+    """Rounded rectangle for a stretched ttk element. Only the corners are computed, the middle is repeated, so a
+    large one costs no more than a small one. Large matters: ttk fills an element by tiling the middle of its
+    image, and every tile is a slow blend of its own on Windows."""
+    c = int(math.ceil(radius)) + 1                      # corner size
+    n = 2 * c + 1                                       # corners and one middle row / column
+    px = _box_pixels(n, n, radius, fill, border, line)
+    rows = []
+    for y in range(n):
+        r = [bytes(p) for p in px[y * n:(y + 1) * n]]
+        rows.append(b"".join(r[:c]) + r[c] * (w - 2 * c) + b"".join(r[c + 1:]))
+    return _png_rows(w, h, rows[:c] + [rows[c]] * (h - 2 * c) + rows[c + 1:])
+
+
 def box(w, h, radius, fill, border=None, line=1.0, stroke=None, stroke_color=None, stroke_width=1.6, dot=None,
         gap=0):
     """Rounded rectangle on a transparent background. `stroke`: polyline points drawn on top (check mark, chevron);
     `dot`: (radius, colour) of a filled circle in the middle (radio button). fill=None leaves only the strokes.
     `gap`: empty pixels added on the right (space between an indicator and its label)."""
+    return _png(w + gap, h, _box_pixels(w, h, radius, fill, border, line, stroke, stroke_color, stroke_width, dot,
+                                        gap))
+
+
+def _box_pixels(w, h, radius, fill, border=None, line=1.0, stroke=None, stroke_color=None, stroke_width=1.6,
+                dot=None, gap=0):
     fc = _rgb(fill) if fill else None
     bc = _rgb(border) if border else fc
     sc = _rgb(stroke_color) if stroke_color else None
@@ -74,7 +95,7 @@ def box(w, h, radius, fill, border=None, line=1.0, stroke=None, stroke_color=Non
                 p = _over(p, sc, _cover(d))
             out.append(p)
         out.extend([(0, 0, 0, 0)] * gap)
-    return _png(w + gap, h, out)
+    return out
 
 
 def strokes(size, lines, color, width):

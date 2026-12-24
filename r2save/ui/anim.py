@@ -119,7 +119,8 @@ def reveal(win, rows, first_delay=120, step_ms=70, ms=260):
 
 # --- clicks ---------------------------------------------------------------------------------------------------
 
-CLICK_MS = 260
+CLICK_MS = 220
+FLASH_MS = 160           # ttk widgets have only six frames: any longer and the steps show
 
 
 def _set_frame(w, i):
@@ -127,7 +128,7 @@ def _set_frame(w, i):
     w.state(["!" + s for n, s in enumerate(theme.FLASH) if n != i] + ([theme.FLASH[i]] if i is not None else []))
 
 
-def flash(w, ms=CLICK_MS):
+def flash(w, ms=FLASH_MS):
     """Light a ttk widget up and let it fade back."""
     if not enabled():
         return

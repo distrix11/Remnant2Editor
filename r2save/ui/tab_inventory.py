@@ -116,11 +116,11 @@ class InventoryTab:
 
     def owned_levels(self):
         """{path: "+5 / 10"} of the character's items that have a level."""
-        out = {}
+        out, kinds = {}, db().by_path
         for it in self.char.items():
             if it.path and it.levelable:
                 mx = it.max_level
-                if self._level_range(it)[0] == 1:              # a relic fragment: the rarity the game shows
+                if (kinds.get(it.path.lower()) or {}).get("Type") == "fragment":      # a relic fragment: the rarity the game shows
                     out[it.path.lower()] = "%s (%d)" % (fragment_rank(it.level), it.level or 1)
                 elif mx:
                     out[it.path.lower()] = "+%d / %d" % (it.level or 0, mx)
