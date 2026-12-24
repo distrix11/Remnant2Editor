@@ -20,10 +20,9 @@ assert b.name == "Крит build", repr(b.name)
 code = b.code()
 assert parse(code) == b and parse(code).code() == code
 assert len(code) < 400, len(code)
-text = build.describe(b)
-assert parse("nice one!\r\n" + text + "\r\nthanks.") == b
+comment = "nice one!\r\n" + code + "\r\nthanks."
+assert parse(comment) == b and build.find_code(comment) == code and build.find_code("hello") is None
 assert parse(code[:40] + "\r\n  " + code[40:90] + " \n" + code[90:]) == b, "a code wrapped by a website"
-assert "Mythic" in text and "Blackmaw" in text
 
 
 def forge(data, prefix="R2BUILD1:"):

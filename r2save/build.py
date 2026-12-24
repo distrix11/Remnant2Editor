@@ -1,4 +1,4 @@
-"""Builds: what a character wears and its traits, as a short text players can post and paste.
+"""Builds: what a character wears and its traits, as a short code players can post and paste.
 
 A build code looks like  R2BUILD1:<data>.<checksum>  and holds only item ids of the database, levels and an optional
 name; nothing about the player or the save. It comes from strangers, so parse() trusts nothing: sizes are limited,
@@ -121,6 +121,12 @@ def capture(char, name=""):
     return Build(items, traits, name)
 
 
+def find_code(text):
+    """The code inside a longer text, or None."""
+    m = _CODE.search(str(text or "")[:200000])
+    return re.sub(r"\s+", "", m.group(0)) if m else None
+
+
 def parse(text):
     """The build in a text (a bare code, or a whole comment with one in it). Raises BuildError."""
     m = _CODE.search(str(text or "")[:200000])
@@ -221,39 +227,3 @@ def compare(build, char):
             out.append(row(key, False, p))
             out += [row(key, True, x) for x in p.parts]
     return out + [row("trait", False, p) for p in build.traits]
-
-
-def describe(build):
-    """Readable English text for a comment, with the code at the end."""
-    d = db()
-
-    def english(p):
-        e = p.entry
-        if e is None:
-            return p.id
-        if e.get("Name"):
-            return d.english_name(e)
-        from .profile import pretty_name            # a few entries of the database have no name
-        return pretty_name(e.get("ProfileId") or e["Id"], use_db=False)
-
-    def label(p):
-        e, name = p.entry, english(p)
-        if not p.level:
-            return name
-        if e and e["Type"] == "fragment":
-            from .itemdb import fragment_rank
-            return "%s (%s)" % (name, fragment_rank(p.level))
-        return "%s +%d" % (name, p.level) if not e or e["Type"] != "prism" else name
-    groups = (("Archetypes", (21, 22)), ("Skills", (17, 18)), ("Weapons", (0, 1, 3)), ("Armor", (5, 7, 8, 9)),
-              ("Amulet", (6,)), ("Rings", (12, 13, 14, 15)), ("Relic", (10,)))
-    lines = ["Remnant 2 build" + (": " + build.name if build.name else "")]
-    for title, slots in groups:
-        got = []
-        for p in (build.items[s] for s in slots if s in build.items):
-            text = label(p).replace("Engram: ", "")
-            got.append(text + (" [%s]" % ", ".join(label(x) for x in p.parts) if p.parts else ""))
-        if got:
-            lines.append("%s: %s" % (title, "; ".join(got)))
-    if build.traits:
-        lines.append("Traits: " + ", ".join("%s %d" % (english(p), p.level) for p in build.traits))
-    return "\n".join(lines + ["", "Open it in Remnant 2 Save Editor (Loadout > Open a build):", build.code()])
