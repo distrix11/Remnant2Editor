@@ -49,6 +49,8 @@ class CharacterTab:
         ttk.Button(b, text=t("set_xp"), command=self.arch_set_xp).pack(side="left")
         ttk.Button(b, text=t("max_level"), command=lambda: self.arch_set_xp(ARCHETYPE_MAX_XP)).pack(
             side="left", padx=6)
+        ttk.Button(b, text=t("build_mine_btn"), command=self.show_my_build).pack(side="left", padx=(12, 0))
+        ttk.Button(b, text=t("build_open_btn"), command=self.show_open_build).pack(side="left", padx=6)
         ttk.Label(f, style="Muted.TLabel", text=t("arch_note")).pack(anchor="w", pady=(8, 0))
         self.arch_t.tv.bind("<Double-1>", lambda e: self.arch_set_xp())
         self.arch_t.on_menu(lambda: [(t("set_xp"), self.arch_set_xp),

@@ -235,7 +235,7 @@ class AddItemTab:
         self._edit(self.pd, t("added", name) + ("" if qty is None else " x%d" % qty),
                    lambda: ch.add_item(path, qty, inst))
 
-    def add_many(self, entries, qty="1"):
+    def add_many(self, entries, qty="1", parent=None):
         """Add several catalog entries (and traits, from the Collection) in one undoable change. Items the character
         has and traits the game would take away again are left out; the rest is listed for confirmation."""
         if self.char is None or self.pd is None:
@@ -257,7 +257,8 @@ class AddItemTab:
             else:
                 todo.append(e)
         if not todo:
-            return messagebox.showinfo(TITLE, t("many_none") if not skipped else t("many_arch", len(skipped)))
+            return messagebox.showinfo(TITLE, t("many_none") if not skipped else t("many_arch", len(skipped)),
+                                       parent=parent)
         n = 1
         if any(e["Type"] != "trait" and ADD_RULES[e["Type"]][1] for e in todo):
             try:
@@ -278,7 +279,7 @@ class AddItemTab:
             msg += "\n\n" + t("many_dlc", dlc)
         if skipped:
             msg += "\n\n" + t("many_arch", len(skipped))
-        if not messagebox.askyesno(TITLE, msg):
+        if not messagebox.askyesno(TITLE, msg, parent=parent):
             return
 
         def add_all():

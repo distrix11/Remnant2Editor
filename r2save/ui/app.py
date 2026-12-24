@@ -11,6 +11,7 @@ from .tab_analysis import AnalysisTab
 from .tab_raw import RawTab
 from .tab_collection import CollectionTab
 from .dialogs import DialogsMixin
+from .build_window import BuildMixin
 from . import anim
 from .header import Header
 
@@ -36,7 +37,7 @@ def _geometry_on_screen(geo):
 
 
 class App(CharacterTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, TeleportTab, AnalysisTab, CollectionTab,
-          RawTab, DialogsMixin, tk.Tk):
+          RawTab, DialogsMixin, BuildMixin, tk.Tk):
     def __init__(self, path=None, splash=False):
         theme.register_fonts()
         # no settings.json yet = a fresh install (no "What's new" then); read before anything writes the file
