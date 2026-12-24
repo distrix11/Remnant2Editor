@@ -27,7 +27,7 @@ Pure Python · no dependencies · dark Remnant-style GUI + CLI · English / Ру
 | **Inventory** | Searchable list with categories; stack quantity and upgrade level of weapons, mutators and relic fragments — capped at the game's maximum (**+10 for special / boss weapons**, +20 for standard weapons, 10 for mutators), shown as `+7 / 10`; **Upgrade to max…** for the selected items or the whole list at once; **delete** rings, amulets, armor, mutators, consumables and materials (refuses anything equipped, attached to a weapon or bound to the radial menu) |
 | **Quest items** | List the quest items each world keeps in `save_N.sav` (keys, coins…); duplicate Crimson King Coins; add the **Override Pin** (N'Erud) to a world that lacks it |
 | **Traits** | Trait levels with a live budget: points spent vs. available, a warning before you overspend and again on save. **Add trait** unlocks traits you don't have yet (e.g. the co-op trait Leech), with where to get them in game |
-| **Add item** (Inventory → *All items*) | Catalog of ~790 weapons, rings, amulets, armor, relics, engrams, mutators, consumables and materials by name, with "where to get it in game" |
+| **Add item** (Inventory → *All items*) | Catalog of ~830 weapons, mods, rings, amulets, armor, relics, engrams, mutators, consumables and materials by name, with "where to get it in game" |
 | **Teleport** | Pick where the game spawns you on the next load: world stones and checkpoints of the campaign or adventure, with the game's own world stone names (*World stone · Mournful Promenade*) and readable checkpoints (*Checkpoint · end*); search by zone or point. **Map** view: a diagram of the zones joined by their transitions, with clickable stones and checkpoints |
 | **Open world stones** | Activate a world stone (or all stones of a world) so it appears in the in-game travel menu without walking there |
 | **Blood Moon** | Make the game roll a Blood Moon on the next zone load, then reset the chance afterwards |
@@ -226,13 +226,14 @@ python -m venv .venv
 | Summon Blood Moon | ✅ |
 | Adding catalog items | ✅ an amulet (*Echo of the Forest*, it opened the Trinity Crossbow room), a ring, an armor piece (gloves), a mutator, a consumable and a whole armor set (*Add whole set*) were added from the catalog and showed up in the game (materials not tried separately) |
 | Adding weapons | ✅ a melee weapon (*Royal Broadsword*), a long gun (*Crossbow*) and a boss weapon with its built-in mod (*Enigma* with *Chaos Driver*) were added, equipped and used in game |
+| Adding weapon mods | ✅ a mod was added, put on a weapon and used in game |
 | Trait levels | ✅ changed and checked in game |
 | Adding (unlocking) a trait | ✅ Leech was added, showed up in the trait menu and stayed after the game saved (archetype traits not tried) |
 | Deleting items | ✅ a ring was deleted and the game loaded normally (other item types not tried) |
 
 ### Known risks
 
-- **Weapons can't be added** (they need ammo and mod data); the catalog does not offer them.
+- **Relic fragments and skills can't be added** yet; the catalog does not offer them.
 - **Upgrade level above the maximum** is refused (+20 standard, +10 special / boss weapons and mutators). Special
   weapons are recognised by the game's `Special` folder, their boss material or a short list checked against the
   Fextralife weapon list; the raw *All fields* editor is not limited.
@@ -349,6 +350,8 @@ with this changelog as notes.
 ## Changelog
 
 **1.8.0**
+- **Weapon mods can be added**: all 36 are in *All items* and the Collection, stored like the game stores a mod
+  that is not on a weapon. Mods no longer offer *Upgrade level*: they have none in the game.
 - **Refreshed design**: softer colours in clear steps, rounded buttons, inputs and cards (drawn at startup by
   `r2save/shapes.py`, no extra files or dependencies), column headers aligned with their data, row highlight under
   the mouse. The **Character** tab shows both archetypes and the key numbers as cards.

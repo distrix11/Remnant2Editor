@@ -159,6 +159,8 @@ class Item:
     @property
     def levelable(self):
         t = self.instance_type
+        if "/Items/Mods/" in (self.path or ""):       # weapon mods have no level in the game
+            return False
         return t in ("RangedWeaponInstanceData", "EquipmentModInstanceData") or (
             t == "EquipmentInstanceData" and self.category in ("Weapons", "Melee", "Relics", "RelicFragments"))
 

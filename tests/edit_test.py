@@ -72,6 +72,10 @@ picks = {}
 for e in free:
     kind = "melee" if e.get("Subtype") == "Melee Weapon" else ("builtin" if e.get("WeaponOrMod") else "ranged")
     picks.setdefault(kind, e)
+new_mod = next((e for e in db().entries if e.get("Type") == "mod" and e["ProfileId"].lower() not in owned), None)
+if new_mod is not None:
+    ch.add_item(new_mod["ProfileId"], None, "EquipmentModInstanceData")
+    print("added mod: %s" % new_mod["Id"])
 new_weapons = {}
 for kind, e in picks.items():
     it = ch.add_item(e["ProfileId"], None, "EquipmentInstanceData")   # wrong kind on purpose: weapons get their own shape
@@ -97,6 +101,10 @@ assert ch2.find_item(weapon.path).level == 2
 assert [a for a in ch2.archetypes() if a.path == arch.path][0].xp == 1000
 if victim is not None:
     assert ch2.find_item(victim_path) is None
+if new_mod is not None:
+    m = ch2.find_item(new_mod["ProfileId"])
+    assert m is not None and m.instance_type == "EquipmentModInstanceData" and not m.instance.props.props
+    assert m.entry["EquipmentSlotIndex"].value == -1 and not m.levelable
 for kind, e in new_weapons.items():
     it = ch2.find_item(e["ProfileId"])
     props = [p.name.name for p in it.instance.props]

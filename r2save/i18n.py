@@ -354,10 +354,10 @@ S = {
     "already_have": ("%s уже есть в инвентаре — количество меняется в «Моих предметах»",
                      "%s is already in the inventory — change the quantity in «My items»"),
     "pick_item": ("Выбери предмет в таблице", "Select an item in the table"),
-    "catalog_note": ("Оружие добавляется на +0, у оружия боссов — сразу со встроенным модом. Моды, фрагменты "
-                     "реликвий и навыки отсюда не добавляются — игре нужны для них дополнительные данные.",
-                     "Weapons are added at +0, boss weapons with their built-in mod. Mods, relic fragments and "
-                     "skills can't be added here — the game needs extra data for them."),
+    "catalog_note": ("Оружие добавляется на +0, у оружия боссов — сразу со встроенным модом. Фрагменты реликвий и "
+                     "навыки отсюда не добавляются — игре нужны для них дополнительные данные.",
+                     "Weapons are added at +0, boss weapons with their built-in mod. Relic fragments and skills "
+                     "can't be added here — the game needs extra data for them."),
     "itype_ring": ("Кольцо", "Ring"), "itype_amulet": ("Амулет", "Amulet"), "itype_armor": ("Броня", "Armor"),
     "itype_relic": ("Реликвия", "Relic"), "itype_engram": ("Энграмма", "Engram"),
     "itype_consumable": ("Расходник", "Consumable"), "itype_concoction": ("Настойка", "Concoction"),

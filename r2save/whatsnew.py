@@ -15,6 +15,7 @@ NOTES = {
             "Правая кнопка мыши: меню во всех таблицах и в «Коллекции» — уровень, максимум, «Где взять», копирование.",
             "Добавление пачкой: выбери несколько предметов (Ctrl/Shift+клик, Ctrl+A) во «Всех предметах» или "
             "«Коллекции», либо нажми «Добавить все недостающие». Ctrl+Z отменяет всё сразу.",
+            "Можно добавлять моды оружия: все 36 есть во «Всех предметах» и в «Коллекции».",
             "Кнопка «Сохранить» загорается, только когда есть несохранённые изменения.",
             "Зимой, с декабря по февраль, включается зимняя тема со снегом. Отключить её можно в окне «?».",
         ],
@@ -27,6 +28,7 @@ NOTES = {
             "Right-click menus in every table and in the Collection: level, upgrade to max, where to get it, copy.",
             "Add many items at once: select several (Ctrl/Shift+click, Ctrl+A) in All items or Collection, or press "
             "\"Add all missing\". Ctrl+Z undoes all of it.",
+            "Weapon mods can be added: all 36 are in All items and in the Collection.",
             "The Save button lights up only when there are unsaved changes.",
             "A winter theme with snow from December to February; switch it off in the ? window.",
         ],
