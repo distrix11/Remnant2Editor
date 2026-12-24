@@ -1,6 +1,6 @@
 """Windows for sharing builds: "My build" (copy) and "Open a build" (paste, compare, add what is missing)."""
 from .common import *  # noqa: F401,F403
-from .. import build
+from .. import build, loadout
 
 
 class BuildMixin:
@@ -61,6 +61,7 @@ class BuildMixin:
 
         def refresh():
             b = now["build"]
+            wear_btn.state(["!disabled" if b is not None and b.items else "disabled"])
             if b is None:
                 return add_btn.state(["disabled"])
             rows = now["rows"] = build.compare(b, self.char)
@@ -93,6 +94,25 @@ class BuildMixin:
             self.add_many(missing(), parent=win)
             refresh()
 
+        def wear():
+            b = now["build"]
+            if not messagebox.askyesno(TITLE, t("build_wear_ask"), parent=win):
+                return
+            res = self._edit(self.pd, t("build_worn", b.name or t("build_open")), lambda: loadout.wear(b, self.char))
+            if res is None:
+                return
+            n, left = res
+            if not n:
+                self.undo_last()                            # nothing changed: leave no entry behind
+            text = t("build_wear_done", n) if n else t("build_wear_same" if not left else "build_wear_none")
+            if left:
+                text += "\n\n" + t("build_wear_left") + "\n" + "\n".join("• %s: %s" % (
+                    db().item_name(p.entry) if p.entry else p.id, t("build_left_" + why)) for p, why in left[:14])
+                if len(left) > 14:
+                    text += "\n…"
+            refresh()
+            messagebox.showinfo(TITLE, text, parent=win)
+
         def where(_e=None):
             sel = tbl.selected()
             e = now["rows"][int(sel)].entry if sel is not None else None
@@ -101,6 +121,8 @@ class BuildMixin:
         ttk.Button(bar, text=t("build_paste"), style="Accent.TButton", command=paste).pack(side="left")
         add_btn = ttk.Button(bar, text=t("build_add", 0), command=add)
         add_btn.pack(side="left", padx=6)
+        wear_btn = ttk.Button(bar, text=t("build_wear"), command=wear)
+        wear_btn.pack(side="left")
         ttk.Button(bar, text=t("close"), command=win.destroy).pack(side="right")
         tbl.tv.bind("<Double-1>", where)
         tbl.on_menu(lambda: [(t("menu_where"), where,

@@ -310,6 +310,74 @@ class Loadout:
         props.insert(props.index(level) if level is not None else len(props), mods)
 
 
+MISSING, NOT_USED, NO_PLACE = "missing", "arch", "place"
+
+
+def wear(build, char):
+    """Wear everything of a build the character owns. Traits stay as they are, and so do slots the build leaves out.
+    Returns (number of changes, [(Part, why it was left out)])."""
+    lo, left, n = Loadout(char), [], 0
+
+    def owned(part):
+        e = part.entry
+        path = ((e or {}).get("ProfileId") or "?").lower()
+        return max((i for i in lo.items if (i.path or "").lower() == path), key=lambda i: i.level or 0, default=None)
+
+    def same(a, b):
+        return a is not None and a.id == b.id
+    for slot in (21, 22):                                   # in this order: the first may move the second one over
+        part = build.items.get(slot)
+        item = owned(part) if part else None
+        if part is None or same(lo.worn.get(slot), item or part):
+            continue
+        if item is None:
+            left.append((part, MISSING))
+            continue
+        try:
+            lo.set_archetype(slot, item)
+            n += 1
+        except NoSkillError:
+            left.append((part, NOT_USED))
+        except ValueError:
+            left.append((part, NO_PLACE))
+    for slot in SLOT_KEYS:
+        part = build.items.get(slot)
+        if part is None or slot in SKILL_OF:
+            continue
+        item = owned(part)
+        fits = lo.skill_fits(slot) if slot in SKILL_OF.values() else lo.fits(slot)
+        if item is None:
+            left += [(p, MISSING) for p in [part] + part.parts]
+            continue
+        if not any(i.id == item.id for i in fits):          # a skill whose archetype could not be set
+            left.append((part, NO_PLACE))
+            continue
+        if not same(lo.worn.get(slot), item):
+            lo.set_skill(slot, item) if slot in SKILL_OF.values() else lo.equip(slot, item)
+            n += 1
+        taken = set()
+        for p in part.parts:
+            if (p.entry or {}).get("Type") == "prism":      # tied to the relic, never changed here
+                now = next((s.entry for s in lo.subs(lo.worn[slot]) if s.type == "prism"), None)
+                if now is None or now["Id"] != p.entry["Id"]:
+                    left.append((p, NO_PLACE))
+                continue
+            sub_item = owned(p)
+            if sub_item is None:
+                left.append((p, MISSING))
+                continue
+            place = next((s for s in lo.subs(lo.worn[slot]) if s.n not in taken
+                          and any(i.id == sub_item.id for i in lo.sub_fits(s))), None)
+            if place is None:
+                left.append((p, NO_PLACE))
+                continue
+            taken.add(place.n)
+            if not same(place.item, sub_item):
+                lo.attach(place, sub_item)
+                n += 1
+    return n, left
+
+
 def problems(char):
     """Broken links between items and what is attached to them, and slots worn twice (for the tests)."""
     lo, out = Loadout(char), []

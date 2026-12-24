@@ -93,4 +93,33 @@ end = state(c2)
 diff = [(k, start[n][k], end[n].get(k)) for n in (0, 1) for k in start[n] if start[n][k] != end[n].get(k)]
 assert all(c2._p(k) == names[k] for k in names), "archetype paths"
 assert not diff and end == start, "not the same after putting everything back: %s" % diff
+from r2save.build import Build, Part, capture, parse  # noqa: E402
+from r2save.loadout import wear  # noqa: E402
+want = capture(c2)
+assert wear(want, c2) == (0, []), "a build that is on already changes nothing"
+hist = [want]
+for _ in range(12):                                           # mix the gear up, then put on earlier builds by their code
+    lo = Loadout(c2)
+    for slot in EDITABLE:
+        lo.equip(slot, rnd.choice(lo.fits(slot)))
+    for slot in (0, 1, 3, 10):
+        for s in lo.subs(lo.worn[slot]):
+            if not s.fixed:
+                lo.attach(s, rnd.choice(lo.sub_fits(s)))
+    for slot in (21, 22):
+        try:
+            lo.set_archetype(slot, rnd.choice(lo.fits(slot)))
+        except NoSkillError:
+            pass
+    hist.append(capture(c2))
+    target = parse(rnd.choice(hist).code())
+    n, left = wear(target, c2)
+    assert not left and problems(c2) == [], (left, problems(c2))
+    got = capture(c2)
+    for slot, p in target.items.items():
+        q = got.items[slot]
+        assert q.id == p.id and {x.id for x in p.parts} <= {x.id for x in q.parts}, (slot, p.id, q.id)
+odd = Build({12: Part("Ring_FromTheFuture"), 13: Part(want.items[12].id), 14: Part(want.items[12].id)})
+n, left = wear(odd, c2)                                        # unknown ring, and one ring asked for twice
+assert [(p.id, w) for p, w in left] == [("Ring_FromTheFuture", "missing")] and problems(c2) == []
 print("loadout OK")
