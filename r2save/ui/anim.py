@@ -6,6 +6,7 @@ All of it can be switched off in the ? window ("animations": false in settings.j
 as before.
 """
 import math
+import sys
 import time
 import tkinter as tk
 from tkinter import ttk
@@ -36,9 +37,60 @@ def ease_in_out(p):
     return p * p * (3 - 2 * p)
 
 
+class _Clock:
+    """Runs the steps of all animations once per screen refresh.
+
+    after() on Windows cannot do better than about 64 calls a second at uneven intervals, which looks jerky on a
+    120-360 Hz screen. While something moves, this waits for the next refresh (DwmFlush) instead; nothing runs
+    between animations."""
+
+    def __init__(self):
+        self.jobs, self.running = [], False
+        self.flush = None
+        if sys.platform == "win32":
+            try:
+                import ctypes
+                self.flush = ctypes.windll.dwmapi.DwmFlush
+            except (OSError, AttributeError):
+                pass
+
+    def next(self, widget, step):
+        """Call step() at the next frame."""
+        self.jobs.append(step)
+        if not self.running:
+            self.running = True
+            self._arm(widget)
+
+    def _arm(self, widget):
+        root = widget._root()           # widgets come and go, the main window stays
+        root.after(1 if self.flush else FRAME_MS, self._frame, root)
+
+    def _frame(self, root):
+        start = time.perf_counter()
+        jobs, self.jobs = self.jobs, []
+        try:
+            for step in jobs:
+                try:
+                    step()
+                except tk.TclError:     # its widget is gone
+                    pass
+            root.update_idletasks()     # draw now, before the refresh
+        finally:
+            self.running = bool(self.jobs)
+            if self.running:
+                root.after(0 if self.flush else FRAME_MS, self._frame, root)
+        if self.running and self.flush:
+            if self.flush() != 0 or time.perf_counter() - start < 0.001:
+                time.sleep(0.002)       # no desktop composition to wait for: do not spin
+
+
+_clock = _Clock()
+
+
 def animate(widget, ms, step, done=None):
-    """Call step(eased progress 0..1) every frame for `ms` milliseconds, then done()."""
-    start = time.perf_counter()
+    """Call step(eased progress 0..1) every frame for `ms` milliseconds, then done(). A late frame (the click also
+    made the page redraw) delays the animation instead of making it jump."""
+    state = [time.perf_counter(), 0.0]        # last frame, time spent moving
 
     def tick():
         try:
@@ -46,10 +98,13 @@ def animate(widget, ms, step, done=None):
                 return
         except tk.TclError:
             return
-        p = (time.perf_counter() - start) * 1000.0 / ms
+        now = time.perf_counter()
+        state[1] += min(now - state[0], 0.020)
+        state[0] = now
+        p = state[1] * 1000.0 / ms
         step(ease_out(p))
         if p < 1:
-            widget.after(FRAME_MS, tick)
+            _clock.next(widget, tick)
         elif done is not None:
             done()
     tick()
@@ -153,7 +208,7 @@ def flash(w, ms=FLASH_MS):
             if i != last[0]:
                 last[0] = i
                 _set_frame(w, i)
-            w.after(FRAME_MS, tick)
+            _clock.next(w, tick)
         except tk.TclError:             # the click closed the window or rebuilt the interface
             pass
     tick()
@@ -413,24 +468,31 @@ class TabMotion:
         self.strip.coords(self.line, round(x0), 0, max(round(x0) + 2, round(x1)), 2)
 
     def _glide(self, to):
-        """Move the underline to `to` from where it is now (also in the middle of another glide). While the new
-        page is being drawn some frames come late: the glide then goes on from where it was instead of jumping."""
+        """Move the underline to `to` from where it is now (also in the middle of another glide). It sets off once
+        the new page is drawn (three quick frames in a row, 0.1 s at most), because drawing holds up the frames; if
+        one is late after all, the glide goes on from where it was instead of jumping."""
         self._job += 1
         job, frm = self._job, self._x
-        state = [time.perf_counter(), 0.0]        # last frame, time spent moving
+        begin = time.perf_counter()
+        state = [begin, 0.0]                      # last frame, time spent moving
+        quick = [0]
 
         def tick():
             if job != self._job:
                 return
             now = time.perf_counter()
-            state[1] += min(now - state[0], 0.020)
-            state[0] = now
+            dt, state[0] = now - state[0], now
+            if quick[0] < 3 and now - begin < 0.1:
+                quick[0] = quick[0] + 1 if dt < 0.018 else 0
+                _clock.next(self.strip, tick)
+                return
+            state[1] += min(dt, 0.020)
             p = state[1] * 1000.0 / self.GLIDE_MS
             q = ease_in_out(p)
             try:
                 self._show(frm[0] + (to[0] - frm[0]) * q, frm[1] + (to[1] - frm[1]) * q)
                 if p < 1:
-                    self.strip.after(FRAME_MS, tick)
+                    _clock.next(self.strip, tick)
             except tk.TclError:             # the interface was rebuilt
                 pass
         tick()
