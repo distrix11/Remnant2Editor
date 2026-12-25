@@ -141,8 +141,8 @@ class Loadout:
         return self.skills(arch_of(engram.path)) if engram is not None else []
 
     def ready(self, archetype):
-        """Can be put on: level 1 or more and a skill unlocked. With a level 0 archetype the game accepted the save
-        but took a trait point away (seen on a real character), so those have to be started in the game."""
+        """Can be put on: level 1 or more and a skill unlocked. One that was never started has nothing to put into the
+        skill slot, so it has to be started in the game."""
         entry = self._trait_of(archetype)
         return entry is not None and entry["Level"].value >= 1 and bool(self.skills(archetype))
 

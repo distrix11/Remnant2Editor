@@ -5,6 +5,38 @@ lists of lines.
 """
 
 NOTES = {
+    "1.10.0": (
+        [
+            "Вкладка «Трейты» теперь с карточками и иконками: уровень меняется кнопками «−» и «+» или кликом по точкам. "
+            "Прежний список тоже остался.",
+            "Золотые точки — бесплатные уровни от архетипа. Редактор учитывает их и не даёт вложить очки, которые игра "
+            "всё равно вернёт.",
+            "«Сбросить все» возвращает все потраченные очки трейтов.",
+            "«Мои сборки…» на вкладке Loadout: сохрани экипировку и трейты под своим именем и надень их снова в пару "
+            "кликов. Чужую сборку из кода тоже можно сохранить.",
+            "«Вернуть» (Ctrl+Y) повторяет отменённое изменение.",
+            "«Все на 10»: опыт для 10 уровня сразу всем архетипам. Уровень игра поднимает, когда наденешь архетип и "
+            "убьёшь врага.",
+            "Поиск и фильтр в «Анализе мира», масштаб на карте телепорта.",
+            "Исправлено: улучшение надетого мутатора или вставленного фрагмента теперь записывается полностью.",
+            "Исправлено: версия 1.9.0 не запускалась на старых версиях Python (3.8).",
+        ],
+        [
+            "The Traits tab now has cards with icons: change a level with − and + or by clicking the dots. The old list "
+            "is still there.",
+            "Gold dots are free levels from your archetype. The editor counts them and does not let you spend points the "
+            "game would only hand back.",
+            "\"Reset all\" gives every spent trait point back.",
+            "\"My builds…\" on the Loadout tab: save your gear and traits under a name and put them on again in a few "
+            "clicks. Someone else's build from a code can be saved too.",
+            "\"Redo\" (Ctrl+Y) brings back an undone change.",
+            "\"Max all (10)\": XP for level 10 for every archetype at once. The game raises the level when you wear the "
+            "archetype and kill an enemy.",
+            "Search and filter in World analysis, zoom on the teleport map.",
+            "Fixed: upgrading a worn mutator or a socketed fragment is now written completely.",
+            "Fixed: version 1.9.0 did not start on old Python versions (3.8).",
+        ],
+    ),
     "1.9.0": (
         [
             "Новая вкладка «Loadout»: персонаж и все его слоты, как на экране персонажа в игре. Клик по слоту "

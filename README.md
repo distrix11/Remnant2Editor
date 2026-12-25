@@ -22,12 +22,12 @@ Pure Python · no dependencies · dark Remnant-style GUI + CLI · English / Ру
 
 | | |
 |---|---|
-| **Character** | Archetype level with a 0–10 slider (the editor sets the XP each level needs; exact XP still possible) and a "max level" button, overview of power level, trait rank and trait points |
-| **Loadout** | The character with every slot around it, laid out like the game's character screen. Click a slot to pick an owned item that fits: weapons, mods, mutators, armor, rings, amulet, relic, fragments, **archetypes and skills**. **Copy build code** turns the gear and traits into a short code to share; **Paste a code…** shows someone's build, what you are missing, and wears it in one click |
+| **Character** | Archetype level with a 0–10 slider (the editor sets the XP each level needs; exact XP still possible), "max level" for one archetype or all of them, overview of power level, trait rank and trait points |
+| **Loadout** | The character with every slot around it, laid out like the game's character screen. Click a slot to pick an owned item that fits: weapons, mods, mutators, armor, rings, amulet, relic, fragments, **archetypes and skills**. **Copy build code** turns the gear and traits into a short code to share; **Paste a code…** shows someone's build, what you are missing, and wears it in one click. **My builds…** keeps builds under your own names |
 | **Resources** | Scrap, Lumenite, Relic Dust, irons, Blood Moon Essence, DLC alloys… Creates missing resources; **Set all** gives every resource one quantity at once |
 | **Inventory** | Searchable list with categories; stack quantity and upgrade level of weapons, mutators and relic fragments — capped at the game's maximum (**+10 for special / boss weapons**, +20 for standard weapons, 10 for mutators, 31 = Mythic for relic fragments), shown as `+7 / 10`; **Upgrade to max…** for the selected items or the whole list at once; **delete** rings, amulets, armor, mutators, consumables and materials (refuses anything equipped, attached to a weapon or bound to the radial menu) |
 | **Quest items** | List the quest items each world keeps in `save_N.sav` (keys, coins…); duplicate Crimson King Coins; add the **Override Pin** (N'Erud) to a world that lacks it |
-| **Traits** | Trait levels with a live budget: points spent vs. available, a warning before you overspend and again on save. **Add trait** unlocks traits you don't have yet (e.g. the co-op trait Leech), with where to get them in game |
+| **Traits** | Every trait as a card with an icon and ten dots (or as a list): change levels with − and +, **Reset all** gives the points back. Shows the free points of your archetype and keeps to the game's limits and your budget. **Add trait** unlocks traits you don't have yet (e.g. the co-op trait Leech), with where to get them in game |
 | **Add item** (Inventory → *All items*) | Catalog of ~880 weapons, mods, relic fragments, rings, amulets, armor, relics, engrams, mutators, consumables and materials by name, with "where to get it in game" |
 | **Teleport** | Pick where the game spawns you on the next load: world stones and checkpoints of the campaign or adventure, with the game's own world stone names (*World stone · Mournful Promenade*) and readable checkpoints (*Checkpoint · end*); search by zone or point. **Map** view: a diagram of the zones joined by their transitions, with clickable stones and checkpoints |
 | **Open world stones** | Activate a world stone (or all stones of a world) so it appears in the in-game travel menu without walking there |
@@ -35,7 +35,7 @@ Pure Python · no dependencies · dark Remnant-style GUI + CLI · English / Ру
 | **World analysis** | Bosses, dungeons, events and item pickups of the current roll, their loot and what you already own; jump straight to the zone, copy the missing items |
 | **Collection** | Everything collectable (784 items: weapons, mods, mutators, rings, amulets, relics, fragments, armor, traits, engrams) against what you own: overall percentage, progress per type or world, tiles or a list; where to get each item and whether the current roll has it; add it or teleport to its zone |
 | **All fields** | Raw editor for any number / bool / string in `profile.sav` and `save_N.sav` |
-| **Safety** | Every file is checked on load: if writing it back unchanged would not give the same bytes (e.g. a game update changed the format) it opens **read-only**. Automatic backups (the newest 20 per file are kept — configurable), a backup browser that shows what is inside each backup and restores it, undo (Ctrl+Z), change list, protection against overwriting progress the game saved in the meantime |
+| **Safety** | Every file is checked on load: if writing it back unchanged would not give the same bytes (e.g. a game update changed the format) it opens **read-only**. Automatic backups (the newest 20 per file are kept — configurable), a backup browser that shows what is inside each backup and restores it, undo and redo (Ctrl+Z / Ctrl+Y), change list, protection against overwriting progress the game saved in the meantime |
 
 <table>
 <tr>
@@ -45,6 +45,14 @@ Pure Python · no dependencies · dark Remnant-style GUI + CLI · English / Ру
 <tr>
 <td align="center">Loadout</td>
 <td align="center">Wearing a build from a code</td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/traits.png" alt="Traits"></td>
+<td><img src="docs/screenshots/my_builds.png" alt="My builds"></td>
+</tr>
+<tr>
+<td align="center">Traits</td>
+<td align="center">My builds</td>
 </tr>
 <tr>
 <td><img src="docs/screenshots/teleport_map.png" alt="Teleport map"></td>
@@ -131,7 +139,7 @@ searched too but untested; **Xbox / Game Pass saves are not supported** (differe
 ### Edit
 
 1. **Close Remnant 2 completely** (not just to the main menu).
-2. Make your changes. Every change can be undone (**Undo**, Ctrl+Z); **Changes (N)** lists them.
+2. Make your changes. Every change can be undone (**Undo**, Ctrl+Z) and brought back (**Redo**, Ctrl+Y); **Changes (N)** lists them.
 3. **Save** (Ctrl+S) — the editor shows the list, backs up the original and writes the file.
 4. Start the game.
 
@@ -224,7 +232,7 @@ python -m venv .venv
 
 | Feature | Tested |
 |---|---|
-| Archetype XP (0 → level 10), level slider | ✅ |
+| Archetype XP (0 → level 10), level slider, *Max all (10)* | ✅ worn archetypes reached level 10 with the first kill and got their missing skills |
 | Resource amounts, creating a missing resource from scratch | ✅ |
 | Weapon upgrade level (power / item level recalculated by the game), also many at once (*Upgrade to max…*) | ✅ |
 | Teleport to world stones and checkpoints you have discovered | ✅ |
@@ -240,9 +248,11 @@ python -m venv .venv
 | Adding weapon mods | ✅ a mod was added, put on a weapon and used in game |
 | Adding relic fragments | ✅ *Critical Damage* was added, showed as Regal at level 21 and as Mythic (+10%) at level 31, and was socketed |
 | Changing gear on the Loadout tab | ✅ weapons in all three slots, a mod (*Soulbinder*) and a mutator (*Kill Switch*), an amulet, rings, relic fragments and the relic itself (*Tormented Heart*, the fragments and the prism moved over) were changed, worked and were kept by the game |
-| Changing archetypes and skills | ✅ *Hunter* → *Challenger* (level 8): the game accepted it and added the right perks itself. ❌ a **level 0** archetype cost one trait point, so the editor does not allow those |
+| Changing archetypes and skills | ✅ *Hunter* → *Challenger* (level 8): the game accepted it and added the right perks itself. Archetypes at **level 0** have to be started in the game first |
 | Wearing a build from a code | ✅ the earlier gear was put back by its code |
-| Trait levels | ✅ changed and checked in game |
+| Wearing a build from *My builds* | ✅ weapons, armor, rings, the amulet and all trait levels came back as saved |
+| Trait levels | ✅ changed on the cards and in the list; *Reset all* gave all 85 points back; the limits matched for Gunslinger and Medic (the free points of the other archetypes come from the wiki) |
+| Upgrading a mutator that is on a weapon | ✅ *Kill Switch* went from +0 to +5 |
 | Adding (unlocking) a trait | ✅ Leech was added, showed up in the trait menu and stayed after the game saved (archetype traits not tried) |
 | Deleting items | ✅ a ring was deleted and the game loaded normally (other item types not tried) |
 
@@ -250,7 +260,8 @@ python -m venv .venv
 
 - **Skills can't be added**; the catalog does not offer them. An archetype without an unlocked skill, or at level 0, can't be
   put on in the editor either: start it in the game first.
-- **Build codes** do not carry prism bonuses, and wearing a build changes neither traits nor item levels.
+- **Build codes** do not carry prism bonuses, and wearing a build never changes item levels. Traits change only from *My builds*, with
+  *Set the traits too* ticked.
 - **Upgrade level above the maximum** is refused (+20 standard, +10 special / boss weapons and mutators). Special
   weapons are recognised by the game's `Special` folder, their boss material or a short list checked against the
   Fextralife weapon list; the raw *All fields* editor is not limited.
@@ -327,6 +338,7 @@ r2save/analyzer.py       what is in a rolled world and what is already owned
 r2save/collection.py     every collectable item vs. what is owned, and where the current rolls have it
 r2save/loadout.py        worn items, attached mods and fragments, archetypes: reading and changing them
 r2save/build.py          build codes (treated as untrusted text)   r2save/figure.py   the archetype figures
+r2save/mybuilds.py       the player's saved builds (builds.json)
 r2save/itemdb.py         item / event database and localized names
 r2save/doc.py            open file + undo history + on-disk change detection
 r2save/storage.py        save discovery, backups, restore, verified atomic writes
@@ -334,7 +346,7 @@ r2save/ui/app.py         GUI window: files, undo, save, refresh
 r2save/ui/tab_*.py       one module per tab (character, resources, inventory, traits, add, teleport, …)
 r2save/ui/dialogs.py     changes, backups, about, what's new   r2save/ui/common.py   shared widgets
 r2save/ui/anim.py        startup splash, tab transitions (can be switched off)
-r2save/ui/tp_map.py      schematic zone map of the Teleport tab
+r2save/ui/tp_map.py      schematic zone map of the Teleport tab   r2save/ui/trait_board.py   the trait cards
 r2save/theme.py          theme, fonts, icons, dialogs   r2save/gui.py         compatibility entry point
 r2save/i18n.py           RU / EN strings      r2save/settings.py  settings.json (language, window, backups to keep)
 r2save/whatsnew.py       "What's new" notes shown once after an update (add an entry for every release)
@@ -368,6 +380,30 @@ on Windows, zips it, builds the script package (`tools/make_script_package.py`, 
 with this changelog as notes.
 
 ## Changelog
+
+**1.10.0**
+- **Traits tab with cards**: an icon for every trait, ten dots, **−** and **+**, *Unlock* for the ones you don't have
+  yet, *Reset all*, search. *List* switches back to the table. Levels are limited the way the game does it: the
+  primary archetype puts 5 free points into the base traits (gold dots), a trait stops at 10 together with them, and
+  the trait of a worn archetype gets its level from the archetype.
+- **My builds** (Loadout tab): keep the gear and traits under a name, see what the character has of each build, and
+  put one on as a single undoable change, traits included if you like. Builds from a code can be kept too. They are
+  stored in `%APPDATA%\Remnant2SaveEditor\builds.json`, shared by all characters.
+- **Redo** (Ctrl+Y or Ctrl+Shift+Z). Also new: Ctrl+O opens a file, Ctrl+1 to 9 switch tabs.
+- **Max all (10)** on the Character tab sets the XP of every archetype. The game recalculates the level only for the
+  archetypes you wear, once you kill an enemy; the hints say so now.
+- World analysis: search, filter by kind, trait books are listed too. Teleport map: zoom and *Center*. Tables show the
+  sort direction, search fields have a clear button.
+- Closing with unsaved changes offers *Save*, *Don't save* and *Cancel*. Without a save file the editor shows a start
+  screen instead of empty tabs.
+- **Fixed: 1.9.0 did not start with Python 3.8** (Tk 8.6.9): the click animation used something that version does not have.
+- **Fixed:** upgrading a mutator or fragment that is in use changed its own level but not the copy of it kept in the
+  weapon or relic.
+- Fixed: skills on the Loadout tab reacted to the mouse far away from their icon.
+- Reading damaged files is stricter, settings are written atomically, and the Game Pass process is recognised as a
+  running game (Game Pass saves are still not supported).
+- Correction: a level 0 archetype does not cost a trait point, as the notes of 1.9.0 said. The game only handed back a
+  point that did not fit next to the free ones. Such archetypes still have to be started in the game first.
 
 **1.9.0**
 - **Loadout tab**: the character with every slot around it, arranged like the game's character screen. Click a slot to
