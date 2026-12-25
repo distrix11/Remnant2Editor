@@ -168,7 +168,10 @@ def menu(parent):
                    disabledforeground=DIM, bd=0, activeborderwidth=0, relief="flat", font=FONT_M)
 
 
-FLASH = ("user1", "user2", "user3", "user4", "user5", "user6")      # frames of the click flash, brightest first
+# Frames of the click flash, brightest first, each a combination of three states: Tk 8.6.9 (Python 3.8 and 3.9) has
+# only user1 to user3 and refuses to build a style that names user4.
+FLASH = tuple(tuple(("" if n >> bit & 1 else "!") + "user%d" % (bit + 1) for bit in range(3)) for n in range(1, 7))
+NO_FLASH = ("!user1", "!user2", "!user3")
 
 
 def mix(c1, c2, p):
@@ -199,7 +202,7 @@ def _rounded_elements(root, s):
     def flash(fill, border, to_fill, to_border, **size):
         """The click flash as state images: from (fill, border) to the colours the widget settles on. ui/anim.py
         steps a clicked widget through the FLASH states; without animations they are never set."""
-        return [(st, box(mix(fill, to_fill, i / 6.0), mix(border, to_border, i / 6.0), **size))
+        return [st + (box(mix(fill, to_fill, i / 6.0), mix(border, to_border, i / 6.0), **size),)
                 for i, st in enumerate(FLASH)]
 
     def element(name, default, *states, **kw):
@@ -271,9 +274,9 @@ def _rounded_elements(root, s):
     grow = {"Checkbutton": (0.2, 0.4, 0.6, 0.8, 1, 1), "Radiobutton": (0.3, 0.8, 1.2, 1.45, 1.3, 1.1)}
     for kind, make in (("Checkbutton", check), ("Radiobutton", radio)):
         el = pre + kind.lower()
-        lit = [("selected", st, make(mix(RED_GLOW, RED_HI, i / 6.0), RED_GLOW, grow[kind][i]))
+        lit = [("selected",) + st + (make(mix(RED_GLOW, RED_HI, i / 6.0), RED_GLOW, grow[kind][i]),)
                for i, st in enumerate(FLASH)]
-        lit += [(st, make(mix(RED_DK, RAISED, i / 6.0), mix(RED_HI, MUTED, i / 6.0))) for i, st in enumerate(FLASH)]
+        lit += [st + (make(mix(RED_DK, RAISED, i / 6.0), mix(RED_HI, MUTED, i / 6.0)),) for i, st in enumerate(FLASH)]
         element(el, make(FIELD, DIM), *lit, ("selected", "active", make(RED_HI, RED_GLOW, 1)),
                 ("selected", make(RED, RED_HI, 1)), ("active", make(RAISED, MUTED)), sticky="")
         s.layout("T" + kind, [(kind + ".padding", {"sticky": "nswe", "children": [

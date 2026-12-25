@@ -190,7 +190,7 @@ FLASH_MS = 160           # ttk widgets have only six frames: any longer and the 
 
 def _set_frame(w, i):
     """Show frame `i` of the click flash on a ttk widget (None: none). See theme.FLASH."""
-    w.state(["!" + s for n, s in enumerate(theme.FLASH) if n != i] + ([theme.FLASH[i]] if i is not None else []))
+    w.state(theme.NO_FLASH if i is None else theme.FLASH[i])
 
 
 def flash(w, ms=FLASH_MS):

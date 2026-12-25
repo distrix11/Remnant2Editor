@@ -41,6 +41,7 @@ jobs:
           "Releasing $tag from ${{ github.sha }}"
 
       - name: Tests
+        shell: bash         # stops at the first failing test; PowerShell only reports the last one
         run: |
           python -m compileall -q r2save Remnant2SaveEditor.pyw tools tests
           python tests/core_test.py

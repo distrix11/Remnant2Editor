@@ -28,12 +28,14 @@ jobs:
           python-version: ${{ matrix.python }}
 
       - name: Compile
+        shell: bash
         run: |
           python -m compileall -q r2save Remnant2SaveEditor.pyw tools tests
           python -m r2save --version
           python -c "import r2save.ui.app"
 
       - name: Tests
+        shell: bash         # stops at the first failing test; PowerShell only reports the last one
         run: |
           python tests/core_test.py
           python tests/i18n_test.py

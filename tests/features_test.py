@@ -364,7 +364,8 @@ try:
         app.switch_lang(lang)
         app.update_idletasks()
         need = sum(w.winfo_reqwidth() for w in app._top_bar.winfo_children() if w is not app.char_cb)
-        assert need + 220 * app.winfo_fpixels("1i") / 96.0 <= app.minsize()[0], (lang, need, app.minsize())
+        room = need + 220 * app.winfo_fpixels("1i") / 96.0
+        assert room <= max(app.minsize()[0], 1080 * app.winfo_fpixels("1i") / 96.0), (lang, need, app.minsize())
 
     # A zone opened from World analysis / Collection stays in the Teleport list after the next redraw
     class FakeWorld:

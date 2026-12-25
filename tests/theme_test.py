@@ -14,6 +14,8 @@ tmp = tempfile.mkdtemp()
 settings.PATH = os.path.join(tmp, "settings.json")
 from r2save import theme  # noqa: E402
 
+# Tk 8.6.9 (Python 3.8 and 3.9) knows no user4 to user6: the whole program would not start there
+assert len(theme.FLASH) == 6 and {s.lstrip("!") for f in theme.FLASH for s in f} == {"user1", "user2", "user3"}
 months = [m for m in range(1, 13) if theme.is_winter(datetime.date(2027, m, 15))]
 assert months == [1, 2, 12], months
 settings.set("winter", False)
@@ -36,9 +38,11 @@ for winter in (False, True, False):
               ttk.Scale(f, style="Level.Horizontal.TScale"), ttk.Notebook(f), ttk.Treeview(f, columns=("a",))):
         w.pack()
         for frame in theme.FLASH:           # the frames of the click flash
-            w.state([frame])
+            w.state(frame)
             root.update_idletasks()
-            w.state(["!" + frame])
+            assert [n for n, f2 in enumerate(theme.FLASH) if w.instate(f2)] == [theme.FLASH.index(frame)]
+        w.state(theme.NO_FLASH)
+        assert not any(w.instate(f2) for f2 in theme.FLASH)
     root.update_idletasks()
     f.destroy()
 theme.is_winter = real
