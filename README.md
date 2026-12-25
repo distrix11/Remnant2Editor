@@ -23,6 +23,7 @@ Pure Python · no dependencies · dark Remnant-style GUI + CLI · English / Ру
 | | |
 |---|---|
 | **Character** | Archetype level with a 0–10 slider (the editor sets the XP each level needs; exact XP still possible) and a "max level" button, overview of power level, trait rank and trait points |
+| **Loadout** | The character with every slot around it, laid out like the game's character screen. Click a slot to pick an owned item that fits: weapons, mods, mutators, armor, rings, amulet, relic, fragments, **archetypes and skills**. **Copy build code** turns the gear and traits into a short code to share; **Paste a code…** shows someone's build, what you are missing, and wears it in one click |
 | **Resources** | Scrap, Lumenite, Relic Dust, irons, Blood Moon Essence, DLC alloys… Creates missing resources; **Set all** gives every resource one quantity at once |
 | **Inventory** | Searchable list with categories; stack quantity and upgrade level of weapons, mutators and relic fragments — capped at the game's maximum (**+10 for special / boss weapons**, +20 for standard weapons, 10 for mutators, 31 = Mythic for relic fragments), shown as `+7 / 10`; **Upgrade to max…** for the selected items or the whole list at once; **delete** rings, amulets, armor, mutators, consumables and materials (refuses anything equipped, attached to a weapon or bound to the radial menu) |
 | **Quest items** | List the quest items each world keeps in `save_N.sav` (keys, coins…); duplicate Crimson King Coins; add the **Override Pin** (N'Erud) to a world that lacks it |
@@ -34,9 +35,17 @@ Pure Python · no dependencies · dark Remnant-style GUI + CLI · English / Ру
 | **World analysis** | Bosses, dungeons, events and item pickups of the current roll, their loot and what you already own; jump straight to the zone, copy the missing items |
 | **Collection** | Everything collectable (784 items: weapons, mods, mutators, rings, amulets, relics, fragments, armor, traits, engrams) against what you own: overall percentage, progress per type or world, tiles or a list; where to get each item and whether the current roll has it; add it or teleport to its zone |
 | **All fields** | Raw editor for any number / bool / string in `profile.sav` and `save_N.sav` |
-| **Safety** | Every file is checked on load: if writing it back unchanged would not give the same bytes (e.g. a game update changed the format) it opens **read-only**. Automatic backups (the newest 20 per file are kept — configurable), a backup browser with restore, undo (Ctrl+Z), change list, protection against overwriting progress the game saved in the meantime |
+| **Safety** | Every file is checked on load: if writing it back unchanged would not give the same bytes (e.g. a game update changed the format) it opens **read-only**. Automatic backups (the newest 20 per file are kept — configurable), a backup browser that shows what is inside each backup and restores it, undo (Ctrl+Z), change list, protection against overwriting progress the game saved in the meantime |
 
 <table>
+<tr>
+<td><img src="docs/screenshots/loadout.png" alt="Loadout"></td>
+<td><img src="docs/screenshots/build_code.png" alt="Build code"></td>
+</tr>
+<tr>
+<td align="center">Loadout</td>
+<td align="center">Wearing a build from a code</td>
+</tr>
 <tr>
 <td><img src="docs/screenshots/teleport_map.png" alt="Teleport map"></td>
 <td><img src="docs/screenshots/world_analysis.png" alt="World analysis"></td>
@@ -230,13 +239,18 @@ python -m venv .venv
 | Adding weapons | ✅ a melee weapon (*Royal Broadsword*), a long gun (*Crossbow*) and a boss weapon with its built-in mod (*Enigma* with *Chaos Driver*) were added, equipped and used in game |
 | Adding weapon mods | ✅ a mod was added, put on a weapon and used in game |
 | Adding relic fragments | ✅ *Critical Damage* was added, showed as Regal at level 21 and as Mythic (+10%) at level 31, and was socketed |
+| Changing gear on the Loadout tab | ✅ three weapons, an amulet, a ring and a relic fragment were changed and kept by the game. ⚠️ mods, mutators and the relic were only checked on copies of a save |
+| Changing archetypes and skills | ✅ *Hunter* → *Challenger* (level 8): the game accepted it and added the right perks itself. ❌ a **level 0** archetype cost one trait point, so the editor does not allow those |
+| Wearing a build from a code | ✅ the earlier gear was put back by its code |
 | Trait levels | ✅ changed and checked in game |
 | Adding (unlocking) a trait | ✅ Leech was added, showed up in the trait menu and stayed after the game saved (archetype traits not tried) |
 | Deleting items | ✅ a ring was deleted and the game loaded normally (other item types not tried) |
 
 ### Known risks
 
-- **Skills can't be added**; the catalog does not offer them.
+- **Skills can't be added**; the catalog does not offer them. An archetype without an unlocked skill, or at level 0, can't be
+  put on in the editor either: start it in the game first.
+- **Build codes** do not carry prism bonuses, and wearing a build changes neither traits nor item levels.
 - **Upgrade level above the maximum** is refused (+20 standard, +10 special / boss weapons and mutators). Special
   weapons are recognised by the game's `Special` folder, their boss material or a short list checked against the
   Fextralife weapon list; the raw *All fields* editor is not limited.
@@ -311,6 +325,8 @@ r2save/profile.py        Profile → Character → Item / Archetype / Trait
 r2save/world.py          worlds, zones, spawn points, Blood Moon
 r2save/analyzer.py       what is in a rolled world and what is already owned
 r2save/collection.py     every collectable item vs. what is owned, and where the current rolls have it
+r2save/loadout.py        worn items, attached mods and fragments, archetypes: reading and changing them
+r2save/build.py          build codes (treated as untrusted text)   r2save/figure.py   the archetype figures
 r2save/itemdb.py         item / event database and localized names
 r2save/doc.py            open file + undo history + on-disk change detection
 r2save/storage.py        save discovery, backups, restore, verified atomic writes
@@ -325,7 +341,7 @@ r2save/whatsnew.py       "What's new" notes shown once after an update (add an e
 r2save/cli.py            command line         r2save/__init__.py  version
 r2save/data/             db.json, names.json (+ their licenses)
 r2save/assets/           own icons and emblem, Montserrat font
-tests/                   core_test.py, i18n_test.py, ... (CI, no saves); roundtrip.py, edit_test.py (real saves)
+tests/                   core_test.py, i18n_test.py, ... (CI, no saves); roundtrip.py, edit_test.py, loadout_test.py (real saves)
 tools/make_icons.py      regenerates the icons (needs Pillow)
 tools/make_nexus_preview.py  Nexus header / main image and docs/header.png (needs Pillow)
 ```
@@ -338,6 +354,7 @@ tools/make_nexus_preview.py  Nexus header / main image and docs/header.png (need
 python tests\core_test.py && python tests\i18n_test.py                              :: no saves needed, also run in CI
 python tests\roundtrip.py "<save folder>\profile.sav" "<save folder>\save_0.sav"   :: read-only
 python tests\edit_test.py "<save folder>\profile.sav" "%TEMP%\r2test"               :: edits a copy
+python tests\loadout_test.py "<copy of profile.sav>"                                 :: random gear changes, in memory
 pip install pillow && python tools\make_icons.py                                    :: rebuild icons
 ```
 
@@ -351,6 +368,24 @@ on Windows, zips it, builds the script package (`tools/make_script_package.py`, 
 with this changelog as notes.
 
 ## Changelog
+
+**1.9.0**
+- **Loadout tab**: the character with every slot around it, arranged like the game's character screen. Click a slot to
+  pick an owned item that fits, right-click to take it off. Mods, mutators and fragments are linked from both sides
+  the way the game stores them; fragments and the prism move over when the relic is changed. Built-in mods of boss
+  weapons and the prism are shown only.
+- **Archetypes and skills can be changed.** All places the game keeps an archetype in are written together; the perks
+  of the old one are dropped and the game adds the new ones. Archetypes at level 0 or without an unlocked skill are
+  refused, because the game took a trait point away with a level 0 one.
+- **Build codes**: *Copy build code* puts the gear and traits into a short text (database ids and levels only, no
+  personal data). *Paste a code…* checks it, compares it with the character and wears it as one undoable change; a
+  check box adds the missing items first. Damaged or forged codes are refused.
+- Every archetype has its own **emblem** (also in the item lists) and **figure**; two archetypes show half of each. All
+  drawn for the editor (`r2save/icons.py`, `r2save/figure.py`), no game art.
+- **Click animations** for buttons, check boxes, cards, tiles, table rows and tabs, paced by the refresh rate of the
+  screen. The *Animations* switch in the **?** window turns them off.
+- Tabs and lists open faster: buttons and cards are drawn from one large image instead of many small ones.
+- **Backups** shows what is inside each backup: archetypes and trait points, or the active world.
 
 **1.8.0**
 - **Weapon mods can be added**: all 36 are in *All items* and the Collection, stored like the game stores a mod

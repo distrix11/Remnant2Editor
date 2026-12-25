@@ -5,6 +5,36 @@ lists of lines.
 """
 
 NOTES = {
+    "1.9.0": (
+        [
+            "Новая вкладка «Loadout»: персонаж и все его слоты, как на экране персонажа в игре. Клик по слоту "
+            "показывает подходящие предметы из инвентаря, правый клик снимает.",
+            "Можно менять оружие, моды, мутаторы, броню, кольца, амулет, реликвию и её фрагменты.",
+            "Можно менять архетипы и навыки. Архетип сначала нужно начать в самой игре: хотя бы 1 уровень и один "
+            "открытый навык.",
+            "У каждого архетипа своя эмблема и своя фигура. Если надето два, видно половину каждого.",
+            "Коды сборок: «Скопировать код сборки» и отправь его кому угодно. В нём только предметы, их уровни и "
+            "трейты.",
+            "Чужой код можно вставить, посмотреть, чего не хватает, и надеть всю сборку одной кнопкой. Ctrl+Z отменяет "
+            "всё сразу.",
+            "Кнопки, плитки, карточки и вкладки плавно отвечают на клики. Отключается в окне «?».",
+            "В окне «Бэкапы…» видно, что внутри каждого бэкапа: архетипы и очки трейтов или мир.",
+        ],
+        [
+            "New Loadout tab: the character and every slot, like the character screen in the game. Click a slot to "
+            "see the items you own that fit, right-click to take one off.",
+            "Weapons, mods, mutators, armor, rings, the amulet, the relic and its fragments can be changed.",
+            "Archetypes and skills can be changed. An archetype has to be started in the game first: level 1 or more "
+            "and one skill unlocked.",
+            "Every archetype has its own emblem and figure. With two archetypes you see half of each.",
+            "Build codes: press \"Copy build code\" and send it to anyone. It holds only items, their levels and "
+            "traits.",
+            "Paste someone's code, see what you are missing, and wear the whole build with one button. Ctrl+Z undoes "
+            "all of it.",
+            "Buttons, tiles, cards and tabs answer clicks smoothly. Can be turned off in the ? window.",
+            "The Backups window shows what is inside each backup: archetypes and trait points, or the world.",
+        ],
+    ),
     "1.8.0": (
         [
             "Обновлённый дизайн: мягче цвета, скруглённые кнопки и карточки, ровные таблицы. Во вкладке «Персонаж» — "
