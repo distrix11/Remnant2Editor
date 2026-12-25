@@ -239,7 +239,7 @@ python -m venv .venv
 | Adding weapons | ✅ a melee weapon (*Royal Broadsword*), a long gun (*Crossbow*) and a boss weapon with its built-in mod (*Enigma* with *Chaos Driver*) were added, equipped and used in game |
 | Adding weapon mods | ✅ a mod was added, put on a weapon and used in game |
 | Adding relic fragments | ✅ *Critical Damage* was added, showed as Regal at level 21 and as Mythic (+10%) at level 31, and was socketed |
-| Changing gear on the Loadout tab | ✅ three weapons, an amulet, a ring and a relic fragment were changed and kept by the game. ⚠️ mods, mutators and the relic were only checked on copies of a save |
+| Changing gear on the Loadout tab | ✅ weapons in all three slots, a mod (*Soulbinder*) and a mutator (*Kill Switch*), an amulet, rings and a relic fragment were changed, worked and were kept by the game. ⚠️ changing the relic itself was only checked on copies of a save |
 | Changing archetypes and skills | ✅ *Hunter* → *Challenger* (level 8): the game accepted it and added the right perks itself. ❌ a **level 0** archetype cost one trait point, so the editor does not allow those |
 | Wearing a build from a code | ✅ the earlier gear was put back by its code |
 | Trait levels | ✅ changed and checked in game |
