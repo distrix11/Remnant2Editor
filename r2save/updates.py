@@ -1,5 +1,6 @@
 """Update check: one HTTPS request to the GitHub releases API, at most once a day. It only *tells* you about a newer
-release (and opens the releases page on request): it never downloads or replaces anything.
+release (and opens the releases page on request). Installing one, in the .exe build only and only when the user presses
+the button, is up to selfupdate.py.
 
 Sent to GitHub: a normal HTTPS GET (your IP address and the user agent "Remnant2SaveEditor/<version>"), nothing else.
 Switch it off in the About window (settings.json: "check_updates": false).
