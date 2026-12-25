@@ -14,14 +14,15 @@ class ResourcesTab:
         self.cur_all_btn = ttk.Button(b, text=t("res_all_btn"), command=self.cur_set_all)
         self.cur_all_btn.pack(side="left", padx=(6, 0))
         ttk.Label(f, style="Muted.TLabel", text=t("res_note")).pack(anchor="w", pady=(8, 0))
-        self.cur_t.tv.bind("<Double-1>", lambda e: self.cur_edit())
+        self.cur_t.on_activate(self.cur_edit)
         self.cur_t.on_menu(lambda: [(t("edit"), self.cur_edit)])
 
     def fill_currency(self):
         self.cur_t.clear()
+        fmt = lambda v: "{:,}".format(v).replace(",", " ")
         for i, (n, p) in enumerate(CURRENCIES):
             it = self.char.find_item(p)
-            self.cur_t.add(i, (self._currency_name(n, p), it.quantity if it else "—"))
+            self.cur_t.add(i, (self._currency_name(n, p), fmt(it.quantity) if it and it.quantity is not None else "—"))
 
     def _currency_name(self, n, p):
         name = db().name_for_path(p) or n
@@ -36,10 +37,14 @@ class ResourcesTab:
         name, path = CURRENCIES[int(sel)]
         name = self._currency_name(name, path)
         it = self.char.find_item(path)
+        if it is None and "/World_DLC" in path and not getattr(self, "_dlc_ok", False):
+            if not messagebox.askyesno(TITLE, t("dlc_confirm", name, world_label("World_DLC3"))):
+                return
+            self._dlc_ok = True
         old = it.quantity if it else 0
         hi = 10 if "CorruptedShard" in path else 999999
         v = _ask_int(self, name, t("new_qty"), old or 1, 1, hi)
-        if v is None:
+        if v is None or (it is not None and v == old):
             return
         ch = self.char
         self._edit(self.pd, "%s: %s → %d" % (name, old if it else t("none"), v), lambda: ch.set_currency(path, v))
@@ -55,10 +60,15 @@ class ResourcesTab:
         ch = self.char
         plan = []
         for name, path in CURRENCIES:
-            have = ch.find_item(path) is not None
-            if not have and "/World_DLC" in path:
+            it = ch.find_item(path)
+            if it is None and "/World_DLC" in path:
                 continue
-            plan.append((path, min(v, 10) if "CorruptedShard" in path else v))
+            target = min(v, 10) if "CorruptedShard" in path else v
+            if it is not None and it.quantity == target:
+                continue
+            plan.append((path, target))
+        if not plan:
+            return
         if not messagebox.askyesno(TITLE, t("res_all_confirm", len(plan), v)):
             return
 

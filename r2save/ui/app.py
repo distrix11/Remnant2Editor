@@ -50,6 +50,7 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
         self.pd = None           # Doc: profile.sav
         self.wd = None           # Doc: save_N.sav
         self.log = []            # [(doc, description)] in order, for undo / change list
+        self.redo_log = []       # [(doc, description)] for redo
         self.prof = None
         self.ws = None
         self.char = None
@@ -61,9 +62,13 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
         self._tp_rows = []
         self._tp_world = None
         self._tp_focus_zone = None
+        self._tp_kept = None     # (world slot, zone id) of the last jump: listed even if never visited
         self._an_world = None
         self._an_rows = {}
         self._cat_rows = []
+        self._stale = set()
+        self._lang_popup = None
+        self._pending_zoomed = False
         self._last_focus_check = 0.0
         theme.apply(self)
         emblem = theme.image("emblem_64")
@@ -79,7 +84,7 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
         self._game_thread = None
         anim.install_clicks(self)
         self._build()
-        self._place_window()
+        self._place_window(defer_zoom=(sp is not None))
         self.protocol("WM_DELETE_WINDOW", self.on_close)
         self.bind("<FocusIn>", self._on_focus, add="+")
         # main window only (not dialogs); keycode makes Ctrl+Z / Ctrl+S work with a Cyrillic keyboard layout too
@@ -101,6 +106,8 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
         """Everything that runs once the main window is visible."""
         if path:
             self.after(50, lambda: self.load(path))
+        else:
+            self._apply_empty()
         self.after(80, self._restore_tab)
         self.after(700, self._maybe_whats_new)
         self.after(500, self._game_tick)
@@ -111,6 +118,12 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
     def _reveal(self, path):
         """Splash done: show the main window with a short fade-in."""
         self.deiconify()
+        if self._pending_zoomed:
+            self._pending_zoomed = False
+            try:
+                self.state("zoomed")
+            except tk.TclError:
+                pass
         theme.dark_titlebar(self)
         anim.fade_in(self)
         self.after(30, self.tab_motion.snap)
@@ -142,14 +155,14 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
 
     # --- window size, tab and worlds remembered in settings.json ---------------------------------------------------
 
-    def _place_window(self):
+    def _place_window(self, defer_zoom=False):
         """Last window size/position if it still fits a screen, else a default scaled for the display (125 % / 150 %
         scaling makes the text bigger, so the 100 % size would cut off tabs and notes)."""
         self.update_idletasks()
         scale = max(1.0, self.winfo_fpixels("1i") / 96.0)
         sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
         req_w, req_h = self.winfo_reqwidth(), self.winfo_reqheight()
-        self.minsize(min(int(1080 * scale), sw), min(int(560 * scale), sh))
+        self.minsize(min(int(1080 * scale), max(640, sw - 40)), min(int(560 * scale), max(420, sh - 80)))
         w = min(max(int(1180 * scale), req_w), sw - 40)
         h = min(max(int(760 * scale), req_h), sh - 80)
         geo = "%dx%d" % (w, h)
@@ -158,10 +171,13 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
             geo = saved
         self.geometry(geo)
         if settings.get("window_zoomed"):
-            try:
-                self.state("zoomed")
-            except tk.TclError:
-                pass
+            if defer_zoom:
+                self._pending_zoomed = True
+            else:
+                try:
+                    self.state("zoomed")
+                except tk.TclError:
+                    pass
 
     def _save_ui_state(self):
         try:
@@ -216,17 +232,53 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
     def _on_ctrl_key(self, e):
         k = (e.keysym or "").lower()
         if sys.platform == "win32":     # Windows virtual-key codes do not depend on the layout
-            k = {90: "z", 83: "s", 70: "f"}.get(e.keycode, k)
+            k = {90: "z", 89: "y", 83: "s", 70: "f", 79: "o"}.get(e.keycode, k)
+            if 49 <= e.keycode <= 57:
+                k = chr(e.keycode)
+        in_text = self._typing()
+        shift = bool(e.state & 0x1)
         if k == "z":
-            self.undo_last()
+            if in_text:
+                return None
+            if shift:
+                self.redo_last()
+            else:
+                self.undo_last()
+            return "break"
+        if k == "y":
+            if in_text:
+                return None
+            self.redo_last()
             return "break"
         if k == "s":
             self.save()
             return "break"
+        if k == "o":
+            self.open_dialog()
+            return "break"
         if k == "f":
             self.focus_search()
             return "break"
+        if k in "123456789" and not in_text:
+            idx = int(k) - 1
+            if idx < len(self.nb.tabs()):
+                try:
+                    if str(self.nb.tab(idx, "state")) == "normal":
+                        self.nb.select(idx)
+                except tk.TclError:
+                    pass
+                return "break"
         return None
+
+    def _typing(self):
+        """The cursor is in a field with text. A list to pick from (a read-only combobox) does not count."""
+        try:
+            w = self.focus_get()
+        except KeyError:            # an open drop-down list: tkinter does not know that window
+            return False
+        if not isinstance(w, (tk.Entry, ttk.Entry, tk.Text)):
+            return False
+        return str(w.cget("state")) not in ("readonly", "disabled")
 
     def focus_search(self):
         """Ctrl+F: put the cursor into the search box of the current tab (if it has one)."""
@@ -234,8 +286,8 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
             tab = self.nb.index("current")
         except tk.TclError:
             return
-        entry = {TAB_INV: "inv_q_entry", TAB_TP: "tp_q_entry", TAB_COL: "col_q_entry",
-                 TAB_RAW: "raw_q_entry"}.get(tab)
+        entry = {TAB_INV: "inv_q_entry", TAB_TRAITS: "tr_q_entry", TAB_TP: "tp_q_entry",
+                 TAB_AN: "an_q_entry", TAB_COL: "col_q_entry", TAB_RAW: "raw_q_entry"}.get(tab)
         w = getattr(self, entry, None) if entry else None
         if w is not None:
             w.focus_set()
@@ -308,8 +360,15 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
             messagebox.showerror(TITLE, str(e))
             return None
         text = desc(res) if callable(desc) else desc
-        doc.push(text, before)
+        merged = doc.push(text, before)
         self.log.append((doc, text))
+        if merged:                  # too many steps: the two oldest of this file became one, here too
+            first, second = [i for i, (d, _x) in enumerate(self.log) if d is doc][:2]
+            old = t("merged_changes", merged)
+            doc.rename_oldest(old)
+            self.log[first] = (doc, old)
+            del self.log[second]
+        self.redo_log.clear()
         self.refresh()
         self.set_status("● %s — %s" % (text, t("unsaved")), dirty=True)
         return res
@@ -320,14 +379,27 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
             return
         doc, _ = self.log.pop()
         text = doc.undo()
+        self.redo_log.append((doc, text))
         self._rewrap()
         self.refresh()
         self.set_status(t("undone", text), dirty=self.dirty)
 
+    def redo_last(self):
+        if not self.redo_log:
+            self.set_status(t("nothing_to_redo"))
+            return
+        doc, _ = self.redo_log.pop()
+        text = doc.redo()
+        self.log.append((doc, text))
+        self._rewrap()
+        self.refresh()
+        self.set_status(t("redone", text), dirty=self.dirty)
+
     def undo_all(self):
         while self.log:
             doc, _ = self.log.pop()
-            doc.undo()
+            text = doc.undo()
+            self.redo_log.append((doc, text))
         self._rewrap()
         self.refresh()
         self.set_status(t("undone", "*"))
@@ -343,20 +415,24 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
         bar = ttk.Frame(self, padding=(14, 10, 14, 6))
         bar.pack(fill="x")
         self._top_bar = bar
-        ttk.Button(bar, text=t("open"), command=self.open_dialog).pack(side="left")
-        ttk.Button(bar, text=t("reload"), command=self.reload).pack(side="left", padx=(6, 0))
-        self.save_btn = ttk.Button(bar, text=t("save"), style="Accent.TButton", command=self.save)
+        ttk.Button(bar, text=t("open"), width=-1, command=self.open_dialog).pack(side="left")
+        self.reload_btn = ttk.Button(bar, text=t("reload"), width=-1, command=self.reload)
+        self.reload_btn.pack(side="left", padx=(6, 0))
+        self.save_btn = ttk.Button(bar, text=t("save"), style="Accent.TButton", width=-1, command=self.save)
         self.save_btn.pack(side="left", padx=(6, 0))
-        self.changes_btn = ttk.Button(bar, text=t("changes", 0), command=self.show_changes)
+        self.changes_btn = ttk.Button(bar, text=t("changes", 0), width=-1, command=self.show_changes)
         self.changes_btn.pack(side="left", padx=(6, 0))
-        self.undo_btn = ttk.Button(bar, text=t("undo"), command=self.undo_last)
+        self.undo_btn = ttk.Button(bar, text=t("undo"), width=-1, command=self.undo_last)
         self.undo_btn.pack(side="left", padx=(6, 0))
-        ttk.Button(bar, text=t("backups"), command=self.show_backups).pack(side="left", padx=(6, 0))
+        self.redo_btn = ttk.Button(bar, text=t("redo"), width=-1, command=self.redo_last)
+        self.redo_btn.pack(side="left", padx=(6, 0))
+        self.backups_btn = ttk.Button(bar, text=t("backups"), width=-1, command=self.show_backups)
+        self.backups_btn.pack(side="left", padx=(6, 0))
         self.launch_btn = ttk.Button(bar, command=self.launch)
         self._show_launch_state()
         self.launch_btn.pack(side="right", padx=(12, 0))
-        ttk.Label(bar, text=t("character")).pack(side="left", padx=(18, 4))
-        self.char_cb = ttk.Combobox(bar, state="readonly", width=34)
+        ttk.Label(bar, text=t("character")).pack(side="left", padx=(14, 4))
+        self.char_cb = ttk.Combobox(bar, state="readonly", width=30)
         self.char_cb.pack(side="left")
         self.char_cb.bind("<<ComboboxSelected>>", self._on_char)
 
@@ -364,6 +440,7 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
         self.status.pack(side="bottom", fill="x")
         self.nb = ttk.Notebook(self)
         self.nb.pack(fill="both", expand=True, padx=14, pady=(0, 8))
+        self.nb.enable_traversal()
         self.nb.bind("<<NotebookTabChanged>>", self._on_tab)
         self._tab_overview()
         self._tab_loadout()
@@ -374,6 +451,12 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
         self._tab_analysis()
         self._tab_collection()
         self._tab_raw()
+        self._empty_box = ttk.Frame(self, style="Card.TFrame", padding=(theme.px(28), theme.px(22)))
+        ttk.Label(self._empty_box, text=t("empty_title"), style="CardTitle.TLabel").pack()
+        ttk.Label(self._empty_box, text=t("empty_hint"), style="CardMuted.TLabel",
+                  wraplength=theme.px(460), justify="center").pack(pady=(6, 14))
+        ttk.Button(self._empty_box, text=t("open"), style="Panel.Accent.TButton",
+                   command=self.open_dialog).pack()
         self._apply_tech()
         attach_tooltips(self)
         self._update_actions()
@@ -400,7 +483,12 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
         return f
 
     def _lang_menu(self):
-        m = theme.menu(self)
+        if self._lang_popup is not None:
+            try:
+                self._lang_popup.destroy()
+            except tk.TclError:
+                pass
+        m = self._lang_popup = theme.menu(self)
         cur = i18n.get_lang()
         for code in i18n.LANGS:
             m.add_command(label="%s  %s  %s" % ("●" if code == cur else "  ", code.upper(), i18n.LANG_NAMES[code]),
@@ -440,10 +528,15 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
         state = {
             "tab": self.nb.index("current") if self.nb.tabs() else 0,
             "inv_q": self.inv_q.get(), "raw_q": self.raw_q.get(), "inv_view": self.inv_view.get(),
-            "cat_hide": self.cat_hide.get(), "cat_type": self.cat_type.current(),
+            "cat_hide": self.cat_hide.get(), "cat_type": self.cat_type.current(), "cat_qty": self.cat_qty.get(),
             "add_path": self.add_path.get(), "add_kind": self.add_kind.get(), "add_qty": self.add_qty.get(),
             "tp_unvisited": self.tp_unvisited.get(), "tp_links": self.tp_links.get(),
             "an_missing": self.an_missing.get(),
+            "col_q": self.col_q.get(), "col_missing": self.col_missing.get(),
+            "col_roll": self.col_roll.get(), "col_group": self.col_group.get(),
+            "tr_q": self.tr_q.get() if hasattr(self, "tr_q") else "",
+            "tr_hide_sys": self.tr_hide_sys.get() if hasattr(self, "tr_hide_sys") else False,
+            "an_q": self.an_q.get() if hasattr(self, "an_q") else "",
         }
         self._tp_q_keep = self.tp_q.get()
         change()
@@ -455,14 +548,27 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
         self.add_path.set(state["add_path"])
         self.add_kind.set(state["add_kind"])
         self.add_qty.set(state["add_qty"])
+        self.cat_qty.set(state["cat_qty"])
         self.tp_unvisited.set(state["tp_unvisited"])
         self.tp_links.set(state["tp_links"])
         self.an_missing.set(state["an_missing"])
         self.cat_hide.set(state["cat_hide"])
+        self.col_q.set(state["col_q"])
+        self.col_missing.set(state["col_missing"])
+        self.col_roll.set(state["col_roll"])
+        self.col_group.set(state["col_group"])
+        if hasattr(self, "tr_q"):
+            self.tr_q.set(state["tr_q"])
+        if hasattr(self, "tr_hide_sys"):
+            self.tr_hide_sys.set(state["tr_hide_sys"])
+        if hasattr(self, "an_q"):
+            self.an_q.set(state["an_q"])
         if state["cat_type"] >= 0:
             self.cat_type.current(state["cat_type"])
         if self.main_doc is not None:
             self._apply_loaded()
+        else:
+            self._apply_empty()
         self.inv_q.set(state["inv_q"])
         self.inv_view.set(state["inv_view"])
         self._inv_switch_view()
@@ -484,9 +590,12 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
         if not self._confirm_discard():
             return
         dirs = default_save_dirs()
-        p = filedialog.askopenfilename(title=t("open_title"), initialdir=dirs[0] if dirs else None,
+        last = settings.get("last_dir")
+        init = last if isinstance(last, str) and os.path.isdir(last) else (dirs[0] if dirs else None)
+        p = filedialog.askopenfilename(title=t("open_title"), initialdir=init,
                                        filetypes=[("Remnant 2 save", "*.sav"), (t("all_files"), "*.*")])
         if p:
+            settings.set("last_dir", os.path.dirname(os.path.abspath(p)))
             self.load(p)
 
     def reload(self):
@@ -507,6 +616,7 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
         finally:
             self.config(cursor="")
         self.log = []
+        self.redo_log = []
         self.pd, self.wd = None, None
         if is_world_save(doc.sf):
             self.wd = doc
@@ -566,8 +676,20 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
         if self.char in self._chars:
             self.char_cb.current(self._chars.index(self.char))
 
+    def _apply_empty(self):
+        """No save file open yet: disable tabs and show an onboarding prompt."""
+        for i in range(len(self.nb.tabs())):
+            self.nb.tab(i, state="disabled")
+        self.char_cb["values"] = []
+        self.char_cb.set("")
+        self._set_file_label()
+        self._update_actions()
+        self.set_status(t("empty_status"))
+        self._empty_box.place(relx=0.5, rely=0.52, anchor="center")
+
     def _apply_loaded(self):
         """Push the loaded data into the (possibly freshly rebuilt) widgets."""
+        self._empty_box.place_forget()
         chars = self._chars
         self._name_chars()
         if self.char is not None:
@@ -578,6 +700,7 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
             self.nb.tab(i, state="normal" if self.prof else "disabled")
         for i in (TAB_TP, TAB_AN):
             self.nb.tab(i, state="normal" if self.ws is not None else "disabled")
+        self.nb.tab(TAB_RAW, state="normal" if self.main_doc is not None else "disabled")
         self._set_file_label()
         srcs = []
         if self.pd is not None:
@@ -597,14 +720,15 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
         i = self.char_cb.current()
         if i < 0 or self._chars[i] is self.char:
             return
-        if self.wd is not None and self.wd.dirty and not messagebox.askyesno(TITLE, t("world_dirty")):
+        if self.wd is not None and self.wd.dirty and not messagebox.askyesno(TITLE, t("world_dirty"), safe_default=True):
             self.char_cb.current(self._chars.index(self.char))
             return
         old_wd = self.wd
         self.log = [(d, x) for d, x in self.log if d is not old_wd]
+        self.redo_log = [(d, x) for d, x in self.redo_log if d is not old_wd]
         self.char = self._chars[i]
         self._load_world_for(self.char)
-        self._tp_world = None
+        self._tp_world = self._tp_kept = None
         self._an_world = None
         self._apply_loaded()
 
@@ -630,36 +754,68 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
             self.set_status(t("stale_status", names), dirty=True)
 
     def refresh(self):
+        """Mark every tab stale and immediately redraw only the visible tab for snappy editing."""
         self._update_title()
         self._update_actions()
         if self.char is not None:
             self._name_chars()
+        self._stale = set(range(len(TAB_IDS)))
+        self._raw_stale = True
+        self._col_stale = True
+        self._inv_sub_stale = {"mine", "all"}
+        try:
+            cur = self.nb.index("current")
+        except tk.TclError:
+            cur = 0
+        self._fill_tab(cur)
+
+    def _fill_tab(self, tab):
+        if tab not in self._stale:
+            return
+        self._stale.discard(tab)
+        if tab == 0 and self.char is not None:
             self.fill_overview()
+        elif tab == TAB_LOAD and self.char is not None:
             self.fill_loadout()
+        elif tab == 2 and self.char is not None:
             self.fill_currency()
+        elif tab == TAB_INV and self.char is not None:
             cats = sorted({it.category for it in self.char.items()}, key=lambda c: cat_label(c).lower())
             self._cat_keys = [ALL] + cats
             self.inv_cat["values"] = [t("all")] + [cat_label(c) for c in cats]
             if self._cat_value not in self._cat_keys:
                 self._cat_value = ALL
             self.inv_cat.current(self._cat_keys.index(self._cat_value))
-            self.fill_inventory()
+            view = self.inv_view.get()
+            if view == "mine":
+                self.fill_inventory()
+                self._inv_sub_stale.discard("mine")
+            else:
+                self.fill_catalog()
+                self._inv_sub_stale.discard("all")
+        elif tab == TAB_TRAITS and self.char is not None:
             self.fill_traits()
-            self.fill_catalog()
-        self.fill_teleport()
-        self.fill_analysis()
-        self._raw_stale = True
-        if self.nb.index("current") == TAB_RAW:
-            self.fill_raw()
-        self._col_stale = True
-        if self.nb.index("current") == TAB_COL:
+        elif tab == TAB_TP:
+            self.fill_teleport()
+        elif tab == TAB_AN:
+            self.fill_analysis()
+        elif tab == TAB_COL:
             self.fill_collection()
+        elif tab == TAB_RAW:
+            self.fill_raw()
+
+    def open_tab(self, tab):
+        """Switch to a tab from code and fill it now: its change event comes later and must not fill it again, which
+        would throw away what the caller selects there."""
+        self.nb.select(tab)
+        self._fill_tab(tab)
 
     def _on_tab(self, _e=None):
-        if self.nb.index("current") == TAB_RAW and getattr(self, "_raw_stale", True):
-            self.fill_raw()
-        if self.nb.index("current") == TAB_COL and getattr(self, "_col_stale", True):
-            self.fill_collection()
+        try:
+            cur = self.nb.index("current")
+        except tk.TclError:
+            return
+        self._fill_tab(cur)
         tm = getattr(self, "tab_motion", None)
         if tm is not None and self.winfo_viewable():
             try:
@@ -710,6 +866,8 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
         baks = []
         saved = []
         try:
+            self.config(cursor="watch")
+            self.update_idletasks()
             for d in docs:
                 baks.append(d.save(check_game=False))
                 saved.append(d)
@@ -727,28 +885,41 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
             if saved:
                 # some files are already written: their edits are no longer pending (and can't be undone)
                 self.log = [(d, x) for d, x in self.log if d not in saved]
+                self.redo_log = [(d, x) for d, x in self.redo_log if d not in saved]
                 self.refresh()
                 names = ", ".join(d.name for d in saved)
                 self.set_status(t("partial_status", names), dirty=True)
                 msg = t("partial_saved", names, "\n".join(str(b) for b in baks)) + "\n\n" + msg
             return messagebox.showerror(TITLE, msg)
-        bak = "\n".join(str(b) for b in baks)
+        finally:
+            self.config(cursor="")
+        bak = "; ".join(os.path.basename(str(b)) for b in baks if b)
+        cur_tab = self.nb.index("current")
         self.load(self.main_doc.path, quiet=True)
-        self.set_status(t("saved_status", bak.replace("\n", "; ")))
-        if not quiet:
-            messagebox.showinfo(TITLE, t("saved_msg", bak))
+        try:
+            if str(self.nb.tab(cur_tab, "state")) == "normal":
+                self.nb.select(cur_tab)
+        except tk.TclError:
+            pass
+        self.set_status("✓  " + t("saved_status", bak), ok=True)
 
-    def set_status(self, s, dirty=False):
-        if s and not s.startswith(("●", "⚠", "◆")):
+    def set_status(self, s, dirty=False, ok=False):
+        if s and not s.startswith(("●", "⚠", "◆", "✓")):
             s = "◆  " + s
-        self.status.config(text=s, style="Dirty.TLabel" if dirty else "Status.TLabel")
+        style = "Ok.TLabel" if ok else ("Dirty.TLabel" if dirty else "Status.TLabel")
+        self.status.config(text=s, style=style)
 
     def _update_actions(self):
-        """Save lights up only when there is something to save; Changes and Undo follow the change list."""
+        """Save lights up only when there is something to save; Changes, Undo and Redo follow the logs."""
+        has_doc = self.main_doc is not None
         self.changes_btn.config(text=t("changes", len(self.log)))
         self.save_btn.state(["!disabled" if self.dirty else "disabled"])
-        for b in (self.changes_btn, self.undo_btn):
-            b.state(["!disabled" if self.log else "disabled"])
+        self.undo_btn.state(["!disabled" if self.log else "disabled"])
+        self.redo_btn.state(["!disabled" if self.redo_log else "disabled"])
+        self.changes_btn.state(["!disabled" if (self.log or self.redo_log) else "disabled"])
+        for b in (self.reload_btn, self.backups_btn):
+            b.state(["!disabled" if has_doc else "disabled"])
+        self.char_cb.state(["!disabled" if self._chars else "disabled"])
 
     def copy_text(self, text):
         self.clipboard_clear()
@@ -766,7 +937,15 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
     def _confirm_discard(self):
         if not self.dirty:
             return True
-        return messagebox.askyesno(TITLE, t("discard"))
+        ans = theme.askyesnocancel(TITLE, t("discard_3way", len(self.log)),
+                                   yes_label=t("save"), no_label=t("discard_btn"), cancel_label=t("cancel"),
+                                   parent=self)
+        if ans is None:
+            return False
+        if ans is True:
+            self.save(quiet=True)
+            return not self.dirty
+        return True
 
     def on_close(self):
         if self._confirm_discard():
@@ -794,5 +973,6 @@ def main(argv=None):
     app = App(argv[0] if argv else None, splash=True)
     theme.dark_titlebar(app)
     app.report_callback_exception = lambda *a: (traceback.print_exception(*a),
-                                                messagebox.showerror(TITLE, "".join(traceback.format_exception(*a))[-1500:]))
+                                                messagebox.showerror(TITLE, "".join(traceback.format_exception(*a))[-2500:],
+                                                                     copyable=True))
     app.mainloop()

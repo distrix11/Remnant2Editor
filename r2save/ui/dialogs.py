@@ -29,18 +29,38 @@ class DialogsMixin:
         fill()
         b = ttk.Frame(win.body)
         b.pack(fill="x", pady=(10, 0))
+        b_undo = ttk.Button(b, text=t("undo_last"))
+        b_redo = ttk.Button(b, text=t("redo"))
+        b_all = ttk.Button(b, text=t("undo_all"))
+
+        def sync_btns():
+            b_undo.state(["!disabled" if self.log else "disabled"])
+            b_all.state(["!disabled" if self.log else "disabled"])
+            b_redo.state(["!disabled" if getattr(self, "redo_log", None) else "disabled"])
 
         def undo_one():
             self.undo_last()
             fill()
+            sync_btns()
+
+        def redo_one():
+            self.redo_last()
+            fill()
+            sync_btns()
 
         def undo_every():
-            if self.log and messagebox.askyesno(TITLE, t("discard"), parent=win):
+            if self.log and messagebox.askyesno(TITLE, t("discard"), parent=win, safe_default=True):
                 self.undo_all()
                 fill()
-        ttk.Button(b, text=t("undo_last"), command=undo_one).pack(side="left")
-        ttk.Button(b, text=t("undo_all"), command=undo_every).pack(side="left", padx=6)
+                sync_btns()
+        b_undo.configure(command=undo_one)
+        b_redo.configure(command=redo_one)
+        b_all.configure(command=undo_every)
+        b_undo.pack(side="left")
+        b_redo.pack(side="left", padx=(6, 0))
+        b_all.pack(side="left", padx=6)
         ttk.Button(b, text=t("close"), style="Accent.TButton", command=win.destroy).pack(side="right")
+        sync_btns()
 
     def show_backups(self):
         doc = self.main_doc
@@ -99,22 +119,26 @@ class DialogsMixin:
             if sel is None or sel == "none":
                 return
             b = rows[int(sel)]
-            try:
-                sf = SaveFile.load(b["path"])
-                if sf.is_profile:
-                    pr = Profile(sf)
-                    ch = pr.active_character()
-                    info = t("bk_details_profile", len(pr.characters()),
-                             t("slot", ch.slot, archetype_label(ch.archetype), archetype_label(ch.secondary), ch.power_level) if ch else "—")
-                else:
-                    ws = WorldSave(sf)
-                    w = ws.active_world()
-                    played = sf.data.objects[0].props["TimePlayed"].value / 3600.0
-                    info = t("bk_details_world", self._world_name(w) if w else "—",
-                             self._describe(w, *w.respawn) if w else "—", played)
-            except Exception as ex:
-                info = str(ex)
-            details.config(text="%s\n%s" % (b["path"], info))
+            dcache = self.__dict__.setdefault("_bk_details", {})
+            dkey = (b["path"], b["mtime"], i18n.get_lang())
+            if dkey not in dcache:
+                try:
+                    sf = SaveFile.load(b["path"])
+                    if sf.is_profile:
+                        pr = Profile(sf)
+                        ch = pr.active_character()
+                        dcache[dkey] = t("bk_details_profile", len(pr.characters()),
+                                         t("slot", ch.slot, archetype_label(ch.archetype),
+                                           archetype_label(ch.secondary), ch.power_level) if ch else "—")
+                    else:
+                        ws = WorldSave(sf)
+                        w = ws.active_world()
+                        played = sf.data.objects[0].props["TimePlayed"].value / 3600.0
+                        dcache[dkey] = t("bk_details_world", self._world_name(w) if w else "—",
+                                         self._describe(w, *w.respawn) if w else "—", played)
+                except Exception as ex:
+                    dcache[dkey] = str(ex)
+            details.config(text="%s\n%s" % (b["path"], dcache[dkey]))
 
         def do_restore():
             sel = tbl.selected()
@@ -223,6 +247,8 @@ class DialogsMixin:
         def link(parent, text, url):
             lbl = tk.Label(parent, text=text, fg=theme.RED_GLOW, bg=theme.BG, cursor="hand2", font=theme.FONT)
             lbl.bind("<Button-1>", lambda e: webbrowser.open(url))
+            lbl.bind("<Enter>", lambda e: lbl.config(fg=theme.BRIGHT))
+            lbl.bind("<Leave>", lambda e: lbl.config(fg=theme.RED_GLOW))
             return lbl
 
         theme.section(win.body, t("about_author")).pack(fill="x", pady=(16, 4))
@@ -255,8 +281,9 @@ class DialogsMixin:
         # the window grows to fit the content (Windows display scaling makes the text taller than 500 px)
         win.update_idletasks()
         need_w, need_h = win.winfo_reqwidth(), win.winfo_reqheight()
+        max_w, max_h = win.winfo_screenwidth() - 40, win.winfo_screenheight() - 80
         if need_h > win.winfo_height() or need_w > win.winfo_width():
-            win.geometry("%dx%d" % (max(640, need_w), max(win.winfo_height(), need_h)))
+            win.geometry("%dx%d" % (min(max(640, need_w), max_w), min(max(win.winfo_height(), need_h), max_h)))
 
     def show_whats_new(self, parent=None):
         """Short list of what changed in this version, in the editor's style, with a Close button."""
@@ -311,6 +338,9 @@ class DialogsMixin:
 
     def start_update_check(self, manual=False, parent=None):
         """Ask GitHub for the latest release in a background thread; the result is handled on the Tk thread."""
+        if getattr(self, "_upd_busy", False):
+            return
+        self._upd_busy = True
         import queue
         import threading
         q = queue.Queue()
@@ -328,11 +358,18 @@ class DialogsMixin:
             except queue.Empty:
                 self.after(300, poll)
                 return
+            self._upd_busy = False
             self._update_result(kind, val, manual, parent)
         self.after(300, poll)
 
     def _update_result(self, kind, val, manual, parent):
         import webbrowser
+        if parent is not None:
+            try:
+                if not parent.winfo_exists():
+                    parent = None
+            except tk.TclError:
+                parent = None
         kw = {"parent": parent} if parent is not None else {}
         if kind != "ok":
             if manual:

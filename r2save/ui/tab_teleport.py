@@ -25,9 +25,9 @@ class TeleportTab:
         srch.pack(fill="x", pady=(0, 6))
         ttk.Label(srch, text=t("search")).pack(side="left")
         self.tp_q = tk.StringVar(value=getattr(self, "_tp_q_keep", ""))
-        self.tp_q_entry = ttk.Entry(srch, textvariable=self.tp_q, width=30)
-        self.tp_q_entry.pack(side="left", padx=4)
-        self.tp_q.trace_add("write", lambda *a: self.fill_teleport())
+        tp_srch = self.tp_srch = SearchEntry(srch, self.tp_q, width=30, on_change=self.fill_teleport)
+        tp_srch.pack(side="left", padx=4)
+        self.tp_q_entry = tp_srch.entry
         self.tp_count = ttk.Label(srch, text="", style="Muted.TLabel")
         self.tp_count.pack(side="left", padx=12)
         # table or schematic map (remembered)
@@ -53,20 +53,37 @@ class TeleportTab:
                                    ("open", t("col_open")), ("lvl", t("col_level")), ("id", t("col_id"))],
                           [210, 330, 130, 110, -90, 190])
         self.tp_map = TeleportMap(holder, on_pick=self._tp_map_pick, on_activate=lambda iid: self.teleport(),
-                                  zone_label=self._zl)
+                                  zone_label=self._zl, menu=self._tp_menu)
         self.tp_map.point_text = lambda link: self._point_label(link, self._quest_names(link.zone.world))
         self._tp_switch_view(save=False)
         b = ttk.Frame(f)
         b.pack(anchor="w", pady=(6, 0))
         ttk.Button(b, text=t("tp_btn"), style="Accent.TButton", command=self.teleport).pack(side="left")
-        ttk.Button(b, text=t("stone_open_btn"), command=self.open_stone).pack(side="left", padx=(18, 0))
+        self.stone_open_btn = ttk.Button(b, text=t("stone_open_btn"), command=self.open_stone)
+        self.stone_open_btn.pack(side="left", padx=(18, 0))
         ttk.Button(b, text=t("stone_open_all_btn"), command=self.open_all_stones).pack(side="left", padx=(6, 0))
         ttk.Label(f, style="Muted.TLabel", text=t("tp_note")).pack(anchor="w", pady=(8, 0))
-        ttk.Label(f, style="Warn.TLabel", text=t("tp_warn"), wraplength=1050).pack(anchor="w", pady=(4, 0))
-        self.tp_t.tv.bind("<Double-1>", lambda e: self.teleport())
-        self.tp_t.on_menu(lambda: [(t("tp_btn"), self.teleport), (t("stone_open_btn"), self.open_stone)])
-        # keep the map's highlight in step with the table selection (also when a refresh restores it)
-        self.tp_t.tv.bind("<<TreeviewSelect>>", lambda e: self._tp_render_map(), add="+")
+        ttk.Label(f, style="Warn.TLabel", text=t("tp_warn"), wraplength=theme.px(1050)).pack(anchor="w", pady=(4, 0))
+        self.tp_t.on_activate(self.teleport)
+        self.tp_t.on_menu(self._tp_menu)
+        # keep the map highlight and stone button state in step with the table selection
+        self.tp_t.tv.bind("<<TreeviewSelect>>", self._tp_on_sel, add="+")
+
+    def _tp_menu(self):
+        sel = self.tp_t.selected()
+        link = self._tp_rows[int(sel)] if sel is not None and sel.isdigit() and int(sel) < len(self._tp_rows) else None
+        can_open = bool(link is not None and link.type == "Waypoint" and not link.discovered)
+        return [(t("tp_btn"), self.teleport, link is not None), (t("stone_open_btn"), self.open_stone, can_open)]
+
+    def _tp_on_sel(self, _e=None):
+        sel = self.tp_t.selected()
+        idx = int(sel) if sel is not None and sel.isdigit() and int(sel) < len(self._tp_rows) else None
+        link = self._tp_rows[idx] if idx is not None else None
+        can_open = bool(link is not None and link.type == "Waypoint" and not link.discovered)
+        if hasattr(self, "stone_open_btn"):
+            self.stone_open_btn.state(["!disabled" if can_open else "disabled"])
+        if getattr(self, "tp_map", None) is not None and self.tp_view.get() == "map":
+            self.tp_map.set_selected(idx)
 
     def _bm_set_warn(self, text):
         """Blood Moon warning; takes no room while there is nothing to say."""
@@ -196,20 +213,20 @@ class TeleportTab:
         needle = self.tp_q.get().strip().lower()
         focus_iid = None
         for z in w.zones():
-            forced = self._tp_focus_zone == z.id
+            forced = z.id in (self._tp_focus_zone, cur[0]) or self._tp_kept == (w.slot, z.id)
             if not z.visited and not self.tp_unvisited.get() and not forced:
                 continue
             for l in z.links():
+                is_cur = (z.id, l.name_id) == cur
                 if not l.can_respawn or l.disabled:
                     continue
-                if not l.safe and not self.tp_links.get():
+                if not l.safe and not self.tp_links.get() and not is_cur:
                     continue
-                if not l.discovered and not self.tp_unvisited.get() and not forced:
+                if not l.discovered and not self.tp_unvisited.get() and not forced and not is_cur:
                     continue
                 name = self._point_label(l, qnames)
                 if needle and needle not in " ".join((self._zl(z.label), z.label, name, l.name_id)).lower():
                     continue
-                is_cur = (z.id, l.name_id) == cur
                 if is_cur:
                     name = "▶ " + name
                 self._tp_rows.append(l)
@@ -217,19 +234,20 @@ class TeleportTab:
                 self.tp_t.add(iid, (self._zl(z.label), name, t("type_" + l.type), "✓" if l.discovered else ("⚠" if l.undiscovered_stone else "—"),
                                     "" if z.level is None else z.level, l.name_id),
                               tags=("cur",) if is_cur else (() if l.discovered else ("muted",)))
-                if forced and focus_iid is None and l.safe:
+                if self._tp_focus_zone == z.id and focus_iid is None and l.safe:
                     focus_iid = iid
         self.tp_count.config(text=t("count_points", len(self._tp_rows)))
         if focus_iid is not None:
             self.tp_t.select(focus_iid)
         elif self._tp_focus_zone is not None:
-            # came here from World analysis / Collection, but the zone has no stone or checkpoint to pick (the game
-            # disabled them, or only transitions lead there): say so instead of showing an unrelated list
             z = next((z for z in w.zones() if z.id == self._tp_focus_zone), None)
             if z is not None:
                 self.set_status(t("tp_focus_none", self._zl(z.label)), dirty=True)
+        if self._tp_focus_zone is not None:
+            self._tp_kept = (w.slot, self._tp_focus_zone)     # stays in the list until the next jump
         self._tp_focus_zone = None
         self._tp_render_map()
+        self._tp_on_sel()
         if focus_iid is not None and self.tp_view.get() == "map":
             self.after_idle(lambda: self.tp_map.scroll_to(focus_iid))
 
@@ -239,12 +257,14 @@ class TeleportTab:
             return messagebox.showinfo(TITLE, t("tp_pick"))
         link = self._tp_rows[int(sel)]
         w = link.zone.world
+        if (link.zone.id, link.name_id) == w.respawn and w.active:
+            return self.set_status(t("tp_already_here"))
         point = self._point_label(link, self._quest_names(w))
         if link.undiscovered_stone:
-            if not messagebox.askyesno(TITLE, t("tp_confirm_stone", self._zl(link.zone.label), point)):
+            if not messagebox.askyesno(TITLE, t("tp_confirm_stone", self._zl(link.zone.label), point), safe_default=True):
                 return
         elif not (link.safe and link.discovered and link.zone.visited):
-            if not messagebox.askyesno(TITLE, t("tp_confirm_risky", self._zl(link.zone.label), point)):
+            if not messagebox.askyesno(TITLE, t("tp_confirm_risky", self._zl(link.zone.label), point), safe_default=True):
                 return
         if not w.active and not messagebox.askyesno(TITLE, t("tp_confirm_world", self._world_name(w))):
             return
@@ -263,6 +283,8 @@ class TeleportTab:
         w = self._current_tp_world()
         bmo = w.blood_moon() if w is not None else None
         if bmo is None:
+            return
+        if not messagebox.askyesno(TITLE, t("bm_reset_confirm")):
             return
         self._edit(self.wd, "%s: %s" % (self._world_name(w), t("bm_reset_done")), bmo.reset)
 
@@ -285,7 +307,8 @@ class TeleportTab:
         todo = [l for l in w.stones() if not l.discovered]
         if not todo:
             return messagebox.showinfo(TITLE, t("stone_all_open", self._world_name(w)))
-        names = ", ".join(self._zl(l.stone_name or l.zone.label) for l in todo)
+        shown = [self._zl(l.stone_name or l.zone.label) for l in todo[:15]]
+        names = ", ".join(shown) + ((" " + t("max_more", len(todo) - 15)) if len(todo) > 15 else "")
         if not messagebox.askyesno(TITLE, t("stone_open_all_confirm", len(todo), self._world_name(w), names)):
             return
         self._edit(self.wd, t("stone_opened_all", len(todo), self._world_name(w)), w.discover_all_stones)

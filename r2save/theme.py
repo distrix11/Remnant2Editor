@@ -4,6 +4,7 @@ The dialog functions keep the tkinter API (showinfo/showerror/askyesno/askstring
 so the GUI can use them as drop-in replacements.
 """
 import datetime
+import math
 import os
 import sys
 import tkinter as tk
@@ -27,13 +28,14 @@ BORDER = "#372f2c"
 TEXT = "#e6ddd1"      # bone
 BRIGHT = "#fff6ee"    # text on red
 MUTED = "#a4988d"
-DIM = "#6d635c"
+DIM = "#7e736b"
 RED = "#a3281f"       # blood red
 RED_HI = "#c73a2e"
 RED_GLOW = "#ec6655"
 RED_DK = "#482019"
 SEL = "#482019"       # selected rows
 GOLD = "#dcb16c"
+OK_GREEN = "#7fc48c"
 
 RADIUS = 6            # corner radius at 100 % display scaling
 SCALE = 1.0           # display scaling, set by apply()
@@ -43,7 +45,7 @@ _NORMAL = {n: globals()[n] for n in ("BG", "PANEL", "ROW_ALT", "PANEL2", "RAISED
                                      "MUTED", "DIM", "SEL")}
 _WINTER = {"BG": "#0f1419", "PANEL": "#161d24", "ROW_ALT": "#192129", "PANEL2": "#212b35", "RAISED": "#2d3a47",
            "HOVER": "#1f2933", "FIELD": "#121920", "BORDER": "#32404d", "TEXT": "#e1e8ed", "MUTED": "#98a8b5",
-           "DIM": "#637482", "SEL": "#26475f"}
+           "DIM": "#738594", "SEL": "#26475f"}
 WINTER = False        # the winter look is on, set by apply()
 
 
@@ -288,12 +290,12 @@ def _rounded_elements(root, s):
                                          (pre + "Scale.slider", {"side": "left", "sticky": ""})])
 
     # slim scrollbars without arrows
-    b = px(10)
+    b = px(12)
     for orient, sticky in (("Vertical", "ns"), ("Horizontal", "we")):
         w, h = (b, b * 3) if orient == "Vertical" else (b * 3, b)
 
         def thumb(c):
-            return img(w, h, b / 2.0, c, PANEL, 2 * max(1.0, SCALE))
+            return img(w, h, b / 2.0, c, PANEL, 1.5 * max(1.0, SCALE))
         el = pre + orient + ".thumb"
         s.element_create(el, "image", thumb(BORDER), ("pressed", thumb(RED_HI)), ("active", thumb(DIM)),
                          border=b // 2, width=b, height=b, sticky="nswe")
@@ -305,6 +307,7 @@ def apply(root):
     global SCALE, WINTER
     WINTER = is_winter()
     globals().update(_WINTER if WINTER else _NORMAL)
+    root.__dict__.pop("_item_icons", None)
     SCALE = max(1.0, root.winfo_fpixels("1i") / 96.0)
     _resolve_fonts(root)
     root.configure(bg=BG)
@@ -333,6 +336,7 @@ def apply(root):
     s.configure("CardTitle.TLabel", background=PANEL, foreground=TEXT, font=FONT_H)
     s.configure("Status.TLabel", background=PANEL, foreground=MUTED, font=FONT_SUB, padding=(px(14), px(5)))
     s.configure("Dirty.TLabel", background=PANEL, foreground=RED_GLOW, font=FONT_SUB, padding=(px(14), px(5)))
+    s.configure("Ok.TLabel", background=PANEL, foreground=OK_GREEN, font=FONT_SUB, padding=(px(14), px(5)))
 
     # buttons (their shape comes from _rounded_elements; Panel.* are for buttons that sit on a card)
     s.configure("TButton", background=BG, foreground=TEXT, padding=(px(13), px(6)), font=FONT_M, anchor="center")
@@ -424,26 +428,42 @@ def dark_titlebar(win):
 
 class _Dialog(tk.Toplevel):
     def __init__(self, parent, title, message, kind="info", entry=None, buttons=(("OK", True),),
-                 validate=None):
+                 validate=None, default_idx=None, copyable=False):
         parent = parent or tk._default_root
         super().__init__(parent)
         self.withdraw()
         self.title(title)
         self.configure(bg=BG)
-        self.resizable(False, False)
+        long_msg = copyable or (kind == "error" and (len(message) > 500 or message.count("\n") > 10))
+        self.resizable(long_msg, long_msg)
         self.transient(parent)
         self.result = None
         self._validate = validate
+        self._prev_grab = self.grab_current()
 
         tk.Frame(self, bg=RED if kind != "error" else RED_GLOW, height=3).pack(fill="x")
         body = ttk.Frame(self, padding=(20, 16, 20, 8))
         body.pack(fill="both", expand=True)
+        body.columnconfigure(1, weight=1)
         glyph = {"info": "◆", "error": "✕", "question": "?", "input": "✎"}.get(kind, "◆")
         tk.Label(body, text=glyph, bg=BG, fg=RED_GLOW, font=(FONT_H[0], 17, "bold")).grid(
             row=0, column=0, sticky="n", padx=(0, 14))
         ttk.Label(body, text=title, style="Section.TLabel").grid(row=0, column=1, sticky="w")
-        ttk.Label(body, text=message, wraplength=440, justify="left").grid(row=1, column=1, sticky="w",
-                                                                           pady=(4, 0))
+        if long_msg:
+            body.rowconfigure(1, weight=1)
+            tf = ttk.Frame(body)
+            tf.grid(row=1, column=1, sticky="nsew", pady=(8, 0))
+            txt = tk.Text(tf, wrap="word", width=66, height=14, bg=FIELD, fg=TEXT, insertbackground=TEXT,
+                          relief="flat", bd=6, font=FONT_SUB, highlightthickness=1, highlightbackground=BORDER)
+            sb = ttk.Scrollbar(tf, orient="vertical", command=txt.yview)
+            txt.configure(yscrollcommand=sb.set)
+            txt.insert("1.0", message)
+            txt.configure(state="disabled")
+            txt.pack(side="left", fill="both", expand=True)
+            sb.pack(side="right", fill="y")
+        else:
+            ttk.Label(body, text=message, wraplength=px(440), justify="left").grid(row=1, column=1, sticky="w",
+                                                                                   pady=(4, 0))
         self.var = None
         self.err = None
         if entry is not None:
@@ -457,24 +477,37 @@ class _Dialog(tk.Toplevel):
             e.icursor("end")
         bar = ttk.Frame(self, padding=(20, 6, 20, 16))
         bar.pack(fill="x")
-        first = None
-        for i, (label, value) in enumerate(reversed(buttons)):
-            b = ttk.Button(bar, text=label, style="Accent.TButton" if i == 0 else "TButton",
+        if long_msg:
+            def copy_msg():
+                self.clipboard_clear()
+                self.clipboard_append(message)
+            ttk.Button(bar, text=t("copy_btn"), command=copy_msg).pack(side="left")
+        if default_idx is None:
+            default_idx = len(buttons) - 1
+        focus_btn = None
+        for rev_i, (label, value) in enumerate(reversed(buttons)):
+            orig_i = len(buttons) - 1 - rev_i
+            b = ttk.Button(bar, text=label, style="Accent.TButton" if rev_i == 0 else "TButton",
                            command=lambda v=value: self._done(v))
             b.pack(side="right", padx=(8, 0))
-            if i == 0:
-                first = b
-        if entry is None and first is not None:
-            first.focus_set()
-        self.bind("<Return>", lambda e: self._done(buttons[-1][1]))
-        self.bind("<Escape>", lambda e: self._done(buttons[0][1] if len(buttons) > 1 else buttons[-1][1]))
-        self.protocol("WM_DELETE_WINDOW", lambda: self._done(None if entry is not None else
-                                                             (buttons[0][1] if len(buttons) > 1 else True)))
+            if orig_i == default_idx:
+                focus_btn = b
+        if entry is None and focus_btn is not None:
+            focus_btn.focus_set()
+        enter_val = buttons[default_idx][1]
+        esc_val = None if entry is not None else (buttons[0][1] if len(buttons) > 1 else buttons[-1][1])
+        self.bind("<Return>", lambda e: self._done(enter_val))
+        self.bind("<Escape>", lambda e: self._done(esc_val))
+        self.protocol("WM_DELETE_WINDOW", lambda: self._done(esc_val))
         self.update_idletasks()
         try:
-            x = parent.winfo_rootx() + (parent.winfo_width() - self.winfo_reqwidth()) // 2
-            y = parent.winfo_rooty() + (parent.winfo_height() - self.winfo_reqheight()) // 3
-            self.geometry("+%d+%d" % (max(x, 0), max(y, 0)))
+            sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
+            rw, rh = self.winfo_reqwidth(), self.winfo_reqheight()
+            x = parent.winfo_rootx() + (parent.winfo_width() - rw) // 2
+            y = parent.winfo_rooty() + (parent.winfo_height() - rh) // 3
+            x = max(8, min(x, sw - rw - 8))
+            y = max(8, min(y, sh - rh - 48))
+            self.geometry("+%d+%d" % (x, y))
         except Exception:
             pass
         self.deiconify()
@@ -498,19 +531,33 @@ class _Dialog(tk.Toplevel):
         else:
             self.result = value
         self.grab_release()
+        prev = self._prev_grab
         self.destroy()
+        if prev is not None and prev is not self:
+            try:
+                if prev.winfo_exists():
+                    prev.grab_set()
+            except tk.TclError:
+                pass
 
 
 def showinfo(title, message, parent=None, **_):
     _Dialog(parent, title, message, "info")
 
 
-def showerror(title, message, parent=None, **_):
-    _Dialog(parent, title, message, "error")
+def showerror(title, message, parent=None, copyable=False, **_):
+    _Dialog(parent, title, message, "error", copyable=copyable)
 
 
-def askyesno(title, message, parent=None, **_):
-    return bool(_Dialog(parent, title, message, "question", buttons=((t("no"), False), (t("yes"), True))).result)
+def askyesno(title, message, parent=None, safe_default=False, **_):
+    return bool(_Dialog(parent, title, message, "question", buttons=((t("no"), False), (t("yes"), True)),
+                        default_idx=0 if safe_default else 1).result)
+
+
+def askyesnocancel(title, message, yes_label=None, no_label=None, cancel_label=None, parent=None):
+    """Three-way dialog: returns True (yes/save), False (no/discard), or None (cancel)."""
+    buttons = ((cancel_label or t("cancel"), None), (no_label or t("no"), False), (yes_label or t("yes"), True))
+    return _Dialog(parent, title, message, "question", buttons=buttons, default_idx=2).result
 
 
 def askstring(title, prompt, initialvalue="", parent=None, **_):
@@ -534,8 +581,11 @@ def askint(title, prompt, initialvalue=0, lo=None, hi=None, parent=None):
 def askfloat(title, prompt, initialvalue=None, parent=None, **_):
     def val(s):
         try:
-            return True, float(s.strip().replace(",", "."))
+            v = float(s.strip().replace(",", "."))
         except ValueError:
             return False, t("need_num")
+        if not math.isfinite(v):
+            return False, t("need_num")
+        return True, v
     return _Dialog(parent, title, prompt, "input", entry="" if initialvalue is None else repr(initialvalue),
                    buttons=((t("cancel"), False), ("OK", True)), validate=val).result

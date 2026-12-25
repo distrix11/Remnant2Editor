@@ -51,6 +51,27 @@ def owned_paths(char):
             | {(t.path or "").lower() for t in char.traits() if t.path})
 
 
+_collectable_keys = None
+
+
+def progress(char):
+    """Fast (owned, total) count for the Character tab without building/sorting full CItems."""
+    global _collectable_keys
+    if _collectable_keys is None:
+        from .profile import trait_kind
+        keys = set()
+        for e in db().entries:
+            p = e.get("ProfileId")
+            if not p or e.get("Type") not in TYPES or e["Id"].startswith("Item_HiddenContainer_") or e.get("Disabled"):
+                continue
+            if e.get("Type") == "trait" and trait_kind(p) not in ("trait", "archetype_trait"):
+                continue
+            keys.add(p.lower())
+        _collectable_keys = frozenset(keys)
+    owned = owned_paths(char)
+    return len(owned & _collectable_keys), len(_collectable_keys)
+
+
 def build(char, worlds=()):
     """All tracked items for this character, sorted by type then name. `worlds`: the rolled worlds (campaign and
     adventure) of the character's save_N.sav; their loot marks where missing items can be found now."""

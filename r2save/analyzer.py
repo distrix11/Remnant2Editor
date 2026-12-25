@@ -48,7 +48,7 @@ def analyze(world, owned_paths):
         res = []
         for e in d.drops.get(ref, []):
             p = e["ProfileId"]
-            if p in seen_items and ref.startswith("Quest_Event_"):
+            if p.lower() in seen_items and ref.startswith("Quest_Event_"):
                 continue
             res.append(Loot(d.item_name(e), e["Type"], p, p.lower() in owned))
         return res
@@ -73,7 +73,7 @@ def analyze(world, owned_paths):
             ie = d.by_id_ci(item_id)
             if ie is not None and ie.get("ProfileId"):
                 p = ie["ProfileId"]
-                seen_items.add(p)
+                seen_items.add(p.lower())
                 out.append(Entry(quest_id=qid, quest=quest, name=d.item_name(ie), kind="item", where=where,
                                  zone_id=zone_id, state=state,
                                  loot=[Loot(d.item_name(ie), ie["Type"], p, p.lower() in owned)]))
@@ -97,7 +97,7 @@ def analyze(world, owned_paths):
     by_loc = {}
     for e in d.entries:
         if e.get("DropType") == "Location" and e.get("DropReference") in labels and e.get("ProfileId") \
-                and e.get("Type") in ("ring", "amulet", "armor", "relic", "mutator", "weapon", "mod", "engram"):
+                and e.get("Type") in ("ring", "amulet", "armor", "relic", "mutator", "weapon", "mod", "engram", "trait"):
             by_loc.setdefault(e["DropReference"], []).append(
                 Loot(d.item_name(e), e["Type"], e["ProfileId"], e["ProfileId"].lower() in owned))
     for label, loot in sorted(by_loc.items()):

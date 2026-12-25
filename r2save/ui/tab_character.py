@@ -26,7 +26,7 @@ class CharacterTab:
             bar.pack(fill="x")
             self._ov_arch.append({"name": name, "level": level, "bar": bar, "share": 0.0, "row": None})
             bar.bind("<Configure>", lambda e, n=i: self._ov_bar(n))
-            self._clickable(c, lambda n=i: self._ov_arch_click(n))
+            self._clickable(c, lambda n=i: self._ov_arch_click(n), guard=lambda n=i: self._ov_arch[n]["row"] is not None)
         tiles = ttk.Frame(f)
         tiles.pack(fill="x", pady=(k(8), 0))
         self._ov_tiles = {}
@@ -49,22 +49,26 @@ class CharacterTab:
         ttk.Button(b, text=t("set_xp"), command=self.arch_set_xp).pack(side="left")
         ttk.Button(b, text=t("max_level"), command=lambda: self.arch_set_xp(ARCHETYPE_MAX_XP)).pack(
             side="left", padx=6)
+        ttk.Button(b, text=t("max_all_arch"), command=self.arch_max_all).pack(side="left")
         ttk.Label(f, style="Muted.TLabel", text=t("arch_note")).pack(anchor="w", pady=(8, 0))
-        self.arch_t.tv.bind("<Double-1>", lambda e: self.arch_set_xp())
+        self.arch_t.on_activate(self.arch_set_xp)
         self.arch_t.on_menu(lambda: [(t("set_xp"), self.arch_set_xp),
-                                     (t("max_level"), lambda: self.arch_set_xp(ARCHETYPE_MAX_XP))])
+                                     (t("max_level"), lambda: self.arch_set_xp(ARCHETYPE_MAX_XP)),
+                                     (t("max_all_arch"), self.arch_max_all)])
 
-    def _clickable(self, w, command, card=None):
+    def _clickable(self, w, command, card=None, guard=None):
         """Make a card and everything in it react to a click."""
         card = card or w
 
         def click(_e):
+            if guard is not None and not guard():
+                return
             anim.flash(card)
             command()
         w.configure(cursor="hand2")
         w.bind("<Button-1>", click)
         for c in w.winfo_children():
-            self._clickable(c, command, card)
+            self._clickable(c, command, card, guard)
 
     def _ov_bar(self, n):
         a = self._ov_arch[n]
@@ -104,27 +108,45 @@ class CharacterTab:
         self._ov_tiles["traits"].config(text="%d / %s" % (spent, num(avail)),
                                         foreground=theme.RED_GLOW if over else theme.TEXT)
         self._ov_tiles["xp"].config(text=num(c.experience))
-        items = collection.build(c)
-        self._ov_tiles["coll"].config(text="%d%%" % round(100.0 * sum(x.owned for x in items) / (len(items) or 1)))
+        have_col, tot_col = collection.progress(c)
+        self._ov_tiles["coll"].config(text="%d%%" % round(100.0 * have_col / (tot_col or 1)))
         self.arch_t.clear()
         for i, a in enumerate(archs):
             slot = {0: t("primary"), 1: t("secondary")}.get(a.slot, "")
             self.arch_t.add(i, (archetype_label(a.name), a.level, num(a.xp), slot),
                             tags=() if a.xp else ("muted",))
 
-    def arch_set_xp(self, value=None):
-        sel = self.arch_t.selected()
-        if sel is None:
-            return messagebox.showinfo(TITLE, t("pick_arch"))
-        a = self.char.archetypes()[int(sel)]
+    def arch_set_xp(self, value=None, arch=None):
+        if arch is None:
+            sel = self.arch_t.selected()
+            if sel is None:
+                return messagebox.showinfo(TITLE, t("pick_arch"))
+            arch = self.char.archetypes()[int(sel)]
+        a = arch
         if value is None:
             value = self._ask_arch_level(a)
-            if value is None or value == a.xp:
+            if value is None:
                 return
+        if value == a.xp:
+            return
         old = a.xp
         desc = "%s: %s %d → %d (XP %d → %d)" % (archetype_label(a.name), t("col_level").lower(), archetype_level_for_xp(old),
                                                  archetype_level_for_xp(value), old, value)
         self._edit(self.pd, desc, lambda: a.set_xp(value))
+
+    def arch_max_all(self):
+        if self.char is None:
+            return
+        todo = [a for a in self.char.archetypes() if (a.xp or 0) < ARCHETYPE_MAX_XP]
+        if not todo:
+            return messagebox.showinfo(TITLE, t("max_all_arch_none"))
+        if not messagebox.askyesno(TITLE, t("max_all_arch_confirm", len(todo))):
+            return
+
+        def apply():
+            for a in todo:
+                a.set_xp(ARCHETYPE_MAX_XP)
+        self._edit(self.pd, t("max_all_arch_done", len(todo)), apply)
 
     def _ask_arch_level(self, a):
         """Pick an archetype level with a slider (0..10); returns the XP to store, or None.
@@ -163,10 +185,10 @@ class CharacterTab:
             big.config(text=t("arch_level_big", lvl))
             nxt = t("arch_next", lvl + 1, fmt(ARCHETYPE_LEVEL_XP[lvl + 1] - xp)) if lvl < 10 else t("arch_max_reached")
             xp_lbl.config(text="XP: %s / %s   ·   %s" % (fmt(xp), fmt(ARCHETYPE_MAX_XP), nxt))
-            bar.update_idletasks()
             w = bar.winfo_width()
             bar.delete("all")
-            bar.create_rectangle(0, 0, int(w * xp / float(ARCHETYPE_MAX_XP)), 6, fill=theme.RED_HI, outline="")
+            if w > 1:
+                bar.create_rectangle(0, 0, int(w * xp / float(ARCHETYPE_MAX_XP)), 6, fill=theme.RED_HI, outline="")
         scale.configure(command=update)
         bar.bind("<Configure>", update)
 
@@ -189,8 +211,12 @@ class CharacterTab:
         ttk.Button(btns, text=t("cancel"), command=win.destroy).pack(side="right")
         ttk.Button(btns, text="OK", style="Accent.TButton", command=ok).pack(side="right", padx=(0, 8))
         win.bind("<Return>", lambda e: ok())
+        def nudge(step):
+            var.set(max(0, min(10, int(round(var.get())) + step)))
+            update()
+            return "break"
         for key, step in (("<Left>", -1), ("<Right>", 1)):
-            win.bind(key, lambda e, s=step: (var.set(max(0, min(10, int(round(var.get())) + s))), update()))
+            win.bind(key, lambda e, s=step: nudge(s))
         update()
         win.update_idletasks()
         need = win.winfo_reqheight()

@@ -1,6 +1,7 @@
-"""Sharing builds by code: copying is one click, "Paste a build" shows the code, what is in it, and wears it."""
+"""Sharing builds by code: copying is one click, "Paste a build" shows the code, what is in it, and wears it.
+"My builds" keeps builds under names of their own."""
 from .common import *  # noqa: F401,F403
-from .. import build, loadout
+from .. import build, loadout, mybuilds
 
 
 class BuildMixin:
@@ -72,21 +73,17 @@ class BuildMixin:
             add_box.state(["!disabled" if n else "disabled"])
             if not n:
                 add_var.set(False)
+            keep_btn.state(["disabled" if bad else "!disabled"])
             if bad:
                 note.config(text=t("build_" + bad) if text else t("build_waiting"),
                             style="Warn.TLabel" if text else "Muted.TLabel")
                 return wear_btn.state(["disabled"])
-            arch = " / ".join(archetype_label(loadout.arch_of(p.entry["ProfileId"])) for p in
-                              (b.items.get(21), b.items.get(22)) if p is not None and p.entry)
+            arch = self._build_archs(b)
             have = sum(r.state in (build.OK, build.LOWER) for r in now["rows"])
-            worn = build.capture(self.char).items
-            same = b.items and set(b.items) == set(worn) and all(ids(b.items[s]) == ids(worn[s]) for s in worn)
+            same = self._is_worn(b)
             note.config(style="Muted.TLabel", text=now["from"] + t("build_good", b.name or arch, have, len(now["rows"]))
                         + (" " + t("build_wear_same") if same else ""))
             wear_btn.state(["!disabled" if b.items and not same else "disabled"])
-
-        def ids(p):
-            return p.id, sorted(x.id for x in p.parts)
 
         def put(text, origin):
             now["from"] = origin
@@ -121,32 +118,10 @@ class BuildMixin:
             return None
 
         def wear():
-            b, extra = now["build"], missing() if add_var.get() else []
-
-            def change():
-                for e in extra:
-                    inst, has_qty = ADD_RULES[e["Type"]]
-                    self.char.add_item(e["ProfileId"], 1 if has_qty else None, inst)
-                return loadout.wear(b, self.char)
-            res = self._edit(self.pd, t("build_worn"), change)
-            if res is None:
-                return
-            n, left = res
-            if not n and not extra:
-                self.undo_last()                                # nothing changed: leave no entry behind
-            text = t("build_wear_done") if n else t("build_wear_none")
-            if left:
-                text += "\n\n" + t("build_wear_left") + "\n" + "\n".join("• %s: %s" % (
-                    db().item_name(p.entry) if p.entry else p.id, t("build_left_" + why)) for p, why in left[:14])
-                if len(left) > 14:
-                    text += "\n…"
-            dlc = sum((e.get("World") or "").startswith("World_DLC") for e in extra)
-            if dlc:
-                text += "\n\n" + t("many_dlc", dlc)
-            messagebox.showinfo(TITLE, text, parent=win)
+            n = self._wear_build(now["build"], win, missing() if add_var.get() else [])
             if n:
                 win.destroy()
-            else:
+            elif n == 0:
                 read()
 
         def where(_e=None):
@@ -160,6 +135,8 @@ class BuildMixin:
         add_box = ttk.Checkbutton(bar, text="", variable=add_var)
         add_box.pack(side="left", padx=(12, 0))
         ttk.Button(bar, text=t("close"), command=win.destroy).pack(side="right")
+        keep_btn = ttk.Button(bar, text=t("mb_keep"), command=lambda: self._keep_build(now["build"], win))
+        keep_btn.pack(side="right", padx=(0, 8))
         tbl.tv.bind("<Double-1>", where)
         tbl.on_menu(lambda: [(t("menu_where"), where,
                               bool((now["rows"][int(tbl.selected())].entry or {}).get("Note")))])
@@ -174,12 +151,194 @@ class BuildMixin:
         self._build_win, self._build_field = win, field
         return win
 
+    def _wear_build(self, b, win, extra=(), traits=False):
+        """Put a build on as one change; `extra`: items to add first, `traits`: spend the points as in the build too.
+        Says what was left out. Returns the number of changes, None if nothing could be edited."""
+        def change():
+            for e in extra:
+                inst, has_qty = ADD_RULES[e["Type"]]
+                self.char.add_item(e["ProfileId"], 1 if has_qty else None, inst)
+            n, left = loadout.wear(b, self.char)
+            m, less = loadout.spread_traits(b, self.char) if traits else (0, [])    # after the archetypes: the limits
+            return n + m, left + less                                               # of the traits depend on them
+        res = self._edit(self.pd, t("build_worn"), change)
+        if res is None:
+            return None
+        n, left = res
+        if not n and not extra:
+            self.undo_last()                                    # nothing changed: leave no entry behind
+        text = t("mb_wear_done" if traits else "build_wear_done") if n else t("build_wear_none" if left else
+                                                                               "build_wear_same")
+        if left:
+            text += "\n\n" + t("build_wear_left") + "\n" + "\n".join("• %s: %s" % (
+                db().item_name(p.entry) if p.entry else p.id, t("build_left_" + why)) for p, why in left[:14])
+            if len(left) > 14:
+                text += "\n…"
+        dlc = sum((e.get("World") or "").startswith("World_DLC") for e in extra)
+        if dlc:
+            text += "\n\n" + t("many_dlc", dlc)
+        messagebox.showinfo(TITLE, text, parent=win)
+        return n
+
+    def _is_worn(self, b):
+        """The character wears exactly the items of this build (traits aside)."""
+        def ids(p):
+            return p.id, sorted(x.id for x in p.parts)
+        worn = build.capture(self.char).items
+        return bool(b.items) and set(b.items) == set(worn) and all(ids(b.items[s]) == ids(worn[s]) for s in worn)
+
+    @staticmethod
+    def _build_archs(b):
+        return " / ".join(archetype_label(loadout.arch_of(p.entry["ProfileId"])) for p in
+                          (b.items.get(21), b.items.get(22)) if p is not None and p.entry)
+
+    # --- my builds -----------------------------------------------------------------------------------------------
+
+    def _store_builds(self, saved, win):
+        try:
+            mybuilds.store(saved)
+            return True
+        except OSError as e:
+            messagebox.showerror(TITLE, t("mb_no_write", e), parent=win)
+            return False
+
+    def _keep_build(self, b, win):
+        """Ask for a name and save a build under it. Returns the name, or None."""
+        saved = mybuilds.load()
+        name = simpledialog.askstring(t("mb_title"), t("mb_name"), b.name or self._build_archs(b), parent=win)
+        name = build.clean_name(name)
+        if not name:
+            return None
+        i = mybuilds.find(saved, name)
+        if i is None and len(saved) >= mybuilds.MAX_BUILDS:
+            messagebox.showinfo(TITLE, t("mb_full", mybuilds.MAX_BUILDS), parent=win)
+            return None
+        if i is not None and not messagebox.askyesno(TITLE, t("mb_replace", saved[i].name), parent=win):
+            return None
+        new = mybuilds.Saved(name, build.Build(b.items, b.traits, name))
+        if i is None:
+            saved.append(new)
+        else:
+            saved[i] = new
+        if not self._store_builds(saved, win):
+            return None
+        self.set_status(t("mb_saved", name), dirty=self.dirty)
+        return name
+
+    def show_my_builds(self):
+        """The saved builds, what is in the picked one, and a button to put it on."""
+        if self.char is None:
+            return
+        win = DarkWindow(self, t("mb_title"), "860x660")
+        saved, rows = [], []
+        top = ttk.Frame(win.body)
+        top.pack(fill="x", pady=(0, 8))
+        ttk.Button(top, text=t("mb_save_now"), style="Accent.TButton", command=lambda: keep()).pack(side="left")
+        ttk.Label(top, text=t("mb_note"), style="Muted.TLabel", wraplength=theme.px(560), justify="left").pack(
+            side="left", padx=(12, 0))
+        bar = ttk.Frame(win.body)
+        bar.pack(side="bottom", fill="x", pady=(10, 0))
+        lst = Table(win.body, [("name", t("mb_col_name")), ("arch", t("mb_col_arch")), ("have", t("mb_col_have")),
+                               ("on", "")], [300, 260, 120, 90], height=6)
+        lst.pack(fill="both", expand=True, pady=(0, 8))
+        tbl = self._build_table(win.body)
+        spread = tk.BooleanVar(value=settings.get("build_traits") is not False)
+
+        def fill(pick=None):
+            """Read the file again and show it; `pick`: the name to select."""
+            saved[:] = mybuilds.load()
+            lst.clear()
+            for i, s in enumerate(saved):
+                cmp_ = build.compare(s.build, self.char)
+                have = sum(r.state in (build.OK, build.LOWER) for r in cmp_)
+                lst.add(i, (s.name, self._build_archs(s.build), t("mb_have", have, len(cmp_)),
+                            t("mb_on") if self._is_worn(s.build) else ""))
+            if not saved:
+                lst.add("none", (t("mb_none"), "", "", ""), tags=("muted",))
+            i = mybuilds.find(saved, pick) if pick else None
+            if saved:
+                lst.select(i if i is not None else 0)
+            show()
+
+        def current():
+            sel = lst.selected()
+            return saved[int(sel)] if sel not in (None, "none") and int(sel) < len(saved) else None
+
+        def show(_e=None):
+            s = current()
+            rows[:] = build.compare(s.build, self.char) if s is not None else []
+            self._build_fill(tbl, rows)
+            for b in need_one:
+                b.state(["!disabled" if s is not None else "disabled"])
+
+        def keep():
+            b = build.capture(self.char)
+            if not (b.items or b.traits):
+                return messagebox.showinfo(TITLE, t("build_empty"), parent=win)
+            name = self._keep_build(b, win)
+            if name:
+                fill(name)
+
+        def wear():
+            s = current()
+            if s is None:
+                return
+            settings.set("build_traits", bool(spread.get()))
+            if self._wear_build(s.build, win, traits=spread.get()):
+                win.destroy()
+
+        def rename():
+            s = current()
+            if s is None:
+                return
+            name = build.clean_name(simpledialog.askstring(t("mb_title"), t("mb_name"), s.name, parent=win))
+            if not name or name == s.name:
+                return
+            other = mybuilds.find(saved, name)
+            if other is not None and saved[other] is not s:
+                return messagebox.showinfo(TITLE, t("mb_taken", name), parent=win)
+            s.name = name
+            self._store_builds(saved, win)
+            fill(name)
+
+        def delete():
+            s = current()
+            if s is None or not messagebox.askyesno(TITLE, t("mb_delete_ask", s.name), parent=win, safe_default=True):
+                return
+            saved.remove(s)
+            self._store_builds(saved, win)
+            fill()
+
+        def copy():
+            s = current()
+            if s is not None:
+                self.copy_text(build.Build(s.build.items, s.build.traits, s.name).code())
+                self.set_status(t("mb_copied", s.name), dirty=self.dirty)
+        wear_btn = ttk.Button(bar, text=t("build_wear"), style="Accent.TButton", command=wear)
+        wear_btn.pack(side="left")
+        ttk.Checkbutton(bar, text=t("mb_spread"), variable=spread).pack(side="left", padx=(12, 0))
+        ttk.Button(bar, text=t("close"), command=win.destroy).pack(side="right")
+        del_btn = ttk.Button(bar, text=t("mb_delete"), command=delete, width=-1)
+        ren_btn = ttk.Button(bar, text=t("mb_rename"), command=rename, width=-1)
+        copy_btn = ttk.Button(bar, text=t("mb_copy"), command=copy, width=-1)
+        for b in (del_btn, ren_btn, copy_btn):
+            b.pack(side="right", padx=(0, 8))
+        need_one = (wear_btn, del_btn, ren_btn, copy_btn)
+        lst.tv.bind("<<TreeviewSelect>>", show)
+        lst.on_activate(wear)
+        lst.on_menu(lambda: [] if current() is None else [
+            (t("build_wear"), wear), (t("mb_copy"), copy), (t("mb_rename"), rename), None, (t("mb_delete"), delete)])
+        fill()
+        self._mb_win, self._mb_list, self._mb_spread = win, lst, spread
+        self._mb_do = {"keep": keep, "wear": wear, "rename": rename, "delete": delete, "copy": copy}
+        return win
+
     # --- the list ------------------------------------------------------------------------------------------------
 
     def _build_table(self, parent):
         cols = [("slot", t("build_col_slot")), ("item", t("col_item")), ("lvl", t("col_level")),
                 ("state", t("build_col_state"))]
-        tbl = Table(parent, cols, [int(w * theme.SCALE) for w in (130, 320, 130, 150)], height=8)
+        tbl = Table(parent, cols, [130, 320, 130, 150], height=8)
         tbl.pack(fill="both", expand=True)
         return tbl
 

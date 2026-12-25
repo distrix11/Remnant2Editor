@@ -217,7 +217,9 @@ class Loadout:
             plan.append((s, e, skill, entry, field))
         gone = {arch_of(self.worn[s].path) for s, *_ in plan} | {arch_of(e.path) for _s, e, *_ in plan}
         for s, *_ in plan:
-            self._trait_of(arch_of(self.worn[s].path))["SlotIndex"].value = -1
+            old_tr = self._trait_of(arch_of(self.worn[s].path))
+            if old_tr is not None:
+                old_tr["SlotIndex"].value = -1
             for k in (s, SKILL_OF[s]):
                 if self.worn.get(k) is not None:
                     self.worn[k].entry["EquipmentSlotIndex"].value = -1
@@ -316,7 +318,7 @@ class Loadout:
         props.insert(props.index(level) if level is not None else len(props), mods)
 
 
-MISSING, NOT_USED, NO_PLACE = "missing", "arch", "place"
+MISSING, NOT_USED, NO_PLACE, NOT_OPEN, LESS = "missing", "arch", "place", "closed", "less"
 
 
 def wear(build, char):
@@ -384,6 +386,34 @@ def wear(build, char):
     return n, left
 
 
+def spread_traits(build, char):
+    """Spend the trait points as in the build: its traits first, everything else back to 0. Never more than the
+    character has, nor than fits beside the free points of the archetype. A build without traits changes nothing.
+    Returns (number of traits changed, [(Part, why it is lower or left out)])."""
+    if not build.traits:
+        return 0, []
+    mine = [tr for tr in char.traits() if tr.kind in char.SPENDABLE_KINDS]
+    by_path = {(tr.path or "").lower(): i for i, tr in enumerate(mine)}
+    points, levels, left = char.trait_budget()[1], [0] * len(mine), []
+    for part in build.traits:
+        i = by_path.get(((part.entry or {}).get("ProfileId") or "?").lower())
+        if i is None:
+            left.append((part, NOT_OPEN))
+            continue
+        levels[i] = min(part.level or 0, char.trait_cap(mine[i]))
+        if points is not None:
+            levels[i] = min(levels[i], max(0, points))
+            points -= levels[i]
+        if levels[i] < (part.level or 0):
+            left.append((part, LESS))
+    n = 0
+    for tr, v in zip(mine, levels):
+        if (tr.level or 0) != v:
+            tr.set_level(v)
+            n += 1
+    return n, left
+
+
 def problems(char):
     """Broken links between items and what is attached to them, and slots worn twice (for the tests)."""
     lo, out = Loadout(char), []
@@ -405,14 +435,18 @@ def problems(char):
         s = i.entry["EquipmentSlotIndex"].value
         if s != -1 and seen.setdefault(s, i.id) != i.id:
             out.append("slot %d worn twice" % s)
-        slots = [(_int(b["ModSlot"].value), _int(b["ModItemID"].value)) for b in lo._mods(i)]
-        for n, k in slots:
+        for b in lo._mods(i):
+            n, k = _int(b["ModSlot"].value), _int(b["ModItemID"].value)
             if k == -1:
                 continue
             m = lo.by_id.get(k)
             q = m._iprop("EquippedModSlotID") if m is not None else None
             if m is None or lo.host_of(m) is None or lo.host_of(m).id != i.id or (_int(q.value) if q else 0) != n:
                 out.append("%d lists %d in slot %d, which does not point back" % (i.id, k, n))
+            elif b.get("ModLevel") is not None and _int(b["ModLevel"].value) != (m.level or 0):
+                out.append("%d ModLevel for %d (%d) differs from item level (%d)" % (
+                    i.id, k, _int(b["ModLevel"].value), m.level or 0))
+        slots = [(_int(b["ModSlot"].value), _int(b["ModItemID"].value)) for b in lo._mods(i)]
         used = [n for n, k in slots if k != -1]
         if len(set(used)) != len(used):
             out.append("%d has two things in one slot" % i.id)

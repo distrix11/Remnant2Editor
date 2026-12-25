@@ -15,7 +15,7 @@ from .. import settings
 from .. import theme
 from ..i18n import t
 
-FRAME_MS = 15
+FRAME_MS = 12
 
 
 def enabled():
@@ -78,7 +78,11 @@ class _Clock:
         finally:
             self.running = bool(self.jobs)
             if self.running:
-                root.after(0 if self.flush else FRAME_MS, self._frame, root)
+                try:
+                    root.after(0 if self.flush else FRAME_MS, self._frame, root)
+                except tk.TclError:     # the window was closed in the middle of an animation
+                    self.running = False
+                    self.jobs.clear()
         if self.running and self.flush:
             if self.flush() != 0 or time.perf_counter() - start < 0.001:
                 time.sleep(0.002)       # no desktop composition to wait for: do not spin
@@ -376,7 +380,7 @@ class Splash(tk.Toplevel):
         self.c.itemconfigure(self.status, text=text)
         self.update()
 
-    def finish(self, done, min_total=1.1):
+    def finish(self, done, min_total=0.45):
         """Fill the bar, keep the splash up at least `min_total` seconds in total, fade out, then done()."""
         self.step(1.0, t("sp_ready"))
 

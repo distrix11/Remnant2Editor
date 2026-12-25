@@ -35,7 +35,8 @@ ARCHETYPE_MAX_XP = ARCHETYPE_LEVEL_XP[-1]
 
 def archetype_level_for_xp(xp):
     """Archetype level (0..10) for a total XP value."""
-    return max(i for i, need in enumerate(ARCHETYPE_LEVEL_XP) if (xp or 0) >= need)
+    v = max(0, int(xp or 0))
+    return max(i for i, need in enumerate(ARCHETYPE_LEVEL_XP) if v >= need)
 
 
 def archetype_xp_for_level(level):
@@ -161,8 +162,12 @@ class Item:
         t = self.instance_type
         if "/Items/Mods/" in (self.path or ""):       # weapon mods have no level in the game
             return False
+        from .itemdb import db
+        e = db().by_path.get((self.path or "").lower())
+        if e is not None:
+            return e.get("Type") in ("weapon", "mutator", "fragment")
         return t in ("RangedWeaponInstanceData", "EquipmentModInstanceData") or (
-            t == "EquipmentInstanceData" and self.category in ("Weapons", "Melee", "Relics", "RelicFragments"))
+            t == "EquipmentInstanceData" and self.category in ("Weapons", "Melee"))
 
     @property
     def max_level(self):
@@ -173,7 +178,7 @@ class Item:
     @property
     def is_special_weapon(self):
         from .itemdb import MAX_LEVEL_SPECIAL, db
-        e = db().by_path.get(self.path.lower())
+        e = db().by_path.get((self.path or "").lower())
         return bool(e) and e.get("Type") == "weapon" and self.max_level == MAX_LEVEL_SPECIAL
 
     def set_quantity(self, qty):
@@ -193,6 +198,26 @@ class Item:
                 o.extra = b"\0\0\0\0"
         o.props.props.append(self.char.make_int("Quantity", qty))
 
+    def _sync_host_mod_level(self, level):
+        """When an attached mutator or relic fragment is upgraded, keep ModLevel in its host's Mods array in sync."""
+        item_id = self.id
+        for other in self.char.items():
+            mods_prop = other._iprop("Mods")
+            if mods_prop is None:
+                continue
+            inner = mods_prop.value.value.get("Mods")
+            if inner is None:
+                continue
+            for bag in inner.value.items:
+                mid = bag.get("ModItemID")
+                if mid is not None and mid.value == item_id:
+                    ml = bag.get("ModLevel")
+                    if ml is not None:
+                        if isinstance(ml.value, ByteProp):
+                            ml.value.value = level
+                        else:
+                            ml.value = level
+
     def set_level(self, level, allow_over_max=False):
         level = int(level)
         if not (0 <= level <= 255):
@@ -208,14 +233,19 @@ class Item:
                 p.value.value = level
             else:
                 p.value = level
+            self._sync_host_mod_level(level)
             return
         if level == 0:
+            self._sync_host_mod_level(level)
             return
+        if o is None:
+            raise SaveFormatError("item has no instance data")
         if o.props is None:
             o.props = PropertyBag(terminator=self.char.sd.fname("None"))
             if not o.extra:
                 o.extra = b"\0\0\0\0"
         o.props.props.append(self.char.make_byte("Level", level))
+        self._sync_host_mod_level(level)
 
     def __repr__(self):
         return "Item(%d %s q=%s l=%s)" % (self.id, self.name, self.quantity, self.level)
@@ -260,6 +290,16 @@ class Archetype:
 # The four traits every character has from the start. The game keeps many ordinary traits (Bloodstream, Leech...)
 # in the same Traits/Core folder, so the folder alone does not make a trait "core".
 CORE_TRAITS = ("Trait_Vigor", "Trait_Endurance", "Trait_Spirit", "Trait_Expertise")
+TRAIT_MAX = 10
+# The primary archetype puts five points of its own into the base traits, in the order of CORE_TRAITS. They are not in
+# the save. A trait stops at 10 together with them, and the game hands back every point above that.
+# From remnant2.wiki.gg (Core Trait Allocation); Gunslinger and Medic also seen on a real character.
+CORE_GIFTS = {
+    "alchemist": (1, 0, 2, 2), "archon": (1, 1, 3, 0), "challenger": (3, 2, 0, 0), "engineer": (2, 3, 0, 0),
+    "explorer": (0, 2, 2, 1), "gunslinger": (2, 1, 0, 2), "handler": (1, 1, 0, 3), "hunter": (1, 2, 0, 2),
+    "invader": (0, 4, 1, 0), "invoker": (2, 0, 0, 3), "medic": (2, 0, 1, 2), "ritualist": (0, 0, 3, 2),
+    "summoner": (1, 0, 3, 1), "warden": (0, 1, 2, 2),
+}
 
 
 def trait_kind(path):
@@ -404,8 +444,9 @@ class Character:
         return [Item(self, e) for e in self._inv["Items"].value.items]
 
     def find_item(self, path):
+        low = (path or "").lower()
         for it in self.items():
-            if it.path == path:
+            if (it.path or "").lower() == low:
                 return it
         return None
 
@@ -429,16 +470,14 @@ class Character:
     def _add_entry(self, path, quantity, instance_type):
         if self.find_item(path) is not None:
             raise ValueError("item already in inventory")
-        if not path.startswith("/Game/") or "." not in path:
+        if not path or not path.startswith("/Game/") or "." not in path:
             raise ValueError("item path must look like /Game/.../Name.Name_C")
+        if quantity is not None:
+            quantity = int(quantity)
+            if not (0 < quantity <= 2147483647):
+                raise ValueError("quantity must be 1..2147483647")
         sd = self.sd
-        # ItemBP reference object (reuse if the path is already referenced)
-        bp_index = next((o.object_index for o in sd.objects if o.was_loaded and o.path == path), None)
-        if bp_index is None:
-            o = UObject()
-            o.was_loaded = 1
-            o.path = path
-            bp_index = sd.add_object(o)
+        bp_index = self._bp_index(path)
         # InstanceData object
         inst = UObject()
         inst.was_loaded = 0
@@ -480,9 +519,10 @@ class Character:
         Codes: type, equipped, attached, mods, radial."""
         from .itemdb import db
         out = []
-        e = db().by_path.get(item.path.lower())
+        low = (item.path or "").lower()
+        e = db().by_path.get(low)
         kind = e.get("Type") if e else None
-        if kind not in self.DELETABLE_TYPES or "/archetypes/" in item.path.lower():
+        if kind not in self.DELETABLE_TYPES or "/archetypes/" in low:
             out.append(("type", kind or "?"))
         slot = item.entry.get("EquipmentSlotIndex")
         if slot is not None and slot.value != -1:
@@ -581,7 +621,7 @@ class Character:
         """Add a weapon at +0, shaped like the game's own entries (see above). Returns the new Item."""
         from .itemdb import db
         d = db()
-        e = d.by_path.get(path.lower())
+        e = d.by_path.get((path or "").lower())
         if e is None or e.get("Type") != "weapon":
             raise ValueError("not a known weapon: %s" % path)
         sub = e.get("Subtype")
@@ -617,14 +657,19 @@ class Character:
         if e is None or e.get("Type") != "fragment" or e.get("Disabled"):
             raise ValueError("not a known relic fragment: %s" % path)
         level = self.best_fragment_level() if level is None else int(level)
+        if not (1 <= level <= 255):
+            raise ValueError("fragment level must be 1..255")
         it = self._add_entry(e["ProfileId"], None, "EquipmentModInstanceData")
         it.instance.props.props.append(self.make_byte("Level", level))
         return it
 
     def set_currency(self, path, qty):
+        qty = int(qty)
+        if not (0 < qty <= 2147483647):
+            raise ValueError("quantity must be 1..2147483647")
         it = self.find_item(path)
         if it is None:
-            return self.add_item(path, int(qty), "ItemInstanceData")
+            return self.add_item(path, qty, "ItemInstanceData")
         it.set_quantity(qty)
         return it
 
@@ -642,6 +687,27 @@ class Character:
         return [Trait(self, e) for e in self._trait_entries()]
 
     SPENDABLE_KINDS = ("core", "trait", "archetype_trait")
+
+    def trait_gift(self, trait):
+        """(points, archetype) a worn archetype adds to this trait for free, (0, "") if none: the primary one to the
+        base traits, both to the trait they unlock (as many as their level)."""
+        worn = [self.archetype, self.secondary]
+        if trait.kind == "core":
+            leaf = (trait.path or "").rsplit("/", 1)[-1].split(".", 1)[0]
+            gifts = CORE_GIFTS.get(worn[0].replace(" ", "").lower())
+            n = gifts[CORE_TRAITS.index(leaf)] if gifts else 0
+            return (n, worn[0]) if n else (0, "")
+        if trait.kind == "archetype_trait":
+            name = (archetype_trait_of(trait.path) or "").lower()
+            for a in self.archetypes():
+                if a.name.lower() == name and name in [w.lower() for w in worn]:
+                    return min(TRAIT_MAX, a.level or 0), a.name
+        return 0, ""
+
+    def trait_cap(self, trait):
+        """The highest level that own points can give this trait now. The trait of a worn archetype takes none."""
+        n, name = self.trait_gift(trait)
+        return 0 if name and trait.kind == "archetype_trait" else TRAIT_MAX - n
 
     def find_trait(self, path):
         low = (path or "").lower()
@@ -664,12 +730,7 @@ class Character:
         if p is None:
             raise SaveFormatError("character has no trait list")
         sd = self.sd
-        bp_index = next((o.object_index for o in sd.objects if o.was_loaded and o.path == path), None)
-        if bp_index is None:
-            o = UObject()
-            o.was_loaded = 1
-            o.path = path
-            bp_index = sd.add_object(o)
+        bp_index = self._bp_index(path)
         entry = PropertyBag([
             self.make_bool("Transient", False),
             self.make_int("Level", level),
@@ -682,8 +743,8 @@ class Character:
         return Trait(self, entry)
 
     def trait_budget(self):
-        """(spent, available) trait points. Spent = levels of core + regular traits (archetype traits and
-        perks are free); available = TraitPoints (falls back to TraitRank)."""
+        """(spent, available) trait points. Spent = levels of core, regular, and unlocked archetype traits
+        (archetypes and perks are free); available = TraitPoints (falls back to TraitRank)."""
         spent = sum(t.level for t in self.traits() if t.kind in self.SPENDABLE_KINDS)
         avail = self.trait_points if self.trait_points is not None else self.trait_rank
         return spent, avail

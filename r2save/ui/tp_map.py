@@ -11,6 +11,7 @@ from tkinter import ttk
 
 from .. import theme
 from ..i18n import t
+from .common import bind_wheel, wheel_delta, popup
 
 NODE_W, HEAD_H, MARK, MARK_GAP, MARKS_PER_ROW = 196, 40, 18, 6, 7
 COL_GAP, ROW_GAP, PAD = 50, 18, 24
@@ -84,13 +85,19 @@ def layout(zone_ids, adj):
 
 
 class TeleportMap(ttk.Frame):
-    """Canvas with scrollbars. `on_pick(iid)` selects a table row, `on_activate(iid)` teleports (double-click)."""
+    """Canvas with scrollbars, zoom, center button, tooltips, and context menu."""
 
-    def __init__(self, master, on_pick, on_activate, zone_label):
+    def __init__(self, master, on_pick, on_activate, zone_label, menu=None):
         super().__init__(master)
-        self.on_pick, self.on_activate, self.zone_label = on_pick, on_activate, zone_label
+        self.on_pick, self.on_activate, self.zone_label, self._menu_cb = on_pick, on_activate, zone_label, menu
         self.k = max(1.0, master.winfo_fpixels("1i") / 96.0)
-        self.c = tk.Canvas(self, bg=theme.PANEL, highlightthickness=0, bd=0)
+        self._zoom = 1.0
+        self._last_args = None
+        self._font_cache = None
+        self._popup = None
+        self._tip_win = None
+        self._tip_iid = None
+        self.c = tk.Canvas(self, bg=theme.PANEL, highlightthickness=0, bd=0, height=theme.px(120))
         ys = ttk.Scrollbar(self, orient="vertical", command=self.c.yview)
         xs = ttk.Scrollbar(self, orient="horizontal", command=self.c.xview)
         self.c.configure(yscrollcommand=ys.set, xscrollcommand=xs.set)
@@ -101,7 +108,14 @@ class TeleportMap(ttk.Frame):
         self.columnconfigure(0, weight=1)
         self.info = ttk.Label(self, text="", style="Muted.TLabel")
         self.info.grid(row=2, column=0, columnspan=2, sticky="w", pady=(4, 0))
-        self.marks = []            # (x1, y1, x2, y2, iid, text)
+        bar = ttk.Frame(self, style="Card.TFrame", padding=theme.px(4))      # over the corner of the map: no height lost
+        bar.place(in_=self.c, relx=1.0, rely=0.0, x=-theme.px(8), y=theme.px(8), anchor="ne")
+        ttk.Button(bar, text="+", width=3, style="Panel.TButton", command=lambda: self._set_zoom(self._zoom + 0.15)).pack(side="right", padx=(4, 0))
+        ttk.Button(bar, text="100%", width=5, style="Panel.TButton", command=lambda: self._set_zoom(1.0)).pack(side="right", padx=(4, 0))
+        ttk.Button(bar, text="−", width=3, style="Panel.TButton", command=lambda: self._set_zoom(self._zoom - 0.15)).pack(side="right", padx=(4, 0))
+        ttk.Button(bar, text=t("map_center"), width=-1, style="Panel.TButton", command=self._center_current).pack(side="right", padx=(8, 0))
+        self.marks = []            # (x1, y1, x2, y2, iid, link, zone)
+        self._mark_boxes = {}      # iid -> (x, y, s)
         self.selected = None
         self._drag = None
         c = self.c
@@ -109,21 +123,43 @@ class TeleportMap(ttk.Frame):
         c.bind("<B1-Motion>", self._motion)
         c.bind("<ButtonRelease-1>", self._release)
         c.bind("<Double-1>", self._double)
+        c.bind("<Button-3>", self._right)
         c.bind("<Motion>", self._hover)
-        c.bind("<Enter>", lambda e: c.bind_all("<MouseWheel>", self._wheel))
-        c.bind("<Leave>", lambda e: (c.unbind_all("<MouseWheel>"), self._show_info(None)))
+        c.bind("<Leave>", lambda e: (self._show_info(None), self._hide_tip()))
+        c.bind("<Destroy>", lambda e: self._hide_tip())
+        bind_wheel(c, self._wheel)
         self._legend = t("map_legend")
         self._view_key = None      # world shown last: a new one is centred on the current spawn point
         self._cur_box = None
+
+    def _set_zoom(self, z):
+        z = round(max(0.65, min(1.5, z)), 2)
+        if z != self._zoom:
+            self._zoom = z
+            if self._last_args is not None:
+                self.render(*self._last_args)
+
+    def set_selected(self, selected_iid):
+        """Update selection rectangle on canvas in O(1) without recomputing graph/layout."""
+        self.selected = selected_iid
+        if self._last_args is not None:         # zooming draws the map again from these
+            self._last_args = self._last_args[:3] + (selected_iid,)
+        self.c.delete("sel_mark")
+        b = self._mark_boxes.get(selected_iid)
+        if b is not None:
+            x, y, s = b
+            self.c.create_rectangle(x - 3, y - 3, x + s + 3, y + s + 3, outline=theme.GOLD, width=2, tags="sel_mark")
 
     # --- drawing ------------------------------------------------------------------------------------------------
 
     def render(self, world, rows, current, selected_iid=None):
         """world: the World; rows: the teleport table's links (index = row iid); current: (zone_id, name_id).
         The first time a world is shown the view is centred on the zone the game loads into."""
-        c, k = self.c, self.k
+        self._last_args = (world, rows, current, selected_iid)
+        c, k = self.c, self.k * self._zoom
         c.delete("all")
         self.marks = []
+        self._mark_boxes = {}
         self.selected = selected_iid
         if world is None:
             return
@@ -137,7 +173,9 @@ class TeleportMap(ttk.Frame):
         pos = layout(shown, adj)
         nw, m, mg = NODE_W * k, MARK * k, MARK_GAP * k
         title_w = nw - 52 * k
-        fnt = tkfont.Font(root=c, font=theme.FONT_B)
+        if self._font_cache is None:
+            self._font_cache = tkfont.Font(root=c, font=theme.FONT_B)
+        fnt = self._font_cache
         line_h = fnt.metrics("linespace")
 
         def title_lines(text):
@@ -158,11 +196,25 @@ class TeleportMap(ttk.Frame):
             r = (n + MARKS_PER_ROW - 1) // MARKS_PER_ROW
             heights[zid] = head[zid] + (r * (m + mg) + mg if r else 0)
         hh = HEAD_H * k
-        row_h = max(heights.values() or [hh]) + ROW_GAP * k
+        # compact vertical spacing: compute per-row max height instead of inflating every row globally
+        row_buckets = {}
+        for zid, (_col, row) in pos.items():
+            rk = round(row, 2)
+            row_buckets[rk] = max(row_buckets.get(rk, hh), heights[zid])
+        sorted_rows = sorted(row_buckets)
+        row_y = {}
+        cur_y = PAD * k
+        prev_r = None
+        for rk in sorted_rows:
+            if prev_r is not None:
+                gap_mul = 1.6 if (rk - prev_r) > 1.05 else 1.0
+                cur_y += row_buckets[prev_r] + ROW_GAP * k * gap_mul
+            row_y[rk] = cur_y
+            prev_r = rk
         col_w = nw + COL_GAP * k
         box = {}
         for zid, (col, row) in pos.items():
-            x, y = PAD * k + col * col_w, PAD * k + row * row_h
+            x, y = PAD * k + col * col_w, row_y[round(row, 2)]
             box[zid] = (x, y, x + nw, y + heights[zid])
         # lines first, under the boxes
         drawn = set()
@@ -174,10 +226,20 @@ class TeleportMap(ttk.Frame):
                     bx1, by1, bx2, by2 = box[b]
                     if ax1 > bx1:
                         ax1, ay1, ax2, ay2, bx1, by1, bx2, by2 = bx1, by1, bx2, by2, ax1, ay1, ax2, ay2
-                    sx, sy = ax2, ay1 + hh / 2
-                    ex, ey = (bx1, by1 + hh / 2) if bx1 > ax2 else (bx1 + nw / 2, by1)
-                    mx = (sx + ex) / 2
-                    c.create_line(sx, sy, mx, sy, mx, ey, ex, ey, smooth=True, fill=theme.BORDER, width=max(1, int(2 * k)))
+                    if bx1 > ax2:
+                        sx, sy = ax2, ay1 + hh / 2
+                        ex, ey = bx1, by1 + hh / 2
+                        mx = (sx + ex) / 2
+                        c.create_line(sx, sy, mx, sy, mx, ey, ex, ey, smooth=True, fill=theme.BORDER,
+                                      width=max(1, int(2 * k)))
+                    else:
+                        if ay1 > by1:
+                            ax1, ay1, ax2, ay2, bx1, by1, bx2, by2 = bx1, by1, bx2, by2, ax1, ay1, ax2, ay2
+                        sx, sy = (ax1 + ax2) / 2, ay2
+                        ex, ey = (bx1 + bx2) / 2, by1
+                        my = (sy + ey) / 2
+                        c.create_line(sx, sy, sx, my, ex, my, ex, ey, smooth=True, fill=theme.BORDER,
+                                      width=max(1, int(2 * k)))
         # boxes with their marks
         cur_zone = current[0] if current else None
         for zid, (x1, y1, x2, y2) in box.items():
@@ -206,7 +268,7 @@ class TeleportMap(ttk.Frame):
             self.after(60, self._center_current)       # once the canvas has its size
 
     def _center_current(self):
-        if self._cur_box is None:
+        if self._cur_box is None or not self.c.winfo_exists() or self.c.winfo_width() <= 1:
             return
         x1, y1, x2, y2 = self._cur_box
         self._center_on((x1 + x2) / 2, (y1 + y2) / 2)
@@ -230,8 +292,9 @@ class TeleportMap(ttk.Frame):
         if link.undiscovered_stone:
             col = theme.RED
         cx, cy, r = x + s / 2, y + s / 2, s / 2 - 1
+        self._mark_boxes[iid] = (x, y, s)
         if is_sel:
-            c.create_rectangle(x - 3, y - 3, x + s + 3, y + s + 3, outline=theme.RED_HI, width=2)
+            c.create_rectangle(x - 3, y - 3, x + s + 3, y + s + 3, outline=theme.GOLD, width=2, tags="sel_mark")
         if link.type == "Waypoint":
             c.create_polygon(cx, cy - r, cx + r, cy, cx, cy + r, cx - r, cy, fill=col, outline="")
         elif link.type == "Checkpoint":
@@ -240,7 +303,7 @@ class TeleportMap(ttk.Frame):
             c.create_polygon(cx - r * 0.8, cy + r * 0.7, cx + r * 0.8, cy + r * 0.7, cx, cy - r * 0.8,
                              fill="", outline=col, width=2)
         if is_cur:
-            c.create_oval(cx - r - 3, cy - r - 3, cx + r + 3, cy + r + 3, outline=theme.RED_GLOW, width=1)
+            c.create_oval(cx - r - 3, cy - r - 3, cx + r + 3, cy + r + 3, outline=theme.RED_GLOW, width=1.5)
         self.marks.append((x - 2, y - 2, x + s + 2, y + s + 2, iid, link, zone))
 
     # --- interaction --------------------------------------------------------------------------------------------
@@ -253,6 +316,7 @@ class TeleportMap(ttk.Frame):
         return None
 
     def _press(self, e):
+        self._hide_tip()
         self._drag = (e.x, e.y, False)
         self.c.scan_mark(e.x, e.y)
 
@@ -281,16 +345,71 @@ class TeleportMap(ttk.Frame):
             self.on_pick(hit[0])
             self.on_activate(hit[0])
 
+    def _right(self, e):
+        self._hide_tip()
+        hit = self._hit(e)
+        if hit is None or self._menu_cb is None:
+            return
+        self.on_pick(hit[0])
+        self.update_idletasks()
+        self._popup = popup(self.c, self._menu_cb(), e.x_root, e.y_root, self._popup)
+
+    def _hide_tip(self):
+        self._tip_iid = None
+        if self._tip_win is not None:
+            try:
+                self._tip_win.destroy()
+            except tk.TclError:
+                pass
+            self._tip_win = None
+
+    def _show_tip(self, hit, e):
+        iid, link, zone = hit
+        if iid == self._tip_iid and self._tip_win is not None:
+            return
+        self._hide_tip()
+        self._tip_iid = iid
+        txt = "%s\n%s" % (self.zone_label(zone.label), self.point_text(link))
+        tw = tk.Toplevel(self.c)
+        tw.wm_overrideredirect(True)
+        try:
+            tw.attributes("-topmost", True)
+        except tk.TclError:
+            pass
+        fr = tk.Frame(tw, bg=theme.BORDER, bd=0)
+        fr.pack()
+        tk.Label(fr, text=txt, justify="left", bg=theme.PANEL2, fg=theme.TEXT, font=theme.FONT_SUB,
+                 padx=10, pady=6).pack(padx=1, pady=1)
+        tw.update_idletasks()
+        sw, sh = tw.winfo_screenwidth(), tw.winfo_screenheight()
+        rw, rh = tw.winfo_reqwidth(), tw.winfo_reqheight()
+        x = max(8, min(e.x_root + 14, sw - rw - 8))
+        y = e.y_root + 18
+        if y + rh > sh - 44:
+            y = max(8, e.y_root - rh - 10)
+        tw.wm_geometry("+%d+%d" % (x, y))
+        self._tip_win = tw
+
     def _hover(self, e):
         hit = self._hit(e)
         self.c.configure(cursor="hand2" if hit else "")
         self._show_info(hit)
+        if hit is not None:
+            self._show_tip(hit, e)
+        else:
+            self._hide_tip()
 
     def _wheel(self, e):
+        d = wheel_delta(e)
+        if not d:
+            return "break"
+        step = -1 if d > 0 else 1
+        units = max(1, int(round(abs(d) * 3))) * step
         if e.state & 0x0001:                           # Shift: sideways
-            self.c.xview_scroll(int(-e.delta / 120) * 3, "units")
+            self.c.xview_scroll(units, "units")
         else:
-            self.c.yview_scroll(int(-e.delta / 120) * 3, "units")
+            self.c.yview_scroll(units, "units")
+        return "break"
 
     def _show_info(self, hit):
         if hit is None:

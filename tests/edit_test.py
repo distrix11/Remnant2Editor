@@ -45,7 +45,7 @@ weapon = next(i for i in ch.items() if i.instance_type == "RangedWeaponInstanceD
 weapon.set_level(2)
 print("level inserted on", weapon.name)
 
-arch = [a for a in ch.archetypes() if a.xp == 0][0]
+arch = min(ch.archetypes(), key=lambda a: a.xp or 0)      # a finished character has none without XP
 arch.set_xp(1000)
 print("xp on", arch.name)
 

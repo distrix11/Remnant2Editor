@@ -39,10 +39,16 @@ class TileGrid(ttk.Frame):
         c.bind("<Double-1>", lambda e: self._activate(e))
         c.bind("<Button-3>", self._right)
         c.bind("<Motion>", lambda e: self._set_hover(self.index_at(e.x, e.y)))
-        c.bind("<Enter>", lambda e: c.bind_all("<MouseWheel>", self._wheel))
         c.bind("<Leave>", self._leave)
+        bind_wheel(c, self._wheel)
         c.bind("<Control-KeyPress>", self._select_all_key)
         c.bind("<Return>", lambda e: self._on_activate())
+        c.bind("<Menu>", self._right_key)
+        c.bind("<Shift-F10>", self._right_key)
+        c.bind("<Home>", lambda e: self._jump(0))
+        c.bind("<End>", lambda e: self._jump(len(self.items) - 1))
+        c.bind("<Prior>", lambda e: self._move(-self._cols * 4))
+        c.bind("<Next>", lambda e: self._move(self._cols * 4))
         for key, step in (("Left", lambda: -1), ("Right", lambda: 1), ("Up", lambda: -self._cols),
                           ("Down", lambda: self._cols)):
             c.bind("<%s>" % key, lambda e, s=step: self._move(s()))
@@ -207,17 +213,34 @@ class TileGrid(ttk.Frame):
                              tags=g)
 
     def _fit(self, text, font, room):
-        """Text cut to `room` pixels with an ellipsis."""
+        """Text cut to `room` pixels with an ellipsis (cached + binary search)."""
+        if room <= 4 or not text:
+            return ""
+        cache = self.__dict__.setdefault("_fit_cache", {})
+        key = (text, font, int(room))
+        hit = cache.get(key)
+        if hit is not None:
+            return hit
         fonts = self.__dict__.setdefault("_fonts", {})
         f = fonts.get(font)
         if f is None:
             from tkinter import font as tkfont
             f = fonts[font] = tkfont.Font(root=self, font=font)
         if f.measure(text) <= room:
-            return text
-        while text and f.measure(text + "…") > room:
-            text = text[:-1]
-        return text.rstrip() + "…"
+            res = text
+        else:
+            lo, hi = 0, len(text)
+            while lo < hi:
+                mid = (lo + hi + 1) // 2
+                if f.measure(text[:mid] + "…") <= room:
+                    lo = mid
+                else:
+                    hi = mid - 1
+            res = text[:lo].rstrip() + "…"
+        if len(cache) > 4000:
+            cache.clear()
+        cache[key] = res
+        return res
 
     # --- mouse and keyboard -------------------------------------------------------------------------------------
 
@@ -230,11 +253,13 @@ class TileGrid(ttk.Frame):
                 self.c.itemconfigure("t%d" % n, fill=self._colors(n)[0])
 
     def _leave(self, _e):
-        self.c.unbind_all("<MouseWheel>")
         self._set_hover(None)
 
     def _wheel(self, e):
-        self._scroll_to(self.c.canvasy(0) - e.delta / 120.0 * (TILE_H + GAP) * self.k)
+        if self._height() <= self.c.winfo_height():
+            return "break"
+        self._scroll_to(self.c.canvasy(0) - wheel_delta(e) * (TILE_H + GAP) * self.k)
+        return "break"
 
     def _choose(self, sel, focus):
         old, self.sel, self.focus_i = self.sel, set(sel), focus
@@ -276,6 +301,25 @@ class TileGrid(ttk.Frame):
             self._choose({i}, i)
             self.update_idletasks()
         self._popup = popup(self.c, self._menu(), e.x_root, e.y_root, self._popup)
+
+    def _right_key(self, _e):
+        if self.focus_i is None and self.items:
+            self._choose({0}, 0)
+        if self.focus_i is None:
+            return "break"
+        x0, y0, x1, y1 = self.box(self.focus_i)
+        x = self.c.winfo_rootx() + int((x0 + x1) / 2 - self.c.canvasx(0))
+        y = self.c.winfo_rooty() + int(y1 - self.c.canvasy(0))
+        self._popup = popup(self.c, self._menu(), x, y, self._popup)
+        return "break"
+
+    def _jump(self, i):
+        if self.items:
+            i = max(0, min(len(self.items) - 1, i))
+            self._anchor = i
+            self.see(i)
+            self._choose({i}, i)
+        return "break"
 
     def _move(self, step):
         if self.items:

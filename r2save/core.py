@@ -29,18 +29,26 @@ COMPRESSOR_ZLIB = 3
 KNOWN_FILE_VERSIONS = (9,)
 
 
+MAX_DECOMP_SIZE = 256 * 1024 * 1024
+
+
 def peek_header(path):
     """(file format version, game build) read straight from the file, or (None, None)."""
     try:
         with open(path, "rb") as f:
             head = f.read(12)
-        version = struct.unpack_from("<I", head, 8)[0] if len(head) >= 12 else None
-        build = None
-        try:
-            buf = decompress(open(path, "rb").read())
-            build = struct.unpack_from("<i", buf, 12)[0]
-        except Exception:
-            pass
+            version = struct.unpack_from("<I", head, 8)[0] if len(head) >= 12 else None
+            build = None
+            try:
+                ch = f.read(_CHUNK_HDR.size)
+                if len(ch) == _CHUNK_HDR.size:
+                    tag, _csize, comp, c1, d1, _c2, _d2 = _CHUNK_HDR.unpack_from(ch, 0)
+                    if tag == CHUNK_TAG and comp == COMPRESSOR_ZLIB and 0 < c1 <= MAX_DECOMP_SIZE:
+                        raw = zlib.decompress(f.read(c1))
+                        if len(raw) >= 8:
+                            build = struct.unpack_from("<i", raw, 4)[0]
+            except Exception:
+                pass
         return version, build
     except OSError:
         return None, None
@@ -62,6 +70,8 @@ def decompress(data):
     if len(data) < 12:
         raise SaveFormatError("file too small")
     crc, decomp_size, version = struct.unpack_from("<IiI", data, 0)
+    if decomp_size < 12 or decomp_size > MAX_DECOMP_SIZE:
+        raise SaveFormatError("invalid decompressed size %d" % decomp_size)
     out = bytearray(8)
     p = 12
     n = 0
@@ -74,8 +84,15 @@ def decompress(data):
         if comp != COMPRESSOR_ZLIB:
             raise SaveFormatError("unknown compressor %d" % comp)
         p += _CHUNK_HDR.size
+        if p + c1 > len(data):
+            raise SaveFormatError("truncated chunk %d data at %d" % (n, p))
+        if d1 > MAX_DECOMP_SIZE or len(out) + d1 > MAX_DECOMP_SIZE:
+            raise SaveFormatError("chunk %d exceeds maximum size" % n)
         try:
-            raw = zlib.decompress(data[p:p + c1])
+            zd = zlib.decompressobj()
+            raw = zd.decompress(data[p:p + c1], d1 + 1)
+            if zd.unconsumed_tail:
+                raise SaveFormatError("chunk %d: decompressed size exceeds header" % n)
         except zlib.error as e:
             raise SaveFormatError("file is corrupted: chunk %d does not decompress (%s)" % (n, e))
         if len(raw) != d1:
@@ -83,6 +100,8 @@ def decompress(data):
         out += raw
         p += c1
         n += 1
+    if len(out) < 12:
+        raise SaveFormatError("file too small (no payload)")
     save_size = struct.unpack_from("<i", out, 8)[0]
     if save_size + 12 != decomp_size:
         raise SaveFormatError("size mismatch: %d + 12 != %d" % (save_size, decomp_size))
@@ -136,6 +155,8 @@ class Reader:
 
     def _u(self, k):
         s = _S[k]
+        if self.pos < 0 or self.pos + s.size > len(self.b):
+            raise SaveFormatError("read past end (%d+%d > %d)" % (self.pos, s.size, len(self.b)))
         v = s.unpack_from(self.b, self.pos)[0]
         self.pos += s.size
         return v
@@ -165,7 +186,10 @@ class Reader:
             data = self.raw((-n) * 2)
             if data[-2:] != b"\0\0":
                 raise SaveFormatError("bad UTF-16 string terminator at %d" % self.pos)
-            return WStr(data[:-2].decode("utf-16-le"))
+            try:
+                return WStr(data[:-2].decode("utf-16-le"))
+            except UnicodeDecodeError as e:
+                raise SaveFormatError("bad UTF-16 string at %d (%s)" % (self.pos, e))
         if self.pos + n > len(self.b):
             raise SaveFormatError("FString too long at %d" % self.pos)
         data = self.raw(n)
@@ -280,6 +304,8 @@ class FName:
 
     def write(self, w, ctx):
         i = ctx.name_index(self.name, self.index)
+        if not (0 <= i < 0x8000):
+            raise SaveFormatError("name table index %d exceeds 15-bit FName limit" % i)
         if self.number is not None:
             w.u16(i | 0x8000)
             w.i32(self.number)
@@ -326,6 +352,8 @@ class ObjectRef:
     def obj(self):
         if self.index == -1 or self._objects is None:
             return None
+        if not (0 <= self.index < len(self._objects)):
+            raise SaveFormatError("object reference %d out of range (0..%d)" % (self.index, len(self._objects) - 1))
         return self._objects[self.index]
 
     @property
@@ -994,11 +1022,12 @@ class UObject:
 # ----------------------------------------------------------------------------
 
 class SaveData:
-    __slots__ = ("pv", "class_path", "version", "objects", "names", "extra", "ctx")
+    __slots__ = ("pv", "class_path", "version", "objects", "names", "extra", "ctx", "_name_idx")
 
     @classmethod
     def read(cls, r, has_pv=True, has_path=True):
         sd = cls()
+        sd._name_idx = None
         sd.pv = r.raw(8) if has_pv else None
         sd.class_path = (r.fstring(), r.fstring()) if has_path else None
         names_off = r.i64()
@@ -1006,9 +1035,14 @@ class SaveData:
         objects_off = r.i64()
         data_off = r.pos
         maxpos = r.pos
+        if not (0 <= names_off <= len(r.b)) or not (0 <= objects_off <= len(r.b)):
+            raise SaveFormatError("invalid SaveData table offsets (%d, %d)" % (names_off, objects_off))
 
         r.pos = names_off
-        sd.names = [r.fstring() for _ in range(r.i32())]
+        n_names = r.i32()
+        if n_names < 0:
+            raise SaveFormatError("negative names count %d" % n_names)
+        sd.names = [r.fstring() for _ in range(n_names)]
         if any(n is None for n in sd.names):
             raise SaveFormatError("null entry in names table")
         maxpos = max(maxpos, r.pos)
@@ -1016,6 +1050,8 @@ class SaveData:
 
         r.pos = objects_off
         n = r.i32()
+        if n < 0:
+            raise SaveFormatError("negative objects count %d" % n)
         sd.objects = [UObject.read_entry(r, ctx, i) for i in range(n)]
         ctx.objects = sd.objects
         maxpos = max(maxpos, r.pos)
@@ -1057,9 +1093,16 @@ class SaveData:
 
     # -- helpers for building new objects --
     def fname(self, name, number=None):
-        if name not in self.names:
+        idx = getattr(self, "_name_idx", None)
+        if idx is None or len(idx) != len(self.names):
+            idx = {k: i for i, k in enumerate(self.names)}
+            self._name_idx = idx
+        i = idx.get(name)
+        if i is None:
+            i = len(self.names)
             self.names.append(name)
-        return FName(name, number, self.names.index(name))
+            idx[name] = i
+        return FName(name, number, i)
 
     def add_object(self, obj):
         self.objects.append(obj)
@@ -1092,12 +1135,16 @@ class PersistenceContainer:
         pc.version = r.u32()
         index_off = r.i32()
         dynamic_off = r.i32()
+        if not (0 <= index_off <= len(blob)) or not (0 <= dynamic_off <= len(blob)):
+            raise SaveFormatError("invalid PersistenceContainer offsets (%d, %d)" % (index_off, dynamic_off))
         r.pos = index_off
         infos = [(r.u64(), r.i32(), r.i32()) for _ in range(r.u32())]
         pc.destroyed = [r.u64() for _ in range(r.u32())]
         pc.actors = []
         by_id = {}
         for uid, off, size in infos:
+            if off < 0 or size < 0 or off + size > len(blob):
+                raise SaveFormatError("actor %x bounds (%d+%d) out of range" % (uid, off, size))
             ar = Reader(blob[off:off + size])
             a = Actor()
             a.has_transform = ar.u32()
@@ -1113,6 +1160,8 @@ class PersistenceContainer:
             uid = r.u64()
             tr = r.raw(80)
             cp = (r.fstring(), r.fstring())
+            if uid not in by_id:
+                raise SaveFormatError("dynamic actor %x missing from index" % uid)
             by_id[uid].dynamic = (uid, tr, cp)
         return pc
 

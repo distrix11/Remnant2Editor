@@ -6,9 +6,10 @@ import subprocess
 import sys
 import time
 
-from .core import SaveFile, decompress
+from .core import SaveFile, compress, decompress
 
-GAME_EXE = "Remnant2-Win64-Shipping.exe"
+GAME_EXES = ("Remnant2-Win64-Shipping.exe", "Remnant2-WinGDK-Shipping.exe")
+GAME_EXE = GAME_EXES[0]
 
 
 def default_save_dirs():
@@ -22,14 +23,15 @@ def default_save_dirs():
     return sorted(out)
 
 
-def _is_in_tasklist(output, exe=GAME_EXE):
-    """True if `exe` appears in `tasklist` output.
+def _is_in_tasklist(output, exe=None):
+    """True if any Remnant 2 executable (Steam/Epic Win64 or Game Pass WinGDK) appears in `tasklist` output.
 
-    tasklist cuts the image name to 25 characters ("Remnant2-Win64-Shipping.e"), so the full name never shows up
-    in its output; compare the 25-character prefix instead (this was a bug in 1.5.0: the check always said "not
-    running" and the editor saved while the game was open).
+    Default table `tasklist` cuts image names to 25 characters ("Remnant2-Win64-Shipping.e"), so comparing the
+    25-character prefix works for both table and CSV output.
     """
-    return exe[:25].lower() in output.lower()
+    low = (output or "").lower()
+    exes = (exe,) if exe else GAME_EXES
+    return any(e[:25].lower() in low for e in exes)
 
 
 STEAM_APP_ID = 1282100
@@ -48,7 +50,7 @@ def game_running():
     if sys.platform != "win32":
         return False
     try:
-        out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq %s" % GAME_EXE, "/NH"],
+        out = subprocess.run(["tasklist", "/FO", "CSV", "/NH"],
                              capture_output=True, timeout=10,
                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
         # Bytes, not text=True: a localised Windows answers in its OEM code page ("KB" is Cyrillic in Russian), which
@@ -58,7 +60,7 @@ def game_running():
         return False
 
 
-def backup(path, backup_dir=None):
+def backup(path, backup_dir=None, prune=True):
     """Copy path to <save dir>/_editor_backups/<name>.<timestamp>.sav. Returns the backup path."""
     d = backup_dir or os.path.join(os.path.dirname(os.path.abspath(path)), "_editor_backups")
     os.makedirs(d, exist_ok=True)
@@ -70,7 +72,8 @@ def backup(path, backup_dir=None):
         dst = os.path.join(d, "%s.%s-%d.sav" % (base, stamp, i))
         i += 1
     shutil.copy2(path, dst)
-    prune_backups(d, base)
+    if prune:
+        prune_backups(d, base)
     return dst
 
 
@@ -109,30 +112,42 @@ def prune_backups(backup_dir, base, keep=None):
     return removed
 
 
-def safe_write(sf, path, make_backup=True, check_game=True):
+def safe_write(sf, path, make_backup=True, check_game=True, verified_disk=False):
     """Serialize, verify by re-parsing, back up the original, then atomically replace it.
     Returns the backup path (or None)."""
     if check_game and game_running():
         raise RuntimeError("Remnant 2 is running. Close the game (fully, to the desktop) before saving.")
-    if os.path.exists(path) and not SaveFile.load_checked(path)[1]:
+    if not verified_disk and os.path.exists(path) and not SaveFile.load_checked(path)[1]:
         raise RuntimeError("unknown save format: %s does not round-trip byte-exactly or has an untested file "
                            "format version (game update?). Saving is refused so nothing gets lost."
                            % os.path.basename(path))
     buf = sf.to_buffer()
-    data = sf.to_bytes()
+    data = compress(buf)
     # verification: the compressed bytes must decompress to exactly what we serialized,
     # and that must parse again and serialize identically.
     if decompress(data) != buf:
         raise RuntimeError("verification failed: compression round-trip mismatch")
     if SaveFile.from_buffer(buf).to_buffer() != buf:
         raise RuntimeError("verification failed: re-parse mismatch")
-    bak = backup(path) if (make_backup and os.path.exists(path)) else None
+    bak = backup(path, prune=False) if (make_backup and os.path.exists(path)) else None
     tmp = path + ".editor-tmp"
-    with open(tmp, "wb") as f:
-        f.write(data)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp, path)
+    try:
+        with open(tmp, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        if check_game and game_running():
+            raise RuntimeError("Remnant 2 is running. Close the game (fully, to the desktop) before saving.")
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except OSError:
+            pass
+        raise
+    if bak is not None:
+        prune_backups(os.path.dirname(bak), os.path.splitext(os.path.basename(path))[0])
     return bak
 
 
@@ -188,9 +203,28 @@ def restore(backup_path, check_game=True):
     if target_name is None:
         raise ValueError("not a save backup: %s" % backup_path)
     target = os.path.join(save_dir_of(backup_path), target_name)
-    SaveFile.load(backup_path)  # must be a valid save
-    safety = backup(target) if os.path.exists(target) else None
+    if os.path.abspath(backup_path) == os.path.abspath(target):
+        raise ValueError("backup path is the target save itself")
+    sf_bak = SaveFile.load(backup_path)  # must be a valid save
+    if target_name == "profile.sav" and not sf_bak.is_profile:
+        raise ValueError("backup is not a profile save")
+    if target_name.startswith("save_") and sf_bak.is_profile:
+        raise ValueError("backup is a profile save, not a world save")
+    safety = backup(target, prune=False) if os.path.exists(target) else None
     tmp = target + ".editor-tmp"
-    shutil.copyfile(backup_path, tmp)
-    os.replace(tmp, target)
+    try:
+        with open(backup_path, "rb") as src, open(tmp, "wb") as dst:
+            shutil.copyfileobj(src, dst)
+            dst.flush()
+            os.fsync(dst.fileno())
+        os.replace(tmp, target)
+    except Exception:
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except OSError:
+            pass
+        raise
+    if safety is not None:
+        prune_backups(os.path.dirname(safety), os.path.splitext(target_name)[0])
     return target, safety

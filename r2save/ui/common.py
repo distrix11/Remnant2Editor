@@ -1,6 +1,7 @@
 """Shared pieces of the GUI: constants, dialogs aliases, Table, DarkWindow."""
 import datetime
 import os
+import re
 import sys
 import time
 import traceback
@@ -85,8 +86,155 @@ def popup(widget, entries, x, y, old=None):
     return m
 
 
+def bind_wheel(widget, handler):
+    """Route mousewheel events to `handler(event)` whenever the pointer is over `widget` (or a child), without
+    clobbering other widgets via global bind_all/unbind_all."""
+    widget._wheel_handler = handler
+    root = widget._root()
+    if getattr(root, "_wheel_router_installed", False):
+        return
+    root._wheel_router_installed = True
+
+    def dispatch(e):
+        try:
+            w = root.winfo_containing(e.x_root, e.y_root)
+        except (tk.TclError, KeyError):
+            w = None
+        while w is not None:
+            fn = getattr(w, "_wheel_handler", None)
+            if fn is not None:
+                try:
+                    if w.winfo_viewable():
+                        return fn(e)
+                except tk.TclError:
+                    return None
+                return None
+            w = getattr(w, "master", None)
+        return None
+
+    root.bind_all("<MouseWheel>", dispatch, add="+")
+    root.bind_all("<Button-4>", dispatch, add="+")
+    root.bind_all("<Button-5>", dispatch, add="+")
+
+
+def wheel_delta(e):
+    """Normalized scroll notches (positive = scroll up, negative = scroll down) across Windows, macOS, and Linux."""
+    if getattr(e, "num", None) == 4:
+        return 1.0
+    if getattr(e, "num", None) == 5:
+        return -1.0
+    d = getattr(e, "delta", 0) or 0
+    if sys.platform == "darwin":
+        return float(d)
+    return d / 120.0
+
+
+class SearchEntry(ttk.Frame):
+    """Search field with inline clear (×) button, Escape-to-clear, and optional debounced change callback."""
+
+    def __init__(self, master, var, width=28, on_change=None, delay_ms=130):
+        super().__init__(master)
+        self.var = var
+        self._on_change = on_change
+        self._delay_ms = delay_ms
+        self._job = None
+        self.entry = ttk.Entry(self, textvariable=var, width=width)
+        self.entry.pack(side="left", fill="x", expand=True)
+        self._clr = tk.Label(self, text="✕", bg=theme.FIELD, fg=theme.MUTED, cursor="hand2",
+                             font=theme.FONT_SUB, padx=theme.px(5))
+        self._clr.bind("<Button-1>", lambda e: self.clear())
+        self._clr.bind("<Enter>", lambda e: self._clr.config(fg=theme.BRIGHT))
+        self._clr.bind("<Leave>", lambda e: self._clr.config(fg=theme.MUTED))
+        self.entry.bind("<Escape>", lambda e: self.clear())
+        var.trace_add("write", self._changed)
+        self._sync_clear()
+
+    def _sync_clear(self):
+        try:
+            if not self.winfo_exists():
+                return
+            if self.var.get():
+                self._clr.place(relx=1.0, rely=0.5, anchor="e", x=-theme.px(4))
+            else:
+                self._clr.place_forget()
+        except tk.TclError:
+            pass
+
+    def _changed(self, *_):
+        self._sync_clear()
+        if self._on_change is None:
+            return
+        if self._job is not None:
+            try:
+                self.after_cancel(self._job)
+            except tk.TclError:
+                pass
+        if self._delay_ms <= 0:
+            self._fire()
+        else:
+            self._job = self.after(self._delay_ms, self._fire)
+
+    def _fire(self):
+        self._job = None
+        try:
+            if self.winfo_exists():
+                self._on_change()
+        except tk.TclError:
+            pass
+
+    def set(self, text):
+        """Change the text from code: the caller redraws the list itself, so no delayed redraw follows."""
+        self.var.set(text)
+        if self._job is not None:
+            self.after_cancel(self._job)
+            self._job = None
+
+    def clear(self):
+        if self.var.get():
+            self.var.set("")
+            if self._job is not None:
+                try:
+                    self.after_cancel(self._job)
+                except tk.TclError:
+                    pass
+                self._job = None
+            if self._on_change is not None:
+                self._on_change()
+        self.entry.focus_set()
+        return "break"
+
+
+_DATE_RE = re.compile(r"^(\d{2})\.(\d{2})\.(\d{4})(?:\s+(\d{2}):(\d{2})(?::(\d{2}))?)?$")
+_SIZE_RE = re.compile(r"^(\d+(?:\.\d+)?)\s*(B|KB|MB|GB)$", re.I)
+_LEAD_NUM_RE = re.compile(r"^[+x▶◆●\s]*(-?\d[\d\s\u00a0]*(?:\.\d+)?)(?:\s*/.*)?$")
+_SUM_RE = re.compile(r"^(\d+) \(\+(\d+)\)$")      # a trait level: own points (+ free ones)
+
+
+def _sort_key(text):
+    s = (text or "").strip()
+    m = _DATE_RE.match(s)
+    if m:
+        d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        hh, mm, ss = int(m.group(4) or 0), int(m.group(5) or 0), int(m.group(6) or 0)
+        return (0, float(y * 10000000000 + mo * 100000000 + d * 1000000 + hh * 10000 + mm * 100 + ss), "")
+    m = _SIZE_RE.match(s)
+    if m:
+        mul = {"b": 1, "kb": 1024, "mb": 1024**2, "gb": 1024**3}[m.group(2).lower()]
+        return (0, float(m.group(1)) * mul, "")
+    m = _SUM_RE.match(s)
+    if m:
+        return (0, float(int(m.group(1)) + int(m.group(2))), "")
+    m = _LEAD_NUM_RE.match(s)
+    if m:
+        try:
+            return (0, float(m.group(1).replace(" ", "").replace("\u00a0", "")), "")
+        except ValueError:
+            pass
+    return (1, 0.0, s.lower())
+
+
 class Table(ttk.Frame):
-    """Treeview + scrollbar with sortable columns. tree=True shows a first tree column.
+    """Treeview + auto-hiding scrollbars with sortable columns. tree=True shows a first tree column.
 
     The tabs refill their tables after every edit. clear() remembers the selection, scroll position, sort order and
     expanded rows, and puts them back once the refill is done, so an edit does not throw the user back to the top.
@@ -100,26 +248,42 @@ class Table(ttk.Frame):
         self._sort = None        # (column, reverse) of the last header click, re-applied after a refill
         cols = [c for c, _ in columns]
         self._cols = cols
+        self._labels = {c: label for c, label in columns}
+        self._is_tree = bool(tree)
         self.tv = ttk.Treeview(self, columns=cols, show="tree headings" if tree else "headings",
                                height=height, selectmode="extended" if multi else "browse")
         if tree:
             label, w = tree
             self.tv.heading("#0", text=label, anchor="w")
-            self.tv.column("#0", width=w, stretch=True)
+            self.tv.column("#0", width=theme.px(w), stretch=True)
         for (cid, label), w in zip(columns, widths):
             self.tv.heading(cid, text=label, command=(lambda c=cid: self.sort(c)) if not tree else "")
             anchor = "e" if w < 0 else "w"          # numbers to the right; the header sits over its data
             self.tv.heading(cid, anchor=anchor)
-            self.tv.column(cid, width=abs(w), anchor=anchor, stretch=(w > 200))
+            self.tv.column(cid, width=theme.px(abs(w)), minwidth=theme.px(44), anchor=anchor, stretch=(w > 200))
         sb = ttk.Scrollbar(self, orient="vertical", command=self.tv.yview)
+        hsb = ttk.Scrollbar(self, orient="horizontal", command=self.tv.xview)
+
         def scrolled(a, b):
             if (a, b) != getattr(self, "_view", None):
                 self._view = (a, b)
                 anim.drop_row_flash(self.tv)
             sb.set(a, b)
-        self.tv.configure(yscrollcommand=scrolled)
+
+        def hscrolled(a, b):
+            hsb.set(a, b)
+            try:
+                if float(a) <= 0.001 and float(b) >= 0.999:
+                    hsb.grid_remove()
+                else:
+                    hsb.grid(row=1, column=0, sticky="ew")
+            except (ValueError, tk.TclError):
+                pass
+        self.tv.configure(yscrollcommand=scrolled, xscrollcommand=hscrolled)
         self.tv.grid(row=0, column=0, sticky="nsew")
         sb.grid(row=0, column=1, sticky="ns")
+        hsb.grid(row=1, column=0, sticky="ew")
+        hsb.grid_remove()
         self.rowconfigure(0, weight=1)
         self.columnconfigure(0, weight=1)
         self.tv.tag_configure("odd", background=theme.ROW_ALT)
@@ -135,6 +299,20 @@ class Table(ttk.Frame):
         self.tv.bind("<Button-1>", self._clicked, add="+")
         if multi:
             self.tv.bind("<Control-KeyPress>", self._select_all_key, add="+")
+
+    def on_activate(self, fn):
+        """Run `fn()` on row double-click (ignoring header double-clicks) or Enter."""
+        def dbl(e):
+            if self.tv.identify_region(e.x, e.y) in ("cell", "tree") and self.selected() is not None:
+                fn()
+
+        def ret(_e):
+            if self.selected() is not None:
+                fn()
+                return "break"
+            return None
+        self.tv.bind("<Double-1>", dbl, add="+")
+        self.tv.bind("<Return>", ret, add="+")
 
     def _clicked(self, e):
         if self.tv.identify_region(e.x, e.y) in ("cell", "tree"):
@@ -159,8 +337,8 @@ class Table(ttk.Frame):
         return None
 
     def on_menu(self, build):
-        """Right-click menu. build() returns the entries for the current selection: (label, command) or
-        (label, command, enabled), None for a separator. A row outside the selection is selected first."""
+        """Right-click or keyboard Menu/Shift+F10 context menu. build() returns the entries for the current
+        selection: (label, command) or (label, command, enabled), None for a separator."""
         def show(e):
             row = self.tv.identify_row(e.y)
             if not row:
@@ -171,7 +349,19 @@ class Table(ttk.Frame):
             self.tv.focus_set()
             self.update_idletasks()
             self._menu = popup(self.tv, build(), e.x_root, e.y_root, self._menu)
+
+        def show_key(_e):
+            row = self.selected()
+            if not row:
+                return "break"
+            box = self.tv.bbox(row)
+            x = self.tv.winfo_rootx() + (box[0] + 24 if box else 40)
+            y = self.tv.winfo_rooty() + (box[1] + box[3] if box else 40)
+            self._menu = popup(self.tv, build(), x, y, self._menu)
+            return "break"
         self.tv.bind("<Button-3>", show)
+        self.tv.bind("<Menu>", show_key)
+        self.tv.bind("<Shift-F10>", show_key)
 
     def clear(self):
         tv = self.tv
@@ -242,17 +432,14 @@ class Table(ttk.Frame):
         self._apply_sort(col, rev)
         self._rev[col] = not rev
         self._sort = (col, rev)
+        if not self._is_tree:
+            for c, label in self._labels.items():
+                mark = (" ▼" if rev else " ▲") if c == col else ""
+                self.tv.heading(c, text=label + mark)
 
     def _apply_sort(self, col, rev):
         rows = [(self.tv.set(k, col), k) for k in self.tv.get_children("")]
-
-        def key(x):
-            v = x[0].lstrip("x+▶ ").replace(" ", "")
-            try:
-                return (0, float(v), "")
-            except ValueError:
-                return (1, 0.0, x[0].lower())
-        rows.sort(key=key, reverse=rev)
+        rows.sort(key=lambda x: _sort_key(x[0]), reverse=rev)
         for i, (_, k) in enumerate(rows):
             self.tv.move(k, "", i)
             tags = [tg for tg in self.tv.item(k, "tags") if tg != "odd"]
@@ -269,6 +456,8 @@ class Tooltip:
         widget.bind("<Enter>", self._schedule, add="+")
         widget.bind("<Leave>", self._hide, add="+")
         widget.bind("<ButtonPress>", self._hide, add="+")
+        widget.bind("<Destroy>", self._hide, add="+")
+        widget.bind("<Unmap>", self._hide, add="+")
 
     def _schedule(self, _e=None):
         self._cancel()
@@ -297,10 +486,13 @@ class Tooltip:
         frame = tk.Frame(tw, bg=theme.BORDER, bd=0)
         frame.pack()
         tk.Label(frame, text=self.text, justify="left", bg=theme.PANEL2, fg=theme.TEXT, font=theme.FONT_SUB,
-                 wraplength=360, padx=10, pady=6).pack(padx=1, pady=1)
+                 wraplength=theme.px(360), padx=10, pady=6).pack(padx=1, pady=1)
         tw.update_idletasks()
-        # keep it on screen
-        x = min(x, tw.winfo_screenwidth() - tw.winfo_reqwidth() - 8)
+        rw, rh = tw.winfo_reqwidth(), tw.winfo_reqheight()
+        sw, sh = tw.winfo_screenwidth(), tw.winfo_screenheight()
+        if y + rh > sh - 44:
+            y = max(8, self.widget.winfo_rooty() - rh - 6)
+        x = max(8, min(x, sw - rw - 8))
         tw.wm_geometry("+%d+%d" % (x, y))
         self.tip = tw
 
@@ -314,11 +506,19 @@ class Tooltip:
             self.tip = None
 
 
+def set_tooltip(widget, text):
+    """Attach an explicit tooltip to `widget`, taking precedence over label-based TOOLTIPS."""
+    widget._has_tip = True
+    return Tooltip(widget, text)
+
+
 # hints for buttons and checkboxes, matched by their (translated) label: label key -> hint key
 TOOLTIPS = {
-    "launch_btn": "tip_launch", "open": "tip_open", "reload": "tip_reload", "save": "tip_save", "undo": "tip_undo", "backups": "tip_backups",
+    "launch_btn": "tip_launch", "open": "tip_open", "reload": "tip_reload", "save": "tip_save", "undo": "tip_undo",
+    "redo": "tip_redo", "backups": "tip_backups",
     "set_xp": "tip_set_xp", "max_level": "tip_max_level", "edit": "tip_res_edit", "res_all_btn": "tip_res_all",
-    "build_mine_btn": "tip_build_mine", "build_open_btn": "tip_build_open", "qty_btn": "tip_qty", "level_btn": "tip_level", "inv_max_btn": "tip_inv_max", "del_btn": "tip_del", "qi_btn": "tip_qi",
+    "build_mine_btn": "tip_build_mine", "build_open_btn": "tip_build_open",
+    "mb_btn": "tip_mb", "mb_spread": "tip_mb_spread", "qty_btn": "tip_qty", "level_btn": "tip_level", "inv_max_btn": "tip_inv_max", "del_btn": "tip_del", "qi_btn": "tip_qi",
     "trait_level_btn": "tip_trait_level", "trait_add_btn": "tip_trait_add",
     "tab_add": "tip_inv_add", "add_selected": "tip_add_selected", "add_set": "tip_add_set", "remove_selected": "tip_remove_selected",
     "tp_btn": "tip_tp", "stone_open_btn": "tip_stone_open", "stone_open_all_btn": "tip_stone_open_all",
@@ -330,7 +530,7 @@ TOOLTIPS = {
 
 def attach_tooltips(root):
     """Give every button / checkbox under `root` whose label is in TOOLTIPS its hint (called after (re)building)."""
-    by_label = {t(k): t(v) for k, v in TOOLTIPS.items()}
+    by_label = {t(k): t(v) for k, v in TOOLTIPS.items() if k in i18n.S and v in i18n.S}
 
     def walk(w):
         for c in w.winfo_children():
@@ -353,12 +553,16 @@ class DarkWindow(tk.Toplevel):
         self.title(title)
         self.configure(bg=theme.BG)
         self.transient(master)
+        self._prev_grab = self.grab_current()
         # sizes are given for 100 % display scaling; at 125 % / 150 % the text is bigger, so scale the window too
+        sw, sh = master.winfo_screenwidth(), master.winfo_screenheight()
+        w, h = 820, 480
         try:
             k = max(1.0, master.winfo_fpixels("1i") / 96.0)
             w, h = (int(v) for v in size.split("x"))
-            size = "%dx%d" % (min(int(w * k), master.winfo_screenwidth() - 40),
-                              min(int(h * k), master.winfo_screenheight() - 80))
+            w = min(int(w * k), sw - 40)
+            h = min(int(h * k), sh - 80)
+            size = "%dx%d" % (w, h)
         except (ValueError, tk.TclError):
             pass
         self.geometry(size)
@@ -367,14 +571,29 @@ class DarkWindow(tk.Toplevel):
         self.body.pack(fill="both", expand=True)
         self.bind("<Escape>", lambda e: self.destroy())
         try:
-            x = master.winfo_rootx() + 60
-            y = master.winfo_rooty() + 60
+            x = max(8, min(master.winfo_rootx() + 60, sw - w - 8))
+            y = max(8, min(master.winfo_rooty() + 60, sh - h - 48))
             self.geometry("+%d+%d" % (x, y))
         except Exception:
             pass
         self.deiconify()
         theme.dark_titlebar(self)
         self.grab_set()
+
+    def destroy(self):
+        prev = getattr(self, "_prev_grab", None)
+        self._prev_grab = None
+        try:
+            self.grab_release()
+        except tk.TclError:
+            pass
+        super().destroy()
+        if prev is not None and prev is not self:
+            try:
+                if prev.winfo_exists():
+                    prev.grab_set()
+            except tk.TclError:
+                pass
 
 
 __all__ = [n for n in dir() if not n.startswith("__")]

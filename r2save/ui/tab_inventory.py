@@ -23,9 +23,10 @@ class InventoryTab:
                         command=self._apply_tech).pack(side="right")
         ttk.Label(top, text=t("search")).pack(side="left")
         self.inv_q = tk.StringVar()
-        self.inv_q_entry = ttk.Entry(top, textvariable=self.inv_q, width=26)
-        self.inv_q_entry.pack(side="left", padx=4)
-        self.inv_q.trace_add("write", lambda *a: self._inv_search())
+        inv_srch = self.inv_srch = SearchEntry(top, self.inv_q, width=26, on_change=self._inv_search)
+        inv_srch.pack(side="left", padx=4)
+        self.inv_q_entry = inv_srch.entry
+        self._inv_sub_stale = set()
         self.inv_filters = {"mine": ttk.Frame(top), "all": ttk.Frame(top)}
         self.inv_pages = {"mine": ttk.Frame(f), "all": ttk.Frame(f)}
         self._inv_mine(self.inv_filters["mine"], self.inv_pages["mine"])
@@ -56,10 +57,10 @@ class InventoryTab:
         ttk.Button(b, text=t("level_btn"), command=self.inv_level).pack(side="left", padx=6)
         ttk.Button(b, text=t("inv_max_btn"), command=self.inv_max_levels).pack(side="left")
         ttk.Button(b, text=t("del_btn"), command=self.inv_delete).pack(side="left", padx=(18, 0))
-        self.inv_path = ttk.Label(f, text="", style="Muted.TLabel", wraplength=1050, justify="left")
+        self.inv_path = ttk.Label(f, text="", style="Muted.TLabel", wraplength=theme.px(1050), justify="left")
         self.inv_path.pack(anchor="w", pady=(6, 0))
         self.inv_t.tv.bind("<<TreeviewSelect>>", self._inv_sel)
-        self.inv_t.tv.bind("<Double-1>", lambda e: self.inv_dbl())
+        self.inv_t.on_activate(self.inv_dbl)
         self.inv_t.tv.bind("<Delete>", lambda e: self.inv_delete())
         self.inv_t.on_menu(self._inv_menu)
 
@@ -73,44 +74,68 @@ class InventoryTab:
                 self.inv_pages[val].pack_forget()
         self.inv_filters[view].pack(side="left", fill="x", expand=True)
         self.inv_pages[view].pack(fill="both", expand=True)
+        if self.char is not None and view in getattr(self, "_inv_sub_stale", set()):
+            self._inv_sub_stale.discard(view)
+            if view == "mine":
+                self.fill_inventory()
+            else:
+                self.fill_catalog()
 
     def _inv_search(self):
-        self.fill_inventory()
-        self.fill_catalog()
+        view = self.inv_view.get()
+        other = "all" if view == "mine" else "mine"
+        self._inv_sub_stale.add(other)
+        if view == "mine":
+            self.fill_inventory()
+        else:
+            self.fill_catalog()
 
     def show_catalog(self):
         """Switch to all items; the search text stays, so what was not found here is found there."""
         self.cat_type.current(0)
         self.inv_view.set("all")
+        self._inv_sub_stale.discard("all")
         self._inv_switch_view()
         self.fill_catalog()
         self.inv_q_entry.focus_set()
 
     def show_in_inventory(self, path):
-        """Switch to the character's items and select the one with this path."""
-        self.inv_q.set("")
+        """Open the Inventory tab on the character's items and select the one with this path."""
+        self.open_tab(TAB_INV)
+        self.inv_srch.set("")
+        self._inv_sub_stale.add("all")
         self._cat_value = ALL
-        self.inv_cat.current(0)
+        if hasattr(self, "inv_cat") and self.inv_cat["values"]:
+            self.inv_cat.current(0)
         self.inv_view.set("mine")
+        self._inv_sub_stale.discard("mine")
         self._inv_switch_view()
         self.fill_inventory()
-        iid = next((i for i, it in self._inv_items.items() if (it.path or "").lower() == path.lower()), None)
+        iid = next((i for i, it in self._inv_items.items() if (it.path or "").lower() == (path or "").lower()), None)
         if iid is not None:
             self.inv_t.select(iid)
 
+    def _inv_reset_cat(self):
+        self._cat_value = ALL
+        if self.inv_cat["values"]:
+            self.inv_cat.current(0)
+        self.fill_inventory()
+
     def _inv_show_empty(self, shown, q):
-        """Nothing found among the character's items: say so and offer the catalog."""
+        """Nothing found among the character's items: say so and offer the catalog or category reset."""
         self.inv_empty.place_forget()
         self.inv_empty_btn.pack_forget()
-        if shown or not q:
+        if shown or (not q and self._cat_value == ALL):
             return
-        n = len(self._cat_matches(q))
         if self._cat_value != ALL:
             self.inv_empty_lbl.config(text=t("inv_empty_cat"))
+            self.inv_empty_btn.config(text=t("inv_reset_cat"), command=self._inv_reset_cat)
+            self.inv_empty_btn.pack(pady=(10, 0))
         else:
+            n = len(self._cat_matches(q))
             self.inv_empty_lbl.config(text=t("inv_empty_have", n) if n else t("inv_empty_none"))
             if n:
-                self.inv_empty_btn.config(text=t("inv_empty_btn"))
+                self.inv_empty_btn.config(text=t("inv_empty_btn"), command=self.show_catalog)
                 self.inv_empty_btn.pack(pady=(10, 0))
         self.inv_empty.place(relx=0.5, rely=0.4, anchor="center")
 
@@ -130,10 +155,13 @@ class InventoryTab:
 
     def _inv_menu(self):
         items = [self._inv_items[i] for i in self.inv_t.selected_all() if i in self._inv_items]
+        if not items:
+            return []
         up = [it for it in items if it.levelable and it.max_level and (it.level or 0) < it.max_level]
         if len(items) > 1:
             return self.level_menu([it.path for it in items]) + [
-                None, (t("menu_copy_names"), lambda: self.copy_text("\n".join(it.name for it in items)))]
+                None, (t("menu_copy_names"), lambda: self.copy_text("\n".join(it.name for it in items))),
+                None, (t("del_btn"), self.inv_delete)]
         it = items[0]
         note = (db().by_path.get((it.path or "").lower()) or {}).get("Note") or ""
         return [(t("qty_btn"), self.inv_qty, it.instance is not None and it.stackable),
@@ -169,8 +197,10 @@ class InventoryTab:
         cat = self._cat_value
         self.inv_t.clear()
         self._inv_items = {}
+        all_items = self.char.items()
+        kinds = db().by_path
         n = 0
-        for it in sorted(self.char.items(), key=lambda x: (cat_label(x.category).lower(), x.name.lower())):
+        for it in sorted(all_items, key=lambda x: (cat_label(x.category).lower(), x.name.lower())):
             if cat != ALL and it.category != cat:
                 continue
             if q and q not in ("%s %s %s" % (it.name, self._english(it.path), it.path)).lower():
@@ -178,12 +208,21 @@ class InventoryTab:
             qty = it.quantity
             lvl = it.level
             mx = it.max_level if it.levelable else None
+            if lvl is None:
+                lvl_s = ""
+            elif (kinds.get((it.path or "").lower()) or {}).get("Type") == "fragment":
+                lvl_s = "%s (%d)" % (fragment_rank(lvl), lvl or 1)
+            elif mx:
+                lvl_s = "+%d / %d" % (lvl, mx)
+            else:
+                lvl_s = "+%d" % lvl
             self._inv_items[str(it.id)] = it
             self.inv_t.add(it.id, (it.name, cat_label(it.category), (it.instance_type or "").rsplit(".", 1)[-1],
-                                   1 if qty is None else qty, "" if lvl is None else ("+%d / %d" % (lvl, mx) if mx else "+%d" % lvl), it.id))
+                                   1 if qty is None else qty, lvl_s, it.id))
             n += 1
         self.inv_count.config(text=t("count", n))
-        self.inv_seg["mine"].config(text="%s (%d)" % (t("inv_mine"), len(self.char.items())))
+        self.inv_seg["mine"].config(text="%s (%d)" % (t("inv_mine"), len(all_items)))
+        self.inv_seg["all"].config(text="%s (%d)" % (t("inv_all"), len(db().catalog())))
         self._inv_show_empty(n, q)
 
     def _owned_paths(self):
@@ -229,13 +268,22 @@ class InventoryTab:
         return self._cur_item()
 
     def inv_dbl(self):
-        it = self._cur_item()
-        if it is None:
+        items = [self._inv_items[i] for i in self.inv_t.selected_all() if i in self._inv_items]
+        if not items:
             return
+        if len(items) > 1:
+            return self.inv_level()
+        it = items[0]
         if it.levelable and not it.has_quantity_field:
             self.inv_level()
-        else:
+        elif it.stackable:
             self.inv_qty()
+        else:
+            note = (db().by_path.get((it.path or "").lower()) or {}).get("Note") or ""
+            if note:
+                self.show_where(it.name, note)
+            else:
+                self.set_status(it.name)
 
     def inv_qty(self):
         it = self._one_item()
@@ -243,18 +291,25 @@ class InventoryTab:
             return
         if it.instance is None:
             return messagebox.showerror(TITLE, t("no_instance"))
-        if not it.stackable and not messagebox.askyesno(TITLE, t("not_stackable", it.name, it.instance_type)):
+        if not it.stackable and not messagebox.askyesno(TITLE, t("not_stackable", it.name, it.instance_type),
+                                                        safe_default=True):
             return
         old = it.quantity
         v = _ask_int(self, it.name, t("new_qty"), old or 1, 1, 999999)
-        if v is None:
+        if v is None or v == old:
             return
         self._edit(self.pd, "%s: x%s → x%d" % (it.name, old, v), lambda: it.set_quantity(v))
 
     def inv_level(self):
-        it = self._one_item()
-        if it is not None:
-            self.ask_level(it)
+        items = [self._inv_items[i] for i in self.inv_t.selected_all() if i in self._inv_items]
+        if not items:
+            return
+        if len(items) == 1:
+            return self.ask_level(items[0])
+        lvl_items = [it for it in items if it.levelable]
+        if not lvl_items:
+            return messagebox.showinfo(TITLE, t("max_none"))
+        self.ask_levels(lvl_items)
 
     def _level_range(self, it):
         """(lowest, highest, prompt) for the upgrade level of an item."""
@@ -312,9 +367,38 @@ class InventoryTab:
                 (t("menu_max_n", len(up)), lambda: self.inv_max_levels(up), bool(up))]
 
     def inv_delete(self):
-        it = self._one_item()
-        if it is not None:
-            self.delete_item(it)
+        items = [self._inv_items[i] for i in self.inv_t.selected_all() if i in self._inv_items]
+        if not items:
+            return
+        if len(items) == 1:
+            return self.delete_item(items[0])
+        self.delete_items(items)
+
+    def delete_items(self, items):
+        """Delete several inventory items in one undoable change, skipping any blocked items."""
+        if not items or self.char is None:
+            return
+        ok, blocked = [], []
+        for it in items:
+            if self.char.delete_blockers(it):
+                blocked.append(it)
+            else:
+                ok.append(it)
+        if not ok:
+            return messagebox.showerror(TITLE, t("del_many_none", len(blocked)))
+        lines = ["• " + it.name for it in ok[:15]]
+        if len(ok) > 15:
+            lines.append(t("max_more", len(ok) - 15))
+        msg = t("del_many_confirm", len(ok)) + "\n\n" + "\n".join(lines)
+        if blocked:
+            msg += "\n\n" + t("del_many_skipped", len(blocked))
+        if not messagebox.askyesno(TITLE, msg, safe_default=True):
+            return
+
+        def apply():
+            for it in ok:
+                self.char.remove_item(it)
+        self._edit(self.pd, t("del_many_change", len(ok)), apply)
 
     def inv_max_levels(self, only=None):
         """Upgrade several items to the game's maximum level in one undoable change: the selected rows when two or
@@ -354,6 +438,6 @@ class InventoryTab:
                                         "\n".join("• " + x for x in lines))
         qty = it.quantity
         label = "%s ×%d" % (it.name, qty) if it.has_quantity_field and qty else it.name
-        if not messagebox.askyesno(TITLE, t("del_confirm", label)):
+        if not messagebox.askyesno(TITLE, t("del_confirm", label), safe_default=True):
             return
         self._edit(self.pd, t("del_change", label), lambda: self.char.remove_item(it))

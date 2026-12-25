@@ -34,21 +34,24 @@ class AddItemTab:
         self.cat_t = Table(holder, [("name", t("col_item")), ("type", t("col_type_s")), ("world", t("col_world")),
                                ("have", t("col_have"))], [320, 130, 220, -90], multi=True)
         self._cat_switch_view(save=False)
-        self.cat_note = ttk.Label(f, text="", style="Muted.TLabel", wraplength=1050, justify="left")
+        self._cat_sel_idx = set()
+        self.cat_note = ttk.Label(f, text="", style="Muted.TLabel", wraplength=theme.px(1050), justify="left")
         self.cat_note.pack(anchor="w", pady=(4, 0))
         r = ttk.Frame(f)
         r.pack(anchor="w", pady=6)
         ttk.Label(r, text=t("quantity")).pack(side="left")
         self.cat_qty = tk.StringVar(value="1")
-        ttk.Entry(r, textvariable=self.cat_qty, width=8).pack(side="left", padx=4)
+        self.cat_qty_entry = ttk.Entry(r, textvariable=self.cat_qty, width=8)
+        self.cat_qty_entry.pack(side="left", padx=4)
         self.cat_add_btn = ttk.Button(r, text=t("add_selected"), style="Accent.TButton",
                                       command=self.add_from_catalog)
         self.cat_add_btn.pack(side="left", padx=(8, 0))
         self.cat_set_btn = ttk.Button(r, text=t("add_set"), command=self.add_set_from_catalog)   # shown for armor only
-        ttk.Button(r, text=t("remove_selected"), command=self.remove_from_catalog).pack(side="left", padx=(18, 0))
-        ttk.Label(f, text=t("catalog_note"), style="Muted.TLabel", wraplength=1050).pack(anchor="w")
-        self.cat_t.tv.bind("<<TreeviewSelect>>", self._cat_sel)
-        self.cat_t.tv.bind("<Double-1>", lambda e: self._cat_dbl())
+        self.cat_rem_btn = ttk.Button(r, text=t("remove_selected"), command=self.remove_from_catalog)
+        self.cat_rem_btn.pack(side="left", padx=(18, 0))
+        ttk.Label(f, text=t("catalog_note"), style="Muted.TLabel", wraplength=theme.px(1050)).pack(anchor="w")
+        self.cat_t.tv.bind("<<TreeviewSelect>>", self._cat_table_sel)
+        self.cat_t.on_activate(self._cat_dbl)
         self.cat_t.tv.bind("<Delete>", lambda e: self.remove_from_catalog())
         self.cat_t.on_menu(self._cat_menu)
 
@@ -98,32 +101,40 @@ class AddItemTab:
         typ = self._cat_types[ti] if 0 <= ti < len(self._cat_types) else ALL
         owned = self._owned_paths()
         hide = self.cat_hide.get()
-        self.cat_t.clear()
         self._cat_rows = []
         n_owned = 0
         matches = self._cat_matches(q)
         self.inv_seg["all"].config(text="%s (%d)" % (t("inv_all"), len(d.catalog())))
+        self.inv_seg["mine"].config(text="%s (%d)" % (t("inv_mine"), len(self.char.items())))
+        tiles_mode = self.cat_view.get() == "tiles"
+        if not tiles_mode:
+            self.cat_t.clear()
         for e in matches:
             if typ != ALL and e["Type"] != typ:
                 continue
             have = e["ProfileId"].lower() in owned
             if hide and have:
                 continue
-            name = d.item_name(e)
             self._cat_rows.append(e)
             n_owned += have
-            self.cat_t.add(len(self._cat_rows) - 1, (name, t("itype_" + e["Type"]), world_label(e.get("World")),
-                                                     "✓" if have else ""), tags=("muted",) if have else ())
-        levels = self.owned_levels()
+            if not tiles_mode:
+                self.cat_t.add(len(self._cat_rows) - 1, (d.item_name(e), t("itype_" + e["Type"]),
+                                                         world_label(e.get("World")), "✓" if have else ""),
+                               tags=("muted",) if have else ())
+        self._cat_sel_idx = {i for i in getattr(self, "_cat_sel_idx", set()) if i < len(self._cat_rows)}
+        if tiles_mode:
+            levels = self.owned_levels()
 
-        def sub(e):
-            """Second line of a tile: the level of an owned item, else where it is from."""
-            lvl = levels.get(e["ProfileId"].lower())
-            return "%s · %s" % (t("itype_" + e["Type"]), lvl or world_label(e.get("World")))
-        self.cat_grid.set_items([Tile(d.item_name(e), sub(e),
-                                      icons.kind_of(e), have, bright=not have)
-                                 for e in self._cat_rows for have in (e["ProfileId"].lower() in owned,)],
-                                key=(q, typ, hide))
+            def sub(e):
+                """Second line of a tile: the level of an owned item, else where it is from."""
+                lvl = levels.get(e["ProfileId"].lower())
+                return "%s · %s" % (t("itype_" + e["Type"]), lvl or world_label(e.get("World")))
+            self.cat_grid.set_items([Tile(d.item_name(e), sub(e), icons.kind_of(e),
+                                          e["ProfileId"].lower() in owned, bright=e["ProfileId"].lower() not in owned)
+                                     for e in self._cat_rows],
+                                    key=(q, typ, hide))
+            if self._cat_sel_idx:
+                self.cat_grid.select(self._cat_sel_idx)
         self.cat_count.config(text=t("count_owned", len(self._cat_rows), n_owned))
         self._cat_sel()
 
@@ -147,14 +158,19 @@ class AddItemTab:
         (self.cat_grid if tiles else self.cat_t).pack(fill="both", expand=True)
         if save:
             settings.set("catalog_view", self.cat_view.get())
+            self.fill_catalog()
 
     def _cat_grid_sel(self, rows, _focus):
-        """Selected on the tiles: the table follows, and its <<TreeviewSelect>> updates the hint and buttons."""
-        self.cat_t.tv.selection_set([str(i) for i in sorted(rows)])
+        self._cat_sel_idx = set(rows)
+        self._cat_sel()
+
+    def _cat_table_sel(self, _e=None):
+        self._cat_sel_idx = {int(i) for i in self.cat_t.selected_all() if i.isdigit()}
+        self._cat_sel()
 
     def _cat_selected(self):
         """Catalog entries of the selected rows."""
-        return [self._cat_rows[int(i)] for i in self.cat_t.selected_all() if int(i) < len(self._cat_rows)]
+        return [self._cat_rows[i] for i in sorted(getattr(self, "_cat_sel_idx", ())) if 0 <= i < len(self._cat_rows)]
 
     def _cat_menu(self):
         rows = self._cat_selected()
@@ -184,12 +200,16 @@ class AddItemTab:
 
     def _cat_sel(self, _e=None):
         rows = self._cat_selected()
-        self.cat_grid.select({int(i) for i in self.cat_t.selected_all()})
-        n_new = 0
-        if len(rows) > 1:
-            owned = self._owned_paths()
-            n_new = sum(e["ProfileId"].lower() not in owned for e in rows)
+        owned = self._owned_paths() if self.char is not None else set()
+        n_new = sum(e["ProfileId"].lower() not in owned for e in rows)
+        n_have = len(rows) - n_new
+        has_qty = any(ADD_RULES.get(e["Type"], (None, False))[1] for e in rows) if rows else False
+        if hasattr(self, "cat_qty_entry"):
+            self.cat_qty_entry.state(["!disabled" if has_qty else "disabled"])
+        if hasattr(self, "cat_rem_btn"):
+            self.cat_rem_btn.state(["!disabled" if n_have else "disabled"])
         self.cat_add_btn.config(text=t("add_selected_n", n_new) if len(rows) > 1 else t("add_selected"))
+        self.cat_add_btn.state(["!disabled" if (rows and n_new) else "disabled"])
         if len(rows) != 1:
             self.cat_note.config(text=t("cat_n_selected", len(rows), n_new) if rows else "")
             self._update_set_btn()
@@ -206,13 +226,12 @@ class AddItemTab:
     def add_from_catalog(self):
         if self.char is None:
             return
-        sel = self.cat_t.selected()
-        if sel is None:
-            return messagebox.showinfo(TITLE, t("pick_item"))
         rows = self._cat_selected()
+        if not rows:
+            return messagebox.showinfo(TITLE, t("pick_item"))
         if len(rows) > 1:
             return self.add_many(rows, self.cat_qty.get())
-        e = self._cat_rows[int(sel)]
+        e = rows[0]
         name = db().item_name(e)
         if e["ProfileId"].lower() in self._owned_paths():
             return messagebox.showinfo(TITLE, t("already_have", name))
@@ -291,19 +310,14 @@ class AddItemTab:
         self._edit(self.pd, t("many_added", len(todo)), add_all)
 
     def _update_set_btn(self):
-        """'Add whole set' makes sense only for armor: show it while the Armor filter is on or an armor row is selected."""
+        """'Add whole set' makes sense only for armor: show it while the Armor filter is on or one armor row is selected."""
         if not hasattr(self, "cat_set_btn"):
             return
         ti = self.cat_type.current()
         typ = self._cat_types[ti] if 0 <= ti < len(self._cat_types) else ALL
-        sel = self.cat_t.selected()
-        row_armor = False
-        if sel is not None:
-            try:
-                row_armor = self._cat_rows[int(sel)]["Type"] == "armor"
-            except (IndexError, ValueError):
-                row_armor = False
-        want = typ == "armor" or row_armor
+        rows = self._cat_selected()
+        row_armor = len(rows) == 1 and rows[0]["Type"] == "armor"
+        want = (typ == "armor" and len(rows) <= 1) or row_armor
         shown = self.cat_set_btn.winfo_manager() != ""
         if want and not shown:
             self.cat_set_btn.pack(side="left", padx=(8, 0), after=self.cat_add_btn)
@@ -329,12 +343,10 @@ class AddItemTab:
         """Add every missing piece of the selected armor piece's set in one undoable change."""
         if self.char is None:
             return
-        sel = self.cat_t.selected()
-        if sel is None:
+        rows = self._cat_selected()
+        if len(rows) != 1 or rows[0]["Type"] != "armor":
             return messagebox.showinfo(TITLE, t("set_pick_armor"))
-        e = self._cat_rows[int(sel)]
-        if e["Type"] != "armor":
-            return messagebox.showinfo(TITLE, t("set_pick_armor"))
+        e = rows[0]
         d = db()
         pieces = self._armor_set(e)
         if len(pieces) < 2:
@@ -361,20 +373,19 @@ class AddItemTab:
         self._edit(self.pd, t("set_added", ", ".join(names)), add_all)
 
     def remove_from_catalog(self):
-        """Delete the selected catalog item from the inventory (same checks and confirmation as Inventory > Delete)."""
+        """Delete the selected catalog item(s) from the inventory."""
         if self.char is None:
             return
-        sel = self.cat_t.selected()
-        if sel is None:
+        rows = self._cat_selected()
+        if not rows:
             return messagebox.showinfo(TITLE, t("pick_item"))
-        if len(self.cat_t.selected_all()) > 1:
-            return messagebox.showinfo(TITLE, t("del_one_only"))
-        e = self._cat_rows[int(sel)]
-        path = e["ProfileId"].lower()
-        it = next((i for i in self.char.items() if i.path and i.path.lower() == path), None)
-        if it is None:
-            return messagebox.showinfo(TITLE, t("not_owned", db().item_name(e)))
-        self.delete_item(it)
+        by_path = {(i.path or "").lower(): i for i in self.char.items() if i.path}
+        owned_items = [by_path[e["ProfileId"].lower()] for e in rows if e["ProfileId"].lower() in by_path]
+        if not owned_items:
+            return messagebox.showinfo(TITLE, t("not_owned", db().item_name(rows[0])))
+        if len(owned_items) == 1:
+            return self.delete_item(owned_items[0])
+        self.delete_items(owned_items)
 
     def add_item(self):
         if self.char is None:
@@ -385,9 +396,11 @@ class AddItemTab:
         if kind == "ItemInstanceData":
             try:
                 qty = int(self.add_qty.get())
-                if qty < 1:
+                if not 1 <= qty <= 2147483647:
                     raise ValueError
             except ValueError:
                 return messagebox.showerror(TITLE, t("qty_int"))
+        if not messagebox.askyesno(TITLE, t("manual_confirm", path), safe_default=True):
+            return
         ch = self.char
         self._edit(self.pd, lambda it: t("added", it.name), lambda: ch.add_item(path, qty, kind))

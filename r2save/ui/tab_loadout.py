@@ -17,13 +17,14 @@ CARD_H, SUB_H, PANEL_W = 50, 30, 158
 
 class Cell:
     """A clickable place: a slot (`sub` None) or something attached to a weapon or relic."""
-    __slots__ = ("slot", "sub", "item", "icon", "name", "note", "edit", "kind", "level", "box", "text")
+    __slots__ = ("slot", "sub", "item", "icon", "name", "note", "edit", "kind", "level", "box", "text", "hit")
 
     def __init__(self, slot, sub, item, icon, name, note, edit, kind, level=None):
         self.slot, self.sub, self.item, self.icon, self.name, self.note = slot, sub, item, icon, name, note
         self.edit, self.level = edit, level
         self.kind = kind              # round (archetype), box (icon with the text beside it), card (weapon), small
-        self.box = self.text = (0, 0, 0, 0)
+        self.box = self.text = (0, 0, 0, 0)     # `text`: the room for the text beside a box
+        self.hit = None               # what the text really takes up: this reacts to the mouse, not the empty room
 
 
 class LoadoutView(ttk.Frame):
@@ -34,19 +35,22 @@ class LoadoutView(ttk.Frame):
         self.k, self.info = theme.SCALE, None
         self.cells, self._job, self._hover, self._pulse, self._popup = [], None, None, None, None
         self._on_open, self._menu, self._fonts, self._traits_box = on_open, menu, {}, None
+        self._hover_traits = False
+        self._tip_win, self._tip_job, self._tip_cell = None, None, None
         c = self.c = tk.Canvas(self, bg=theme.BG, highlightthickness=0, bd=0)
         self._sb = ttk.Scrollbar(self, orient="vertical", command=c.yview)
         c.configure(yscrollcommand=self._sb.set)
         c.pack(side="left", fill="both", expand=True)
         c.bind("<Configure>", lambda e: self.redraw())
-        c.bind("<Motion>", lambda e: self._set_hover(self.at(e.x, e.y)))
-        c.bind("<Leave>", lambda e: self._set_hover(None))
-        c.bind("<MouseWheel>", self._wheel)
+        c.bind("<Motion>", self._on_motion)
+        c.bind("<Leave>", self._on_leave)
+        bind_wheel(c, self._wheel)
         c.bind("<Button-1>", self._click)
         c.bind("<Button-3>", self._right)
+        c.bind("<Destroy>", lambda e: self._hide_tip())
 
     def show(self, cells, info):
-        """`info`: {"power", "traits": [(name, level)], "points", "arch": [icon, icon], "figure": names}."""
+        """`info`: {"power", "traits": [(name, own level, free points from the archetype)], "points", "arch": [icon, icon], "figure": names}."""
         self.cells, self.info, self._hover, self._pulse = cells, info, None, None
         self.redraw()
 
@@ -57,7 +61,7 @@ class LoadoutView(ttk.Frame):
             return b[0] <= x <= b[2] and b[1] <= y <= b[3]
         # the circle of an archetype lies over the edge of its skill, so look from the end
         return next((n for n in range(len(self.cells) - 1, -1, -1)
-                     if inside(self.cells[n].box) or inside(self.cells[n].text)), None)
+                     if inside(self.cells[n].box) or (self.cells[n].hit and inside(self.cells[n].hit))), None)
 
     # --- layout --------------------------------------------------------------------------------------------------
 
@@ -151,7 +155,7 @@ class LoadoutView(ttk.Frame):
                 c.create_polygon(mid, 4 * k, x, 14 * k, x, fh * 0.94, mid, fh, outline="",
                                  fill=theme.mix(theme.BG, theme.PANEL2, shade))
                 if icon:
-                    tint = theme.mix(theme.BG, icons.COLORS[icon], 0.0)
+                    tint = theme.mix(theme.BG, icons.COLORS.get(icon, theme.MUTED), 0.12)
                     c.create_image(mid + side * bw / 2, fh * 0.2, image=icons.photo(c, icon, int(bw * 0.8), tint, 0.84))
         c.create_image(mid, m["ring"] / 2.0 + 2 * k, image=figure.photo(c, fh, *self.info["figure"]))
 
@@ -167,24 +171,34 @@ class LoadoutView(ttk.Frame):
         if m["relic"] is not None:
             c.create_text(2 * k, m["relic"] - 6 * k, anchor="sw", text=t("lo_fragments"), font=theme.FONT_SUB,
                           fill=theme.MUTED)
-        c.create_rectangle(x0, y0, x1, y1, fill=theme.BG, outline="", tags="traits")
+        theme.rounded(c, x0, y0, x1, y1, fill=theme.PANEL if self._hover_traits else theme.BG,
+                      outline=theme.BORDER if self._hover_traits else "", tags="traits_bg")
         head(x0 + 4 * k, 0, t("ov_traits"), info["points"])
         y, row = 54 * k, 34 * k
-        for name, level in info["traits"][:max(0, int((y1 - y) // row))]:
-            c.create_text(x0 + 4 * k, y, anchor="nw", text=TileGrid._fit(self, name, theme.FONT_SUB, x1 - x0),
+        all_traits = info["traits"]
+        max_rows = max(0, int((y1 - y - 16 * k) // row))
+        shown = all_traits[:max_rows]
+        for name, level, gift in shown:
+            c.create_text(x0 + 4 * k, y, anchor="nw", text=TileGrid._fit(self, name, theme.FONT_SUB, x1 - x0 - 8 * k),
                           font=theme.FONT_SUB, fill=theme.TEXT)
             for i in range(10):
-                c.create_image(x0 + (3 + i * 14) * k, y + 17 * k, anchor="nw", image=self._dot(i < level))
+                kind = "gift" if i < gift else "on" if i < gift + level else "off"
+                c.create_image(x0 + (3 + i * 14) * k, y + 17 * k, anchor="nw", image=self._dot(kind))
             y += row
+        extra = len(all_traits) - len(shown)
+        if extra > 0:
+            c.create_text(x0 + 4 * k, y, anchor="nw", text=t("lo_more_traits", extra),
+                          font=theme.FONT_SUB, fill=theme.GOLD)
 
-    def _dot(self, on):
-        """One point of a trait, spent or not."""
+    def _dot(self, kind):
+        """One point of a trait: "on", "off" or "gift" (free, from the archetype)."""
         dots = self.__dict__.setdefault("_dots", {})
-        if on not in dots:
+        if kind not in dots:
             d = int(round(10 * self.k))
-            dots[on] = tk.PhotoImage(master=self, data=shapes.box(d, d, d / 2.0, theme.RED if on else theme.BG,
-                                                                 theme.RED_HI if on else theme.DIM))
-        return dots[on]
+            fill, line = {"on": (theme.RED, theme.RED_HI), "off": (theme.BG, theme.DIM),
+                          "gift": (theme.mix(theme.BG, theme.GOLD, 0.75), theme.GOLD)}[kind]
+            dots[kind] = tk.PhotoImage(master=self, data=shapes.box(d, d, d / 2.0, fill, line))
+        return dots[kind]
 
     def _colors(self, n):
         cell = self.cells[n]
@@ -228,9 +242,12 @@ class LoadoutView(ttk.Frame):
             a, _, b, _ = cell.text
             left = b <= x0
             x, side = (b, "e") if left else (a, "w")
-            c.create_text(x, mid - k, anchor="s" + side, text=fit(name, theme.FONT, b - a), font=theme.FONT, fill=color)
-            c.create_text(x, mid + 2 * k, anchor="n" + side, text=fit(cell.note, theme.FONT_SUB, b - a),
-                          font=theme.FONT_SUB, fill=theme.MUTED)
+            texts = (c.create_text(x, mid - k, anchor="s" + side, text=fit(name, theme.FONT, b - a), font=theme.FONT,
+                                   fill=color),
+                     c.create_text(x, mid + 2 * k, anchor="n" + side, text=fit(cell.note, theme.FONT_SUB, b - a),
+                                   font=theme.FONT_SUB, fill=theme.MUTED))
+            tx0, ty0, tx1, ty1 = c.bbox(*texts)
+            cell.hit = (tx0 - 4 * k, ty0, x0, ty1) if left else (x1, ty0, tx1 + 4 * k, ty1)    # up to the box: no gap
             return
         small = cell.kind == "small"
         size = int((18 if small else 28) * k)
@@ -254,20 +271,92 @@ class LoadoutView(ttk.Frame):
 
     # --- mouse ---------------------------------------------------------------------------------------------------
 
-    def _set_hover(self, n):
+    def _on_motion(self, e):
+        n = self.at(e.x, e.y)
+        b = self._traits_box
+        over_tr = bool(n is None and b and self.cells and b[0] <= e.x <= b[2] and self.c.canvasy(e.y) <= b[3])
+        self._set_hover(n, over_tr)
+        if n != self._tip_cell:
+            self._hide_tip()
+            self._tip_cell = n
+            if n is not None and self.cells[n].name:
+                self._tip_job = self.after(450, lambda idx=n: self._show_tip(idx))
+
+    def _on_leave(self, _e):
+        self._set_hover(None, False)
+        self._hide_tip()
+
+    def _hide_tip(self):
+        self._tip_cell = None
+        if self._tip_job is not None:
+            try:
+                self.after_cancel(self._tip_job)
+            except tk.TclError:
+                pass
+            self._tip_job = None
+        if self._tip_win is not None:
+            try:
+                self._tip_win.destroy()
+            except tk.TclError:
+                pass
+            self._tip_win = None
+
+    def _show_tip(self, idx):
+        self._tip_job = None
+        if idx >= len(self.cells) or not self.c.winfo_exists():
+            return
+        cell = self.cells[idx]
+        if not cell.name:
+            return
+        txt = "%s\n%s" % (cell.name, cell.note) if cell.note else cell.name
+        tw = tk.Toplevel(self.c)
+        tw.wm_overrideredirect(True)
+        try:
+            tw.attributes("-topmost", True)
+        except tk.TclError:
+            pass
+        fr = tk.Frame(tw, bg=theme.BORDER, bd=0)
+        fr.pack()
+        tk.Label(fr, text=txt, justify="left", bg=theme.PANEL2, fg=theme.TEXT, font=theme.FONT_SUB,
+                 wraplength=theme.px(320), padx=10, pady=6).pack(padx=1, pady=1)
+        tw.update_idletasks()
+        x = self.c.winfo_pointerx() + 14
+        y = self.c.winfo_pointery() + 18
+        sw, sh = tw.winfo_screenwidth(), tw.winfo_screenheight()
+        rw, rh = tw.winfo_reqwidth(), tw.winfo_reqheight()
+        x = max(8, min(x, sw - rw - 8))
+        if y + rh > sh - 44:
+            y = max(8, self.c.winfo_pointery() - rh - 10)
+        tw.wm_geometry("+%d+%d" % (x, y))
+        self._tip_win = tw
+
+    def _set_hover(self, n, over_tr=False):
         if n is not None and not self.cells[n].edit:
             n = None
+        changed = False
         if n != self._hover:
             old, self._hover = self._hover, n
             self._paint(old)
             self._paint(n)
-            self.c.configure(cursor="hand2" if n is not None else "")
+            changed = True
+        if over_tr != self._hover_traits:
+            self._hover_traits = over_tr
+            self.c.itemconfigure("traits_bg", fill=theme.PANEL if over_tr else theme.BG,
+                                 outline=theme.BORDER if over_tr else "")
+            changed = True
+        if changed:
+            self.c.configure(cursor="hand2" if (n is not None or over_tr) else "")
 
     def _wheel(self, e):
         if self._sb.winfo_ismapped():
-            self.c.yview_scroll(-1 if e.delta > 0 else 1, "units")
+            self._on_leave(e)               # another slot comes under the cursor
+            step = -1 if wheel_delta(e) > 0 else 1
+            self.c.yview_scroll(step, "units")
+            return "break"
+        return None
 
     def _click(self, e):
+        self._hide_tip()
         n = self.at(e.x, e.y)
         if n is None:
             b = self._traits_box
@@ -284,6 +373,7 @@ class LoadoutView(ttk.Frame):
         self._on_open(cell)
 
     def _right(self, e):
+        self._hide_tip()
         n = self.at(e.x, e.y)
         entries = self._menu(self.cells[n]) if n is not None else None
         if entries:
@@ -298,6 +388,7 @@ class LoadoutTab:
         self.build_copy_btn = ttk.Button(bar, text=t("build_mine_btn"), style="Accent.TButton", command=self.copy_build)
         self.build_copy_btn.pack(side="left")
         ttk.Button(bar, text=t("build_open_btn"), command=self.show_paste_build).pack(side="left", padx=6)
+        ttk.Button(bar, text=t("mb_btn"), command=self.show_my_builds).pack(side="left")
         ttk.Label(bar, text=t("lo_note"), style="Muted.TLabel").pack(side="left", padx=(10, 0))
         self.lo_view = LoadoutView(f, self._lo_open, self._lo_menu)
         self.lo_view.pack(fill="both", expand=True)
@@ -338,12 +429,13 @@ class LoadoutTab:
                                   if s.entry else t("itype_" + s.type), not s.fixed, "small"))
         spent, avail = char.trait_budget()
         traits = [tr for tr in char.traits() if tr.level and tr.kind in char.SPENDABLE_KINDS]
-        traits.sort(key=lambda tr: (-tr.level, tr.name))
+        traits.sort(key=lambda tr: (-tr.level - char.trait_gift(tr)[0], tr.name))
         names = [arch_of(lo.worn[s].path) for s in (21, 22) if lo.worn.get(s)]
         self.lo_view.show(cells, {
             "figure": [n.lower() for n in names if n] or [""],
-            "power": char.power_level, "points": "%d / %d" % (spent, avail),
-            "traits": [(d.name_for_path(tr.path) or tr.name, tr.level) for tr in traits],
+            "power": "—" if char.power_level is None else char.power_level,
+            "points": "%d / %s" % (spent, avail if avail is not None else "—"),
+            "traits": [(d.name_for_path(tr.path) or tr.name, tr.level, char.trait_gift(tr)[0]) for tr in traits],
             "arch": [icons.kind_of(entry_of(lo.worn[s])) if lo.worn.get(s) else None for s in (21, 22)]})
 
     # --- choosing ------------------------------------------------------------------------------------------------
@@ -357,6 +449,22 @@ class LoadoutTab:
             out.append((t("lo_change"), lambda: self._lo_open(cell)))
             if cell.item is not None and (cell.sub or cell.slot in REMOVABLE):
                 out.append((t("lo_take_off"), lambda: self._lo_set(cell, None)))
+        if cell.item is not None:
+            if cell.slot in (21, 22):
+                aname = arch_of(cell.item.path)
+                arch = next((a for a in self.char.archetypes() if a.name.replace(" ", "") == aname), None)
+                if arch is not None:
+                    out.append((t("set_xp"), lambda a=arch: self.arch_set_xp(arch=a)))
+            elif cell.item.levelable:
+                out.append((t("level_btn"), lambda it=cell.item: self.ask_level(it)))
+            path = cell.item.path
+            note = (db().by_path.get((path or "").lower()) or {}).get("Note") or ""
+            out.append(None)
+            out.append((t("menu_mine"), lambda p=path: self.show_in_inventory(p)))
+            if self.in_collection(path):
+                out.append((t("menu_collection"), lambda p=path: self.show_in_collection(p)))
+            if note:
+                out.append((t("menu_where"), lambda n=cell.name, nt=note: self.show_where(n, nt)))
         if cell.name:
             out.append((t("menu_copy_name"), lambda: self.copy_text(cell.name)))
         return out
@@ -367,6 +475,8 @@ class LoadoutTab:
             return self.nb.select(TAB_TRAITS)
         if not cell.edit:
             return self.set_status(t("lo_fixed_" + (cell.sub.type if cell.sub else "arch")))
+        if self.pd is not None and self.pd.read_only:
+            return messagebox.showinfo(TITLE, t("ro_edit", self.pd.name))
         lo = Loadout(self.char)
         items = lo.sub_fits(cell.sub) if cell.sub else lo.skill_fits(cell.slot) if cell.slot in (17, 18) else \
             lo.fits(cell.slot)
@@ -379,8 +489,6 @@ class LoadoutTab:
         top = ttk.Frame(win.body)
         top.pack(fill="x", pady=(0, 8))
         ttk.Label(top, text=t("search")).pack(side="left")
-        entry = ttk.Entry(top, textvariable=q, width=30)
-        entry.pack(side="left", padx=(8, 0))
         bar = ttk.Frame(win.body)
         bar.pack(side="bottom", fill="x", pady=(10, 0))
         shown = []
@@ -429,8 +537,14 @@ class LoadoutTab:
             self._lo_set(cell, item)
 
         def use_it():
+            if len(shown) == 1 and not grid.sel:
+                grid.select({0})
+                picked()
             if use.instate(["!disabled"]):
                 take(shown[min(grid.sel)])
+        srch = SearchEntry(top, q, width=30, on_change=fill)
+        srch.pack(side="left", padx=(8, 0))
+        entry = srch.entry
         use = ttk.Button(bar, text=t("lo_equip"), style="Accent.TButton", command=use_it)
         use.pack(side="left")
         if cell.item is not None and (cell.sub or cell.slot in REMOVABLE):
@@ -439,7 +553,6 @@ class LoadoutTab:
         grid = TileGrid(win.body, picked, use_it, lambda: [(t("lo_equip"), use_it, use.instate(["!disabled"]))])
         grid.pack(fill="both", expand=True)
         fill()
-        q.trace_add("write", fill)
         entry.focus_set()
         entry.bind("<Return>", lambda e: use_it())
         self._lo_win, self._lo_grid = win, grid

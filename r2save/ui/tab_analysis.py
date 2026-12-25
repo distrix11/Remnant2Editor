@@ -9,14 +9,30 @@ class AnalysisTab:
         top = ttk.Frame(f)
         top.pack(fill="x", pady=(0, 6))
         ttk.Label(top, text=t("world")).pack(side="left")
-        self.an_world_cb = ttk.Combobox(top, state="readonly", width=46)
+        self.an_world_cb = ttk.Combobox(top, state="readonly", width=42)
         self.an_world_cb.pack(side="left", padx=4)
         self.an_world_cb.bind("<<ComboboxSelected>>", lambda e: self._an_pick_world())
         self.an_missing = tk.BooleanVar(value=False)
         ttk.Checkbutton(top, text=t("only_missing"), variable=self.an_missing,
-                        command=self.fill_analysis).pack(side="left", padx=(16, 0))
+                        command=self._an_refilter).pack(side="left", padx=(14, 0))
         self.an_sum = ttk.Label(top, text="", style="Muted.TLabel")
-        self.an_sum.pack(side="left", padx=14)
+        self.an_sum.pack(side="left", padx=12)
+
+        srch = ttk.Frame(f)
+        srch.pack(fill="x", pady=(0, 6))
+        ttk.Label(srch, text=t("search")).pack(side="left")
+        self.an_q = tk.StringVar()
+        an_srch = SearchEntry(srch, self.an_q, width=28, on_change=self._an_refilter)
+        an_srch.pack(side="left", padx=4)
+        self.an_q_entry = an_srch.entry
+        ttk.Label(srch, text=t("col_kind") + ":").pack(side="left", padx=(12, 4))
+        self.an_kind_cb = ttk.Combobox(srch, state="readonly", width=18)
+        self.an_kind_cb.pack(side="left")
+        self.an_kind_cb.bind("<<ComboboxSelected>>", lambda e: self._an_refilter())
+        self._an_kinds = [ALL]
+        ttk.Button(srch, text=t("an_collapse_all"), command=lambda: self._an_expand_all(False)).pack(side="right")
+        ttk.Button(srch, text=t("an_expand_all"), command=lambda: self._an_expand_all(True)).pack(side="right", padx=(0, 6))
+
         self.an_t = Table(f, [("kind", t("col_kind")), ("where", t("col_where")), ("state", t("col_state")),
                               ("loot", t("col_loot"))], [150, 250, 100, -90], tree=(t("col_what"), 360))
         self.an_t.pack(fill="both", expand=True)
@@ -24,19 +40,63 @@ class AnalysisTab:
         b.pack(anchor="w", pady=(6, 0))
         ttk.Button(b, text=t("an_to_tp"), command=self.analysis_to_teleport).pack(side="left")
         ttk.Button(b, text=t("an_copy_btn"), command=self.analysis_copy_missing).pack(side="left", padx=(6, 0))
+        self.an_bm_btn = ttk.Button(b, text=t("bm_btn"), command=self._an_blood_moon)
+        self.an_t.on_activate(self._an_activate)
         self.an_t.on_menu(self._an_menu)
-        ttk.Label(f, style="Muted.TLabel", text=t("an_note"), wraplength=1050).pack(anchor="w", pady=(8, 0))
+        ttk.Label(f, style="Muted.TLabel", text=t("an_note"), wraplength=theme.px(1050)).pack(anchor="w", pady=(8, 0))
+
+    def _an_expand_all(self, opened):
+        tv = self.an_t.tv
+        for iid in tv.get_children(""):
+            tv.item(iid, open=opened)
+
+    def _an_activate(self):
+        sel = self.an_t.selected()
+        e = self._an_rows.get(sel) if sel else None
+        if e is None:
+            return
+        if "_" in sel:
+            l = e.loot[int(sel.rsplit("_", 1)[1])]
+            if self.prof is not None and self.in_collection(l.path):
+                self.show_in_collection(l.path)
+        else:
+            tv = self.an_t.tv
+            tv.item(sel, open=not tv.item(sel, "open"))
+
+    def _an_add_loot(self, loot):
+        if self.char is None or self.pd is None:
+            return
+        e = db().by_path.get((loot.path or "").lower())
+        if e is None:
+            return
+        self.add_many([e])
+
+    def _an_blood_moon(self):
+        w, _ = getattr(self, "_an_entries", (None, []))
+        bmo = w.blood_moon() if w is not None else None
+        if bmo is None:
+            return
+        if not messagebox.askyesno(TITLE, t("bm_confirm")):
+            return
+        self._edit(self.wd, "%s: %s" % (self._world_name(w), t("bm_done")), bmo.force)
 
     def _an_menu(self):
         sel = self.an_t.selected()
-        out = [(t("an_to_tp"), self.analysis_to_teleport)]
-        e = self._an_rows.get(sel)
+        out = [(t("an_to_tp"), self.analysis_to_teleport, sel in self._an_rows)]
+        e = self._an_rows.get(sel) if sel else None
         if e is not None and "_" in sel:         # a loot row "e<entry>_<item>"
             l = e.loot[int(sel.rsplit("_", 1)[1])]
-            out += [None, (t("menu_collection"), lambda: self.show_in_collection(l.path), self.in_collection(l.path)),
-                    (t("menu_copy_name"), lambda: self.copy_text(l.name))]
+            can_prof = self.prof is not None
+            can_add = bool(can_prof and not l.owned and self.pd is not None and not self.pd.read_only
+                           and (l.type in ADD_RULES or (l.type == "trait"
+                                and trait_kind(l.path) in ("trait", "archetype_trait"))))
+            out += [None,
+                    (t("col_add_btn"), lambda lt=l: self._an_add_loot(lt), can_add),
+                    (t("menu_collection"), lambda p=l.path: self.show_in_collection(p),
+                     can_prof and self.in_collection(l.path)),
+                    (t("menu_copy_name"), lambda n=l.name: self.copy_text(n))]
         elif e is not None:
-            out += [None, (t("menu_copy_name"), lambda: self.copy_text(e.name))]
+            out += [None, (t("menu_copy_name"), lambda n=e.name: self.copy_text(n))]
         return out
 
     def _an_pick_world(self):
@@ -48,13 +108,14 @@ class AnalysisTab:
         self.fill_analysis()
 
     def fill_analysis(self):
-        self.an_t.clear()
-        self._an_rows = {}
         worlds = self._tp_worlds()
         if not worlds:
+            self.an_t.clear()
+            self._an_rows = {}
             self.an_world_cb["values"] = []
             self.an_world_cb.set("")
-            self.an_sum.config(text="")
+            self.an_sum.config(text=t("no_world", self.char.slot) if self.char is not None else "")
+            self.an_bm_btn.pack_forget()
             self._an_entries = (None, [])
             return
         self.an_world_cb["values"] = [self._world_name(w) + (t("active_mark") if w.active else "") for w in worlds]
@@ -72,10 +133,32 @@ class AnalysisTab:
             entries = analyze(w, self._owned_paths())
         except Exception as e:
             traceback.print_exc()
-            self.an_sum.config(text=str(e))
+            self.an_sum.config(text=t("an_error"))
             return
         self._an_entries = (w, entries)
+        if w.blood_moon() is not None:
+            if not self.an_bm_btn.winfo_manager():
+                self.an_bm_btn.pack(side="left", padx=(14, 0))
+        else:
+            self.an_bm_btn.pack_forget()
+        kinds = sorted({e.kind for e in entries})
+        prev_k = self._an_kinds[self.an_kind_cb.current()] if 0 <= self.an_kind_cb.current() < len(self._an_kinds) else ALL
+        self._an_kinds = [ALL] + kinds
+        self.an_kind_cb["values"] = [t("all")] + [
+            t("an_" + k.replace(" ", "_")) if ("an_" + k.replace(" ", "_")) in i18n.S else k for k in kinds]
+        self.an_kind_cb.current(self._an_kinds.index(prev_k) if prev_k in self._an_kinds else 0)
+        self._an_refilter()
+
+    def _an_refilter(self):
+        self.an_t.clear()
+        self._an_rows = {}
+        w, entries = getattr(self, "_an_entries", (None, []))
+        if w is None:
+            return
         only_missing = self.an_missing.get()
+        q = self.an_q.get().strip().lower() if hasattr(self, "an_q") else ""
+        ki = self.an_kind_cb.current() if hasattr(self, "an_kind_cb") else 0
+        want_kind = self._an_kinds[ki] if 0 <= ki < len(self._an_kinds) else ALL
         tv = self.an_t.tv
         n_missing = 0
         shown = 0
@@ -84,29 +167,43 @@ class AnalysisTab:
             n_missing += len(miss)
             if only_missing and not miss:
                 continue
+            if want_kind != ALL and e.kind != want_kind:
+                continue
+            loot_rows = [
+                (j, l) for j, l in enumerate(e.loot)
+                if not (only_missing and l.owned)
+            ]
+            if q:
+                head_hit = q in ("%s %s %s" % (e.name, e.where or "", e.quest or "")).lower()
+                if not head_hit:
+                    loot_rows = [(j, l) for j, l in loot_rows if q in (l.name + " " + self._english(l.path)).lower()]
+                    if not loot_rows:
+                        continue
             loot = "%s%d/%d" % ("◆ " if miss else "", len(e.loot) - len(miss), len(e.loot)) if e.loot else ""
             kind = t("an_" + e.kind.replace(" ", "_")) if ("an_" + e.kind.replace(" ", "_")) in i18n.S else e.kind
-            tags = () if miss else ("muted",)      # nothing left to find here: fades; the missing items are gold
+            tags = () if miss else ("muted",)
             iid = "e%d" % i
             tv.insert("", "end", iid=iid, text=e.name, values=(kind, e.where or "", t("state_done") if e.done else "",
-                                                               loot), tags=tags, open=bool(miss) and only_missing)
+                                                               loot), tags=tags,
+                      open=bool(q) or (bool(miss) and only_missing))
             self._an_rows[iid] = e
             shown += 1
-            for j, l in enumerate(e.loot):
-                if only_missing and l.owned:
-                    continue
+            for j, l in loot_rows:
                 tv.insert(iid, "end", iid="%s_%d" % (iid, j), text=l.name,
                           values=(t("itype_" + l.type) if ("itype_" + l.type) in i18n.S else l.type, "", "",
                                   t("owned") if l.owned else t("missing")),
                           tags=("muted",) if l.owned else ("miss",))
                 self._an_rows["%s_%d" % (iid, j)] = e
-        self.an_sum.config(text=t("an_summary", shown, n_missing))
+        sum_txt = t("an_summary", shown, n_missing)
+        if self.prof is None:
+            sum_txt += " · " + t("an_no_profile")
+        self.an_sum.config(text=sum_txt)
 
     def analysis_to_teleport(self):
         sel = self.an_t.selected()
         e = self._an_rows.get(sel) if sel else None
         if e is None:
-            return
+            return messagebox.showinfo(TITLE, t("an_pick_row"))
         self._teleport_to_entry(self._an_world, e)
 
     def _teleport_to_entry(self, world_slot, e):
@@ -125,10 +222,10 @@ class AnalysisTab:
             if z is not None:
                 zone_id = z.id
         # clear the Teleport search first: setting it redraws the tab at once, which would use up the focus zone
-        self.tp_q.set("")
+        self.tp_srch.set("")
         self._tp_world = world_slot
+        self.open_tab(TAB_TP)
         self._tp_focus_zone = zone_id
-        self.nb.select(TAB_TP)
         self.fill_teleport()
 
     def analysis_copy_missing(self):

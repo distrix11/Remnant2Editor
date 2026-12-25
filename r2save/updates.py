@@ -35,7 +35,7 @@ def fetch_latest_info(timeout=6):
     req = urllib.request.Request(API, headers={"User-Agent": "Remnant2SaveEditor/%s" % __version__,
                                                "Accept": "application/vnd.github+json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        data = json.loads(r.read().decode("utf-8"))
+        data = json.loads(r.read(512 * 1024).decode("utf-8"))
     tag = data.get("tag_name") if isinstance(data, dict) else None
     if not isinstance(tag, str) or parse_version(tag) is None:
         raise ValueError("unexpected response from GitHub")
@@ -77,8 +77,11 @@ def due(now=None):
         last = float(settings.get("last_update_check") or 0)
     except (TypeError, ValueError):
         last = 0.0
-    return (now or time.time()) - last >= INTERVAL
+    cur = time.time() if now is None else now
+    if cur < last:
+        return True
+    return cur - last >= INTERVAL
 
 
 def mark_checked(now=None):
-    settings.set("last_update_check", now or time.time())
+    settings.set("last_update_check", time.time() if now is None else now)

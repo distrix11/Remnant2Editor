@@ -24,6 +24,8 @@ def names():
             with open(_NAMES_PATH, "r", encoding="utf-8") as f:
                 _names = json.load(f)
         except Exception:
+            import traceback
+            traceback.print_exc()
             _names = {}
     return _names
 
@@ -109,7 +111,7 @@ def fragment_rank(level):
 
 
 LOOT_TYPES = {"ring", "amulet", "armor", "relic", "engram", "consumable", "concoction", "material",
-              "mutator", "weapon", "mod", "fragment", "armorspecial", "specialmod", "prism", "dream"}
+              "mutator", "weapon", "mod", "fragment", "trait", "armorspecial", "specialmod", "prism", "dream"}
 
 WORLD_NAMES = {
     "World_Base": "Ward 13 / Base", "World_Jungle": "Yaesha", "World_Fae": "Losomn", "World_Nerud": "N'Erud",
@@ -161,6 +163,8 @@ class DB:
         return self._labelled(e, n.strip()) if n else None
 
     def by_id_ci(self, item_id):
+        if not item_id:
+            return None
         e = self.by_id.get(item_id)
         if e is None:
             if not hasattr(self, "_ci"):
@@ -198,6 +202,8 @@ def db():
             with open(_DB_PATH, "r", encoding="utf-8") as f:
                 _db = DB(json.load(f))
         except Exception:
+            import traceback
+            traceback.print_exc()
             _db = DB([])
     return _db
 

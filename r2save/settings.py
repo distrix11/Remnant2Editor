@@ -29,15 +29,48 @@ def app_dir():
 
 
 PATH = os.path.join(app_dir(), "settings.json")
+_cache = None
+_cache_path = None
+_HOME = "_settings_of"      # in the fallback file: the settings.json it stands in for
+
+
+def _fallback():
+    """Where the settings go when the editor's own folder is not writable (e.g. Program Files). Not the file of the
+    .exe build, which lives in the same folder."""
+    base = os.environ.get("APPDATA")
+    if getattr(sys, "frozen", False) or not base:
+        return None
+    return os.path.join(base, "Remnant2SaveEditor", "settings-script.json")
+
+
+def _load(path):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else None
+    except Exception:
+        return None
+
+
+def _mtime(path):
+    try:
+        return os.path.getmtime(path)
+    except OSError:
+        return -1.0
 
 
 def _read():
-    try:
-        with open(PATH, "r", encoding="utf-8") as f:
-            data = json.load(f)
-            return data if isinstance(data, dict) else {}
-    except Exception:
-        return {}
+    global _cache, _cache_path
+    if _cache is not None and _cache_path == PATH:
+        return _cache
+    data, fb = _load(PATH), _fallback()
+    if fb is not None and _mtime(fb) > _mtime(PATH):
+        other = _load(fb)
+        if other is not None and other.pop(_HOME, None) == os.path.abspath(PATH):    # written by this very copy
+            data = other
+    _cache = data or {}
+    _cache_path = PATH
+    return _cache
 
 
 def get(key):
@@ -45,10 +78,29 @@ def get(key):
 
 
 def set(key, value):  # noqa: A001 - mirrors get()
-    data = _read()
+    global _cache, _cache_path
+    data = dict(_read())
     data[key] = value
+    _cache, _cache_path = data, PATH
+    fb = _fallback()
+    for target, content in ((PATH, data), (fb, dict(data, **{_HOME: os.path.abspath(PATH)}))):
+        if target is not None and _write(target, content):
+            return
+
+
+def _write(target, data):
+    """Write through a temporary file, so a crash never leaves half a settings file. False if the folder says no."""
+    tmp = target + ".tmp"
     try:
-        with open(PATH, "w", encoding="utf-8") as f:
+        os.makedirs(os.path.dirname(os.path.abspath(target)), exist_ok=True)
+        with open(tmp, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2)
+        os.replace(tmp, target)
+        return True
     except OSError:
-        pass
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except OSError:
+            pass
+        return False

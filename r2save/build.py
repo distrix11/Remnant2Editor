@@ -15,7 +15,7 @@ PREFIX = "R2BUILD"
 VERSION = 1
 MAX_CODE, MAX_JSON, MAX_NAME = 6000, 40000, 60
 # "+" and "-" as the last two base64 characters: "/" and "_" get eaten by links and Discord formatting
-_CODE = re.compile(r"R2BUILD(\d{1,3}):\s*([A-Za-z0-9+\-\s]{8,%d})\.\s*([0-9a-f]{8})" % (MAX_CODE * 2))
+_CODE = re.compile(r"R2BUILD(\d{1,3}):\s*([A-Za-z0-9+\-][A-Za-z0-9+\-\s]{7,%d})\.\s*([0-9a-f]{8})" % (MAX_CODE * 2 - 1))
 _ID = re.compile(r"^[A-Za-z0-9_\-]{1,80}$")
 
 # EquipmentSlotIndex -> key of the slot, in the order a build is shown. Left out: flashlight (4), quick use item (16).
@@ -132,7 +132,10 @@ def parse(text):
     m = _CODE.search(str(text or "")[:200000])
     if m is None:
         raise BuildError("broken" if PREFIX in str(text or "") else "none")
-    if int(m.group(1)) > VERSION:
+    ver = int(m.group(1))
+    if ver < 1:
+        raise BuildError("broken")
+    if ver > VERSION:
         raise BuildError("newer")
     body = re.sub(r"\s+", "", m.group(2))
     try:

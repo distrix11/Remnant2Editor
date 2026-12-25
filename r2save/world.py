@@ -38,7 +38,8 @@ class Link:
 
     @property
     def name_id(self):
-        return self._v("NameID").name
+        v = self._v("NameID")
+        return v.name if v is not None else ""
 
     @property
     def label(self):
@@ -120,7 +121,8 @@ class Zone:
 
     @property
     def label(self):
-        return _text(self._v("Label")) or self._v("NameID").name
+        v = self._v("NameID")
+        return _text(self._v("Label")) or (v.name if v is not None else "?")
 
     @property
     def level(self):
@@ -141,7 +143,10 @@ class Zone:
 
 
 def ticks_to_dt(t):
-    return _EPOCH + datetime.timedelta(microseconds=t // 10)
+    try:
+        return _EPOCH + datetime.timedelta(microseconds=int(t) // 10)
+    except (OverflowError, ValueError, TypeError):
+        return None
 
 
 class BloodMoon:
@@ -239,10 +244,11 @@ ADDABLE_QUEST_ITEMS = ("Quest_Item_Core_OverridePin",)
 class World:
     """A root quest: the campaign or one adventure."""
 
-    def __init__(self, save, quest_obj):
+    def __init__(self, save, quest_obj, sd=None):
         self.save = save
         self.obj = quest_obj
         self.props = quest_obj.props
+        self._sd = sd
 
     def _v(self, k, d=None):
         p = self.props.get(k)
@@ -285,11 +291,13 @@ class World:
 
     @property
     def respawn(self):
-        return self._v("RespawnZoneID"), self._v("RespawnLinkNameID").name
+        v = self._v("RespawnLinkNameID")
+        return self._v("RespawnZoneID"), (v.name if v is not None else "")
 
     @property
     def last_checkpoint(self):
-        return self._v("LastCheckpointZoneID"), self._v("LastCheckpointNameID").name
+        v = self._v("LastCheckpointNameID")
+        return self._v("LastCheckpointZoneID"), (v.name if v is not None else "")
 
     def zones(self):
         out = []
@@ -357,6 +365,8 @@ class World:
         comp = next((c for c in self.obj.components or () if c.key == "RemnantPlayerInventory"), None)
         if comp is None or comp.props is None:
             return None, None
+        if self._sd is not None:
+            return self._sd, comp.props
         from .nav import walk
         sd = next((s for _, _p, bag, s in walk(self.save.sf) if bag is comp.props), None)
         return sd, comp.props
@@ -425,7 +435,7 @@ class World:
         sd, inv = self._quest_inventory()
         if sd is None or inv is None or inv.get("Items") is None:
             raise ValueError("quest inventory not found")
-        if any(q.path.lower() == path.lower() for q in self.quest_items()):
+        if any((q.path or "").lower() == path.lower() for q in self.quest_items()):
             raise ValueError("%s is already in this world" % db().item_name(e))
         bp = next((o.object_index for o in sd.objects if o.was_loaded and o.path == path), None)
         if bp is None:
@@ -473,6 +483,8 @@ class World:
         return [l for l in self.stones() if l.discover()]
 
     def teleport(self, link, set_checkpoint=True, make_active=True):
+        if link.zone.world is not self:
+            raise ValueError("this point belongs to another world")
         if not link.can_respawn:
             raise ValueError("this point can not be used as a spawn point")
         if link.disabled:
@@ -481,8 +493,10 @@ class World:
         self.props["RespawnZoneID"].value = zid
         self.props["RespawnLinkNameID"].value = FName(link.name_id)
         if set_checkpoint and link.safe:
-            self.props["LastCheckpointZoneID"].value = zid
-            self.props["LastCheckpointNameID"].value = FName(link.name_id)
+            if "LastCheckpointZoneID" in self.props:
+                self.props["LastCheckpointZoneID"].value = zid
+            if "LastCheckpointNameID" in self.props:
+                self.props["LastCheckpointNameID"].value = FName(link.name_id)
         if make_active and not self.active:
             self.save.active_slot = self.slot
 
@@ -522,7 +536,7 @@ class WorldSave:
         for _, a in main.actors:
             o = a.archive.objects[0]
             if o.props is not None and "RespawnZoneID" in o.props and "SlotID" in o.props:
-                out.append(World(self, o))
+                out.append(World(self, o, sd=a.archive))
         out.sort(key=lambda w: w.slot)
         return out
 

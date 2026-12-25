@@ -1,13 +1,12 @@
 """Command line interface.  python -m r2save <command> ...   (python -m r2save -h)"""
 import argparse
 import os
-import shutil
 import sys
 
-from .core import SaveFile, decompress
+from .core import SaveFile, SaveFormatError, decompress
 from .nav import walk, fmt_value
 from .profile import Profile, CURRENCIES, ARCHETYPE_MAX_XP
-from .storage import default_save_dirs, safe_write, backup, game_running
+from .storage import default_save_dirs, safe_write, backup
 from .world import WorldSave
 
 
@@ -40,7 +39,10 @@ def _match(items, query, key=lambda x: x.name, path=lambda x: x.path):
 def _char(prof, args):
     chars = prof.characters()
     if args.slot is None:
-        return prof.active_character()
+        c = prof.active_character()
+        if c is None:
+            sys.exit("no characters found in this profile")
+        return c
     for c in chars:
         if c.slot == args.slot:
             return c
@@ -134,11 +136,19 @@ def cmd_archetype(args):
 
 
 def cmd_add_item(args):
+    from .itemdb import db, ADD_RULES
     path = _profile_path(args)
     prof = Profile.load(path)
     ch = _char(prof, args)
-    t = "EquipmentInstanceData" if args.equipment else "ItemInstanceData"
-    it = ch.add_item(args.path, None if args.equipment else args.quantity, t)
+    e = db().by_path.get((args.path or "").lower())
+    if args.equipment:
+        t, qty = "EquipmentInstanceData", None
+    elif e is not None and e.get("Type") in ADD_RULES:
+        t, has_q = ADD_RULES[e["Type"]]
+        qty = args.quantity if has_q else None
+    else:
+        t, qty = "ItemInstanceData", args.quantity
+    it = ch.add_item(args.path, qty, t)
     print("added", it)
     _save(prof, path, args)
 
@@ -200,18 +210,22 @@ def cmd_dump(args):
 def cmd_verify(args):
     ok = True
     for f in args.sav:
-        with open(f, "rb") as fh:
-            buf = decompress(fh.read())
-        sf = SaveFile.from_buffer(buf)
-        same = sf.to_buffer() == buf
-        ok &= same and sf.known_version
-        note = "" if sf.known_version else "  (untested file format version %s)" % sf.version
-        print("%s  %s%s" % ("OK  " if same else "FAIL", f, note))
+        try:
+            with open(f, "rb") as fh:
+                buf = decompress(fh.read())
+            sf = SaveFile.from_buffer(buf)
+            same = sf.to_buffer() == buf
+            ok &= same and sf.known_version
+            note = "" if sf.known_version else "  (untested file format version %s)" % sf.version
+            print("%s  %s%s" % ("OK  " if same else "FAIL", f, note))
+        except (OSError, SaveFormatError) as e:
+            ok = False
+            print("FAIL  %s  (%s)" % (f, e))
     sys.exit(0 if ok else 1)
 
 
 def cmd_backup(args):
-    print(backup(_profile_path(args)))
+    print(backup(args.world if args.world else _profile_path(args)))
 
 
 def cmd_restore(args):
@@ -372,7 +386,9 @@ def _friendly_errors(fn, args):
         if "verification failed" in str(e) or "unknown save format" in str(e):
             sys.exit("error: not saved - %s\nYour file was not touched. Please report it: "
                      "https://github.com/distrix11/Remnant2Editor/issues" % e)
-        raise
+        sys.exit("error: %s" % e)
+    except (ValueError, OSError) as e:
+        sys.exit("error: %s" % e)
 
 
 def main(argv=None):
