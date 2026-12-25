@@ -15,6 +15,8 @@ from r2save import __version__  # noqa: E402
 
 FORBIDDEN = (".exe", ".dll", ".bat", ".cmd", ".com", ".scr", ".msi", ".ps1", ".vbs", ".pyd", ".so")
 TOP = "Remnant2SaveEditor"
+# replaces the program's own files with a download: not allowed on Nexus Mods and only made for the .exe build
+LEFT_OUT = ("selfupdate.py",)
 
 README = """Remnant 2 Save Editor {v}, script package (no .exe inside)
 =================================================================
@@ -53,7 +55,7 @@ def files():
     for dirpath, dirnames, filenames in os.walk(os.path.join(ROOT, "r2save")):
         dirnames[:] = sorted(d for d in dirnames if d != "__pycache__")
         for f in sorted(filenames):
-            if f.endswith((".pyc", ".pyo")):
+            if f.endswith((".pyc", ".pyo")) or f in LEFT_OUT:
                 continue
             yield os.path.relpath(os.path.join(dirpath, f), ROOT).replace(os.sep, "/")
 

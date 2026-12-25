@@ -762,6 +762,32 @@ S = {
                  "завтра, «Пропустить» — не напоминать об этой версии.",
                  "The editor never downloads anything itself: the button opens the release page on GitHub. "
                  "“Later” reminds you tomorrow, “Skip” stops asking about this version."),
+    "upd_install": ("Обновить сейчас", "Update now"),
+    "upd_page": ("Страница релиза", "Release page"),
+    "upd_note_install": ("«Обновить сейчас» скачает новую версию с GitHub, проверит контрольную сумму, заменит файлы "
+                         "редактора и перезапустит его. Сейвы, бэкапы и настройки не затрагиваются. «Позже» — напомню "
+                         "завтра, «Пропустить» — не напоминать об этой версии.",
+                         "“Update now” downloads the new version from GitHub, checks its checksum, replaces the "
+                         "editor's files and restarts it. Saves, backups and settings are not touched. “Later” "
+                         "reminds you tomorrow, “Skip” stops asking about this version."),
+    "upd_loading": ("Скачиваю…", "Downloading…"),
+    "upd_loaded": ("Скачано %.1f из %.1f МБ", "Downloaded %.1f of %.1f MB"),
+    "upd_swapping": ("Заменяю файлы, редактор сейчас перезапустится…", "Replacing the files, the editor is about to restart…"),
+    "upd_cancelled": ("Обновление отменено", "Update cancelled"),
+    "upd_install_failed": ("Обновиться не удалось: %s.\nРедактор остался прежним и работает как раньше.\n\n%s\n\n"
+                           "Открыть страницу загрузки?",
+                           "The update failed: %s.\nThe editor was left as it was and keeps working.\n\n%s\n\n"
+                           "Open the download page?"),
+    "upd_broken": ("Обновление прервалось: %s, и вернуть прежние файлы не удалось. Скачай архив со страницы релиза и "
+                   "распакуй его заново. Сейвы и настройки целы.\n\n%s\n\nОткрыть страницу загрузки?",
+                   "The update broke off: %s, and the old files could not be put back. Download the archive from the "
+                   "release page and extract it again. Saves and settings are fine.\n\n%s\n\nOpen the download page?"),
+    "upd_err_broken": ("не получилось заменить файлы", "the files could not be replaced"),
+    "upd_err_network": ("нет связи с GitHub", "no connection to GitHub"),
+    "upd_err_asset": ("в релизе нет подходящего архива", "the release has no suitable archive"),
+    "upd_err_hash": ("скачанный файл не прошёл проверку", "the downloaded file did not pass the check"),
+    "upd_err_archive": ("не получилось распаковать архив", "the archive could not be unpacked"),
+    "upd_err_swap": ("не получилось заменить файлы", "the files could not be replaced"),
     "upd_uptodate": ("У тебя последняя версия (%s).", "You have the latest version (%s)."),
     "upd_failed": ("Не удалось проверить обновления (нет сети или GitHub недоступен).\n%s",
                    "Could not check for updates (no network, or GitHub is unreachable).\n%s"),

@@ -111,6 +111,7 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
         self.after(80, self._restore_tab)
         self.after(700, self._maybe_whats_new)
         self.after(500, self._game_tick)
+        self.after(1500, self.finish_update)
         from .. import updates
         if updates.due():
             self.after(4000, self.start_update_check)

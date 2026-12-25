@@ -4,6 +4,10 @@ from .. import settings
 from .. import __version__, APP_NAME, AUTHOR, REPO_URL
 from ..storage import prune_backups
 from .. import updates
+try:
+    from .. import selfupdate
+except ImportError:         # the script package comes without it
+    selfupdate = None
 from .. import whatsnew
 from . import anim
 from .common import _ask_int, _fmt_local, _INT_TYPES, _ask_int as ask_int  # noqa: F401
@@ -381,7 +385,9 @@ class DialogsMixin:
             if not manual and settings.get("skipped_version") == tag:
                 return
             choice = self.show_update_dialog(tag, updates.change_lines(body), parent)
-            if choice == "open":
+            if choice == "install":
+                self.install_update(tag)
+            elif choice == "open":
                 webbrowser.open(updates.RELEASES_URL)
             elif choice == "skip":
                 settings.set("skipped_version", tag)
@@ -390,7 +396,8 @@ class DialogsMixin:
 
     def show_update_dialog(self, tag, lines, parent=None):
         """A newer release exists: its changes (from the GitHub release notes, English) and what to do.
-        Returns "open", "later" or "skip"."""
+        Returns "install" (only where the program can replace itself), "open", "later" or "skip"."""
+        can_install = selfupdate is not None and selfupdate.available()
         result = {"v": "later"}
         win = DarkWindow(parent or self, t("upd_title"), "640x460")
         body = win.body
@@ -409,11 +416,15 @@ class DialogsMixin:
             win.destroy()
         bar = ttk.Frame(body)
         bar.pack(fill="x", side="bottom", pady=(12, 0))
-        b_open = ttk.Button(bar, text=t("upd_open"), style="Accent.TButton", command=lambda: done("open"))
+        main = "install" if can_install else "open"
+        b_open = ttk.Button(bar, text=t("upd_" + main), style="Accent.TButton", command=lambda: done(main))
         b_open.pack(side="left")
+        if can_install:
+            ttk.Button(bar, text=t("upd_page"), command=lambda: done("open")).pack(side="left", padx=(8, 0))
         ttk.Button(bar, text=t("upd_skip"), command=lambda: done("skip")).pack(side="right")
         ttk.Button(bar, text=t("upd_later"), command=lambda: done("later")).pack(side="right", padx=(0, 8))
-        ttk.Label(body, text=t("upd_note"), style="Muted.TLabel", wraplength=580, justify="left").pack(
+        ttk.Label(body, text=t("upd_note_install" if can_install else "upd_note"), style="Muted.TLabel",
+                  wraplength=580, justify="left").pack(
             side="bottom", anchor="w", pady=(10, 0))
         if lines:
             theme.section(body, t("upd_changes")).pack(fill="x", pady=(14, 6))
@@ -424,7 +435,7 @@ class DialogsMixin:
                     side="left", anchor="n", padx=(2, 10), pady=(3, 0))
                 ttk.Label(r, text=line, wraplength=540, justify="left").pack(side="left", fill="x")
         b_open.focus_set()
-        win.bind("<Return>", lambda e: done("open"))
+        win.bind("<Return>", lambda e: done(main))
         win.update_idletasks()
         need = win.winfo_reqheight()
         if need > win.winfo_height():
@@ -433,6 +444,85 @@ class DialogsMixin:
         anim.reveal(win, [c for c in body.winfo_children() if isinstance(c, ttk.Frame)])
         self.wait_window(win)
         return result["v"]
+
+    def finish_update(self):
+        """After every start: delete the files that an update replaced."""
+        if selfupdate is not None and selfupdate.install_dir() is not None:
+            import threading
+            threading.Thread(target=selfupdate.clean_up, daemon=True).start()
+
+    def install_update(self, tag):
+        """Download the new version with a progress window, swap the files and start it."""
+        import queue
+        import threading
+        import webbrowser
+        if not self._confirm_discard():
+            return
+        up, q, stop = selfupdate.Update(tag), queue.Queue(), threading.Event()
+        win = DarkWindow(self, t("upd_title"), "520x200")
+        ttk.Label(win.body, text=t("upd_head", tag), style="Section.TLabel").pack(anchor="w")
+        text = ttk.Label(win.body, text=t("upd_loading"), style="Muted.TLabel")
+        text.pack(anchor="w", pady=(6, 10))
+        track = tk.Canvas(win.body, height=theme.px(8), bg=theme.PANEL2, highlightthickness=0, bd=0)
+        track.pack(fill="x")
+        fill = track.create_rectangle(0, 0, 0, theme.px(8), fill=theme.RED_HI, outline="")
+        cancel = ttk.Button(win.body, text=t("cancel"), command=stop.set)
+        cancel.pack(side="bottom", anchor="e")
+        win.protocol("WM_DELETE_WINDOW", stop.set)
+        win.bind("<Escape>", lambda e: stop.set())
+
+        def work():
+            try:
+                up.fetch(lambda done, total: q.put(("part", (done, total))), stop.is_set)
+                q.put(("ok", None))
+            except selfupdate.UpdateError as e:
+                q.put(("err", e))
+            except Exception as e:  # noqa: BLE001 - whatever it is, the old version keeps working
+                q.put(("err", selfupdate.UpdateError("archive", "%s: %s" % (type(e).__name__, e))))
+        threading.Thread(target=work, daemon=True).start()
+
+        def failed(e):
+            win.destroy()
+            if e.code == "cancelled":
+                return self.set_status(t("upd_cancelled"))
+            if messagebox.askyesno(TITLE, t("upd_broken" if e.code == "broken" else "upd_install_failed", t("upd_err_" + e.code), e.detail or "—")):
+                webbrowser.open(updates.RELEASES_URL)
+
+        def poll():
+            last = None
+            while True:
+                try:
+                    last = q.get_nowait()
+                except queue.Empty:
+                    break
+                if last[0] != "part":
+                    break
+            if last is None:
+                return self.after(80, poll)
+            kind, val = last
+            if kind == "err":
+                return failed(val)
+            if kind == "part":
+                track.coords(fill, 0, 0, track.winfo_width() * val[0] / val[1], theme.px(8))
+                text.config(text=t("upd_loaded", val[0] / 1048576.0, val[1] / 1048576.0))
+                return self.after(80, poll)
+            if stop.is_set():
+                up.discard()
+                return failed(selfupdate.UpdateError("cancelled"))
+            text.config(text=t("upd_swapping"))
+            cancel.state(["disabled"])
+            win.update_idletasks()
+            self._save_ui_state()
+            try:
+                up.install()
+            except selfupdate.UpdateError as e:
+                return failed(e)
+            # from here on nothing new may be imported: the exe that holds the modules is another one now
+            try:
+                up.restart()
+            finally:
+                os._exit(0)
+        self.after(80, poll)
 
     def show_quest_items(self):
         """Quest items of the selected world (they live in save_N.sav, not in the character inventory)."""
