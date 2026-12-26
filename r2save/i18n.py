@@ -528,6 +528,7 @@ S = {
     "build_left_closed": ("трейт не открыт", "trait not unlocked"),
     "build_left_less": ("поставлено меньше: столько очков нет или не помещается",
                         "set lower: not enough points, or no room for more"),
+    "itype_quest_item": ("Квестовый предмет", "Quest item"),
     "itype_trait": ("Трейт", "Trait"),
     "an_zone": ("Текущая зона", "Current zone"),
     "tip_an_zone": ("Только то, что находится в зоне, где сейчас персонаж (по последнему сохранению игры), вместе с её "
@@ -556,8 +557,27 @@ S = {
     "mini_hide": ("%s — спрятать", "%s to hide"),
     "mini_title": ("Текущая зона", "Current zone"),
     "mini_no_world": ("Мир не открыт", "No world open"),
-    "mini_nothing": ("Здесь всё собрано", "Nothing left to collect here"),
-    "mini_far": ("«Хочу» в других местах", "Wish list, elsewhere"),
+    "mini_v_zone": ("Зона", "Zone"),
+    "mini_v_world": ("Весь мир", "Whole world"),
+    "mini_v_wish": ("Хочу", "Wish list"),
+    "mini_none_zone": ("Здесь всё собрано. Стрелка вправо покажет остальной мир.",
+                       "Nothing left to collect here. The right arrow shows the rest of the world."),
+    "mini_none_world": ("В этом мире всё собрано", "Nothing left to collect in this world"),
+    "mini_none_wish": ("Список пуст. Выбери предмет в «Весь мир» и нажми End.",
+                       "The list is empty. Pick an item in “Whole world” and press End."),
+    "mini_how": ("Как получить", "How to get it"),
+    "mini_no_note": ("Подсказки для этого предмета нет", "There is no hint for this item"),
+    "mini_book": ("Книга трейта: даёт одно очко трейтов", "Trait book: gives one trait point"),
+    "mini_not_here": ("в этом мире не найти", "not to be found in this world"),
+    "mini_star_on": ("☆ Хочу", "☆ Wish"),
+    "mini_star_off": ("★ В списке «Хочу»", "★ On the wish list"),
+    "mini_keys": ("↑↓ выбор · ←→ список · End — хочу", "↑↓ pick · ←→ list · End: wish"),
+    "mini_arrows": ("Стрелки", "Arrow keys"),
+    "tip_mini_arrows": ("Пока окно открыто поверх игры, оно управляется стрелками, а End добавляет предмет в «Хочу». "
+                        "Игра в это время стрелок не видит. Выключи, если ходишь или играешь на стрелках.",
+                        "While the window is open above the game, the arrow keys control it and End puts an item on the "
+                        "wish list. The game does not see these keys meanwhile. Switch it off if you play with the "
+                        "arrow keys."),
     "wl_filter": ("Хочу (%d)", "Wish list (%d)"),
     "tip_wl_filter": ("Только предметы из списка «Хочу». Добавить: кнопка справа или правый клик по предмету. Список "
                       "общий для всех персонажей.",

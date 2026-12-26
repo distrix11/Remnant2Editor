@@ -8,7 +8,9 @@ import threading
 from .common import *  # noqa: F401,F403
 from .. import collection as coll
 from .. import settings, wishlist
-from ..hotkey import KEYS, HotKey
+from ..hotkey import KEYS, FrontProgram, HotKeys
+from ..storage import GAME_EXES
+from .mini import ARROWS, VIEWS, MiniWindow, build_rows, wish_rest
 from ..doc import Doc, file_stamp
 
 TICK_MS = 1000
@@ -24,7 +26,9 @@ class LiveMixin:
         self._live_time = None          # when the game last wrote something we read
         self._live_gain = []            # names of what the character got since the last update
         self._mini = None
-        self._hot, self._hot_failed = HotKey(), None
+        self._mini_state = {"view": "zone", "sel": {}}
+        self._hot, self._hot_failed = HotKeys(), None
+        self._arrows, self._arrows_on, self._game_front = HotKeys(), False, FrontProgram(GAME_EXES)
 
     def _live_tick(self):
         try:
@@ -123,23 +127,35 @@ class LiveMixin:
         """Hold the key only while the game runs or the window is open, so that other programs can use it otherwise."""
         name = settings.get("mini_key")
         want = KEYS.get(name) if self._game_state or self._mini is not None else None
-        if want == self._hot.code or want is not None and want == self._hot_failed:
+        if (want,) == self._hot.codes or want is None and not self._hot.codes or \
+                want is not None and want == self._hot_failed:
             return
         self._hot_failed = None
         if want is None:
             return self._hot.stop()
-        if self._hot.start(want):
-            self._hot_poll()
-        else:
+        if not self._hot.start([want]):
             self._hot_failed = want                 # not again every second
             self.set_status(t("mini_key_taken", name), dirty=True)
 
     def _hot_poll(self):
-        if self._hot.code is None:
-            return
-        if self._hot.take() % 2:
-            self.toggle_mini()
-        self.after(60, self._hot_poll)
+        try:
+            if len(self._hot.take()) % 2:
+                self.toggle_mini()
+            # the arrows belong to the window only while it is open and the game is in front
+            want = self._mini is not None and settings.get("mini_arrows") is not False and self._game_front()
+            if want != self._arrows_on:
+                self._arrows_on = want
+                self._arrows.start(ARROWS) if want else self._arrows.stop()
+            for code in self._arrows.take():
+                if self._mini is not None:
+                    self._mini.key(code)
+        except Exception:  # noqa: BLE001 - a key press must never break the editor
+            traceback.print_exc()
+        self.after(50, self._hot_poll)
+
+    def _hot_stop(self):
+        self._hot.stop()
+        self._arrows.stop()
 
     def _pick_mini_key(self, name):
         settings.set("mini_key", name if name in KEYS else "")
@@ -154,7 +170,7 @@ class LiveMixin:
             self._mini.destroy()
             self._mini = None
             return
-        self._mini = MiniWindow(self, self._mini_closed)
+        self._mini = MiniWindow(self, self._mini_closed, self._mini_state)
         self._mini_fill()
 
     def _mini_closed(self):
@@ -166,140 +182,20 @@ class LiveMixin:
         self._mini.show(*self._mini_data())
 
     def _mini_data(self):
-        """(title, subtitle, [(kind, text, detail)]) for the small window."""
+        """(title, line below, {view: rows}, what is new, keys) for the small window."""
+        key = settings.get("mini_key")
+        hint = [t("mini_keys")] if settings.get("mini_arrows") is not False else []
+        if key in KEYS and self._hot_failed is None:
+            hint.append(t("mini_hide", key))
+        foot = "+ " + ", ".join(self._live_gain[:3]) + (" …" if len(self._live_gain) > 3 else "") \
+            if self._live_gain else ""
         w = self.ws.active_world() if self.ws is not None else None
         if w is None:
-            return t("mini_title"), "", [("note", t("mini_no_world"), "")]
-        zone = self._zone_of(w)
-        entries = analyze(w, self._owned_paths())
-        wishes = wishlist.paths()
-        sub = self._world_name(w) + (" · " + time.strftime("%H:%M:%S", time.localtime(self._live_time))
-                                     if self._live_time else "")
-        rows, seen = [], set()
-        for e in entries if zone is not None else ():
-            if e.done or not e.at(zone):
-                continue
-            for l in sorted(e.missing, key=lambda l: l.path.lower() not in wishes):
-                if l.path.lower() not in seen:
-                    seen.add(l.path.lower())
-                    rows.append(("wish" if l.path.lower() in wishes else "item", l.name, e.name))
-        rows.sort(key=lambda r: r[0] != "wish")
-        more = len(rows) - MiniWindow.ROWS
-        rows = rows[:MiniWindow.ROWS] + ([("note", t("lo_more_traits", more).strip(), "")] if more > 0 else [])
-        if not rows:
-            rows = [("note", t("mini_nothing"), "")]
-        far = []
-        for e in entries:
-            for l in e.missing:
-                if not e.done and l.path.lower() in wishes and l.path.lower() not in seen:
-                    seen.add(l.path.lower())
-                    far.append(("wish", l.name, e.where if e.where and e.where != e.name else e.name))
-        if far:
-            rows += [("head", t("mini_far"), "")] + far[:MiniWindow.FAR]
-        key = settings.get("mini_key")
-        if self._live_gain:
-            rows.append(("got", "+ " + ", ".join(self._live_gain[:3]) + (" …" if len(self._live_gain) > 3 else ""), ""))
-        if key in KEYS and self._hot_failed is None:
-            rows.append(("note", t("mini_hide", key), ""))
-        return (self._zl(zone.label) if zone is not None else t("mini_title")), sub, rows
-
-
-class MiniWindow(tk.Toplevel):
-    """A frameless window above everything else, also above a game in borderless or windowed mode. Clicking it does not
-    take the focus from the game. Drag to move; the place is remembered."""
-    ROWS, FAR, WIDTH = 12, 5, 330
-
-    def __init__(self, app, closed):
-        super().__init__(app)
-        self.withdraw()
-        self.overrideredirect(True)
-        self._closed, self._app, self._from = closed, app, None
-        self.configure(bg=theme.BORDER)
-        self.c = tk.Canvas(self, bg=theme.BG, highlightthickness=0, bd=0, width=theme.px(self.WIDTH), height=10)
-        self.c.pack(padx=1, pady=1)
-        self.c.bind("<Button-1>", self._press)
-        self.c.bind("<B1-Motion>", self._drag)
-        self.c.bind("<ButtonRelease-1>", self._drop)
-        pos = settings.get("mini_pos")
-        x, y = pos if isinstance(pos, list) and len(pos) == 2 and all(type(v) is int for v in pos) else (24, 160)
-        vx, vy, vw, vh = self._screens()
-        x = max(vx, min(x, vx + vw - theme.px(self.WIDTH)))
-        y = max(vy, min(y, vy + vh - theme.px(80)))
-        self.geometry("+%d+%d" % (x, y))
-        self.attributes("-alpha", 0.92)
-        self.deiconify()
-        self.attributes("-topmost", True)
-        self.bind("<Map>", lambda e: self.after_idle(self._no_focus))   # Tk makes the real window only now
-
-    def _screens(self):
-        """(left, top, width, height) of all screens together: the window may have been left on a second one."""
-        if sys.platform == "win32":
-            try:
-                import ctypes
-                gsm = ctypes.windll.user32.GetSystemMetrics
-                return gsm(76), gsm(77), gsm(78), gsm(79)
-            except (OSError, AttributeError):
-                pass
-        return 0, 0, self.winfo_screenwidth(), self.winfo_screenheight()
-
-    def _no_focus(self):
-        if sys.platform != "win32" or not self.winfo_exists():
-            return
-        try:
-            import ctypes
-            u = ctypes.windll.user32
-            hwnd = ctypes.c_void_p(int(self.wm_frame(), 16))
-            get, put = u.GetWindowLongW, u.SetWindowLongW
-            put(hwnd, -20, get(hwnd, -20) | 0x08000000 | 0x80)      # no activation, not in Alt+Tab
-        except (OSError, ValueError, AttributeError, tk.TclError):
-            pass
-
-    def show(self, title, sub, rows):
-        c, k = self.c, theme.px
-        c.delete("all")
-        w, pad, y = k(self.WIDTH), k(12), k(10)
-        c.create_rectangle(0, 0, w, k(3), fill=theme.RED, outline="")
-        self._x_box = (w - k(30), 0, w, k(34))
-        c.create_text(w - k(16), y + k(8), text="×", fill=theme.MUTED, font=theme.FONT_H)
-        i = c.create_text(pad, y, text=title, anchor="nw", fill=theme.BRIGHT, font=theme.FONT_B, width=w - k(48))
-        y = c.bbox(i)[3] + k(1)
-        if sub:
-            i = c.create_text(pad, y, text=sub, anchor="nw", fill=theme.MUTED, font=theme.FONT_SUB, width=w - 2 * pad)
-            y = c.bbox(i)[3]
-        y += k(6)
-        for kind, text, detail in rows:
-            if kind == "head":
-                y += k(6)
-                c.create_line(pad, y, w - pad, y, fill=theme.BORDER)
-                y += k(6)
-            color = {"wish": theme.GOLD, "item": theme.TEXT, "got": theme.RED_GLOW}.get(kind, theme.MUTED)
-            left = pad
-            if kind in ("wish", "item"):
-                c.create_text(pad, y, text="★" if kind == "wish" else "◆", anchor="nw", fill=color, font=theme.FONT_SUB)
-                left += k(18)
-            i = c.create_text(left, y, text=text, anchor="nw", fill=color, width=w - left - pad,
-                              font=theme.FONT_SUB if kind in ("note", "head", "got") else theme.FONT)
-            y = c.bbox(i)[3]
-            if detail:
-                i = c.create_text(left, y - k(1), text=detail, anchor="nw", fill=theme.MUTED, font=theme.FONT_SUB,
-                                  width=w - left - pad)
-                y = c.bbox(i)[3]
-            y += k(4)
-        c.configure(height=y + k(6))
-        self.attributes("-topmost", True)
-
-    def _press(self, e):
-        x0, y0, x1, y1 = self._x_box
-        if x0 <= e.x <= x1 and y0 <= e.y <= y1:
-            self._closed()
-            return self.destroy()
-        self._from = (e.x_root - self.winfo_x(), e.y_root - self.winfo_y())
-
-    def _drag(self, e):
-        if self._from is not None:
-            self.geometry("+%d+%d" % (e.x_root - self._from[0], e.y_root - self._from[1]))
-
-    def _drop(self, _e):
-        if self._from is not None:
-            self._from = None
-            settings.set("mini_pos", [self.winfo_x(), self.winfo_y()])
+            return t("mini_title"), t("mini_no_world"), {v: [] for v in VIEWS}, foot, " · ".join(hint)
+        zone, owned, wishes = self._zone_of(w), self._owned_paths(), wishlist.paths()
+        rows = build_rows(analyze(w, owned), zone, wishes)
+        rows["wish"] += wish_rest(rows["world"], wishes, {p.lower() for p in owned})
+        sub = self._world_name(w)
+        if self._live_time:
+            sub += " · " + t("an_updated", time.strftime("%H:%M:%S", time.localtime(self._live_time)))
+        return self._zl(zone.label) if zone is not None else t("mini_title"), sub, rows, foot, " · ".join(hint)

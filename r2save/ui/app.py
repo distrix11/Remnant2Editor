@@ -114,6 +114,7 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
         self.after(700, self._maybe_whats_new)
         self.after(500, self._game_tick)
         self.after(1200, self._live_tick)
+        self.after(1300, self._hot_poll)
         self.after(1500, self.finish_update)
         from .. import updates
         if updates.due():
@@ -961,7 +962,7 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
     def on_close(self):
         if self._confirm_discard():
             self._save_ui_state()
-            self._hot.stop()
+            self._hot_stop()
             # cancel pending timers (game check, table restores...): otherwise Tk prints "invalid command name"
             # errors into editor.log when they fire after the window is gone
             try:

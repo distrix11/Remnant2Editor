@@ -132,24 +132,52 @@ zone.id, zone.label, dungeon.id, dungeon.label = 25, "Forsaken Quarter", 31, "De
 side, away, lone = Entry(zone_id=25, where="Derelict Lighthouse"), Entry(zone_id=7, where="Elsewhere"), Entry()
 assert side.at(zone) and side.at(dungeon) and not away.at(zone) and not lone.at(zone) and not side.at(None)
 
-# The key for the small window: held once, given back, counted. F24 is on no keyboard; a session without a desktop may
-# refuse it.
-from r2save.hotkey import KEYS, HotKey  # noqa: E402
+# The keys for the small window: held once, given back, counted in order. F23 and F24 are on no keyboard; a session
+# without a desktop may refuse them.
+from r2save.hotkey import KEYS, FrontProgram, HotKeys  # noqa: E402
 assert settings.get("mini_key") in KEYS
-one, two = HotKey(), HotKey()
-if one.start(0x87):
+one, two = HotKeys(), HotKeys()
+assert one.start([]) == () and one.take() == []
+if one.start([0x86, 0x87]) == (0x86, 0x87):
     import ctypes
     import time
-    assert not two.start(0x87) and two.code is None, "one key, one owner"
-    ctypes.windll.user32.PostThreadMessageW(one._tid, 0x312, 1, 0)
-    end = time.time() + 5
-    n = 0
-    while not n and time.time() < end:
-        n = one.take()
+    assert two.start([0x87]) == (), "one key, one owner"
+    for code in (0x87, 0x86, 0x87):
+        ctypes.windll.user32.PostThreadMessageW(one._tid, 0x312, code, 0)
+    end, got = time.time() + 5, []
+    while len(got) < 3 and time.time() < end:
+        got += one.take()
         time.sleep(0.01)
-    assert n == 1 and one.take() == 0
+    assert got == [0x87, 0x86, 0x87] and one.take() == [], got
     one.stop()
-    assert two.start(0x87), "given back"
-    two.stop()
+    assert two.start([0x87]) == (0x87,), "given back"
+one.stop()
 two.stop()
+assert FrontProgram(["no such program.exe"])() is False
+
+# what the small window lists
+from r2save.analyzer import Loot  # noqa: E402
+from r2save.itemdb import db  # noqa: E402
+from r2save.ui.mini import build_rows, wish_rest  # noqa: E402
+rings = [e["ProfileId"] for e in db().entries if e["Type"] == "ring" and e.get("ProfileId")][:6]
+
+
+def loot(i, owned=False):
+    return Loot("Ring %d" % i, "ring", rings[i], owned)
+
+
+entries = [Entry(name="Far", kind="dungeon", zone_id=7, where="Elsewhere", loot=[loot(0), loot(1)]),
+           Entry(name="Near", kind="dungeon", zone_id=25, where="Near", loot=[loot(1), loot(2), loot(3, True)]),
+           Entry(name="Over", kind="boss", zone_id=25, state="Complete", loot=[loot(4)]),
+           Entry(name="Trait Book", kind="trait", zone_id=25, where="Forsaken Quarter", quest_id=1),
+           Entry(name="Trait Book", kind="trait", zone_id=25, where="Forsaken Quarter", quest_id=2)]
+low = [r.lower() for r in rings]
+rows = build_rows(entries, zone, {low[0], low[2], low[4], low[5]})
+assert [r.path for r in rows["zone"]][0] == low[2] and {r.path for r in rows["zone"]} == {low[1], low[2], None}
+assert len(rows["world"]) == 5 == len({r.key for r in rows["world"]}) and rows["world"][-1].path == low[0], "what is near comes first, nothing twice"
+assert [r.path for r in rows["wish"]] == [low[2], low[0]]
+assert {r.path for r in wish_rest(rows["world"], {low[0], low[2], low[4], low[5]}, {low[5]})} == {low[4]}
+assert build_rows(entries, None, set())["zone"] == []
+for typ in {e["Type"] for e in db().entries if e.get("ProfileId") and e.get("DropType") in ("Event", "Location")}:
+    assert live.t("itype_" + typ) != "itype_" + typ, typ
 print("live OK")

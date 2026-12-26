@@ -61,6 +61,14 @@ class AnalysisTab:
         key_cb.pack(side="left", padx=(4, 0))
         key_cb.bind("<<ComboboxSelected>>", lambda e: self._pick_mini_key(key_cb.get()))
         set_tooltip(key_cb, t("tip_mini_key"))
+        arrows = tk.BooleanVar(value=settings.get("mini_arrows") is not False)
+
+        def on_arrows():
+            settings.set("mini_arrows", bool(arrows.get()))
+            self._mini_fill()
+        arrows_cb = ttk.Checkbutton(b, text=t("mini_arrows"), variable=arrows, command=on_arrows)
+        arrows_cb.pack(side="left", padx=(8, 0))
+        set_tooltip(arrows_cb, t("tip_mini_arrows"))
         self.an_bm_btn = ttk.Button(b, text=t("bm_btn"), command=self._an_blood_moon)
         self.an_t.on_activate(self._an_activate)
         self.an_t.on_menu(self._an_menu)
