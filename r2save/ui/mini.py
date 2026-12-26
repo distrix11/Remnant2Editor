@@ -180,7 +180,7 @@ class KeyHint(AboveGame):
 
 class MiniWindow(AboveGame):
     """The list. Drag to move; the place is remembered."""
-    LINES, WIDTH = 7, 400
+    LINES, WIDTH = 7, 450
 
     def __init__(self, app, closed, state):
         super().__init__(app)
@@ -307,7 +307,7 @@ class MiniWindow(AboveGame):
             c.create_line(pad, y, w - pad, y, fill=theme.BORDER)
             y += k(7)
             wish = self._app.wish_menu([r.path]) if r.path else []
-            low = text(pad, y + (k(6) if wish else 0), t("mini_how"))[3]
+            low = text(pad, y + (k(6) if wish else 0), t("mini_how"), font=theme.FONT)[3]
             if wish:
                 box = text(w - pad - k(12), y + k(5), t("mini_star_off" if r.star else "mini_star_on"),
                            theme.BG if r.star else theme.GOLD, theme.FONT_B, anchor="ne")
@@ -315,8 +315,14 @@ class MiniWindow(AboveGame):
                 c.tag_lower(theme.rounded(c, x0, y, w - pad, low, fill=theme.GOLD if r.star else theme.PANEL,
                                           outline=theme.GOLD))
                 self._hot.append((x0, y, w - pad, low, self.star))
-            y = text(pad, low + k(5), r.note or t("mini_no_note"), theme.TEXT if r.note else theme.MUTED,
-                     width=w - 2 * pad)[3]
+            # read in passing, so in large letters; a few very long hints get smaller ones to fit a low screen
+            for size in (11, 10, 9, 8):
+                i = c.create_text(pad, low + k(5), text=r.note or t("mini_no_note"), anchor="nw", width=w - 2 * pad,
+                                  fill=theme.BRIGHT if r.note else theme.MUTED, font=(theme.FONT_M[0], size))
+                y = c.bbox(i)[3]
+                if y + k(70) < self.winfo_screenheight() or size == 8:
+                    break
+                c.delete(i)
         for s, color in ((self._foot, theme.RED_GLOW), (self._hint, theme.MUTED)):
             if s:
                 y = text(pad, y + k(8), s, color, width=w - 2 * pad)[3]
