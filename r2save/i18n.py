@@ -459,6 +459,11 @@ S = {
                     "Could not start the game through Steam: %s\n\nStart it the usual way."),
     "launch_status": ("Запускаю Remnant 2 через Steam…", "Starting Remnant 2 through Steam…"),
     # loadout
+    "sc_btn": ("Ярлык на рабочий стол", "Desktop shortcut"),
+    "tip_sc": ("Создать на рабочем столе ярлык для запуска редактора. Если перенесёшь папку редактора, нажми ещё раз.",
+               "Put a shortcut that starts the editor on the desktop. If you move the editor's folder, click again."),
+    "sc_done": ("Ярлык «%s» на рабочем столе.", "The shortcut “%s” is on your desktop."),
+    "sc_fail": ("Не удалось создать ярлык: %s", "Could not create the shortcut: %s"),
     "tab_ch": ("Испытания", "Challenges"),
     "ch_view_all": ("Все", "All"),
     "ch_view_reward": ("С наградой", "With a reward"),

@@ -1,6 +1,6 @@
 """Secondary windows: change list, backups, about."""
 from .common import *  # noqa: F401,F403
-from .. import settings
+from .. import settings, shortcut
 from .. import __version__, APP_NAME, AUTHOR, REPO_URL
 from ..storage import prune_backups
 from .. import updates
@@ -218,7 +218,11 @@ class DialogsMixin:
                    command=lambda: self.start_update_check(manual=True, parent=win)).pack(side="left", padx=(8, 0))
         ttk.Button(bar, text=t("wn_btn"), command=lambda: self.show_whats_new(parent=win)).pack(
             side="left", padx=(8, 0))
-        ttk.Button(bar, text=t("close"), style="Accent.TButton", command=win.destroy).pack(side="right")
+        if shortcut.SUPPORTED:
+            b = ttk.Button(bar, text=t("sc_btn"), command=lambda: self.make_shortcut(win))
+            b.pack(side="left", padx=(8, 0))
+            set_tooltip(b, t("tip_sc"))
+        ttk.Button(bar, text=t("close"), style="Accent.TButton", command=win.destroy).pack(side="right", padx=(8, 0))
         anim_var = tk.BooleanVar(value=settings.get("animations") is not False)
         ttk.Checkbutton(win.body, text=t("anim_box"), variable=anim_var,
                         command=lambda: settings.set("animations", bool(anim_var.get()))).pack(
@@ -292,6 +296,13 @@ class DialogsMixin:
         max_w, max_h = win.winfo_screenwidth() - 40, win.winfo_screenheight() - 80
         if need_h > win.winfo_height() or need_w > win.winfo_width():
             win.geometry("%dx%d" % (min(max(640, need_w), max_w), min(max(win.winfo_height(), need_h), max_h)))
+
+    def make_shortcut(self, parent=None):
+        try:
+            shortcut.create()
+        except OSError as e:
+            return messagebox.showerror(TITLE, t("sc_fail", e), parent=parent)
+        messagebox.showinfo(TITLE, t("sc_done", shortcut.NAME), parent=parent)
 
     def show_whats_new(self, parent=None):
         """Short list of what changed in this version, in the editor's style, with a Close button."""
