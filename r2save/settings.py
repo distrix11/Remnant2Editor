@@ -15,8 +15,7 @@ DEFAULTS = {
     "last_update_check": 0,
     "mini_key": "F8",        # shows and hides the window above the game; "" = no key
     "mini_arrows": True,     # arrow keys and End work in that window while the game is in front
-    "mini_tip": True,        # say which key it is when the game has started
-    "mini_news": True,       # short messages in the game: zone, new roll, found item
+    "popups": True,          # short messages in the game: which key to press, zone, new roll, found item
     "winter": True,          # winter look with snow from December to February
     "skipped_version": "",   # a release the user already declined, so we do not ask again
 }

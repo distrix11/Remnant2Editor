@@ -223,9 +223,9 @@ class DialogsMixin:
         ttk.Checkbutton(win.body, text=t("anim_box"), variable=anim_var,
                         command=lambda: settings.set("animations", bool(anim_var.get()))).pack(
                             side="bottom", anchor="w", pady=(4, 0))
-        tip_var = tk.BooleanVar(value=settings.get("mini_tip") is not False)
-        ttk.Checkbutton(win.body, text=t("mini_tip_box"), variable=tip_var,
-                        command=lambda: settings.set("mini_tip", bool(tip_var.get()))).pack(
+        pop_var = tk.BooleanVar(value=settings.get("popups") is not False)
+        ttk.Checkbutton(win.body, text=t("popups_box"), variable=pop_var,
+                        command=lambda: self.set_popups(bool(pop_var.get()))).pack(
                             side="bottom", anchor="w", pady=(4, 0))
         win_var = tk.BooleanVar(value=settings.get("winter") is not False)
 

@@ -127,6 +127,14 @@ class LiveMixin:
         gain = ", ".join(self._live_gain[:4]) + (" …" if len(self._live_gain) > 4 else "")
         self.set_status(t("live_got", when, gain) if gain else t("live_status", when))
 
+    def set_popups(self, on):
+        """The switch in the ? window for everything that pops up in the game (the window opened by key stays)."""
+        settings.set("popups", on)
+        if not on:
+            self._news, self._tip_due = [], False
+            if self._tip_shown():
+                self._tip.leave()
+
     # --- messages in the game ------------------------------------------------------------------------------------
 
     def _news_collect(self, before, got, now, entered=False):
@@ -138,7 +146,7 @@ class LiveMixin:
         (slot0, zone0, rolls0), (slot, zone_id, rolls) = before, after
         rolls0 = {**rolls0, **self._news_rolls} if self._news_rolls_of == self.wd.path else rolls0
         self._news_rolls, self._news_rolls_of = news.keep_unready(rolls0, rolls), self.wd.path
-        if settings.get("mini_news") is False:
+        if settings.get("popups") is False:
             return
         wishes, owned = wishlist.paths(), self._owned_paths()
         worlds = {w.slot: w for w in self.ws.worlds()}
@@ -243,7 +251,7 @@ class LiveMixin:
             return
         self._tip_front = self._tip_front or now
         key = settings.get("mini_key")
-        if now - self._tip_front < TIP_AFTER or self._tip_shown() or settings.get("mini_tip") is False or \
+        if now - self._tip_front < TIP_AFTER or self._tip_shown() or settings.get("popups") is False or \
                 key not in KEYS or not self._hot.codes or self.prof is None:
             return
         self._tip_due = False

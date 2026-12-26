@@ -250,7 +250,7 @@ seconds(60)
 h._mini = None
 seconds(60)
 assert len(shown) == 2, shown
-settings.set("mini_tip", False)
+settings.set("popups", False)
 h._game_state = False
 seconds(30)
 h._game_state = True
@@ -325,7 +325,7 @@ class NewsHost(Host):
 
 live.analyze = lambda w, owned: entries
 wishlist.PATH = os.path.join(TMP, "wishlist.json")
-settings.set("mini_news", True)
+settings.set("popups", True)
 h = NewsHost()
 assert h.saved(1000) == [] and h.saved(1001, [low[3]]) == ["find"]
 assert h.saved(1002, zone_id=7) == ["zone"] and h.saved(1003, zone_id=1) == [], "nothing about Ward 13"
@@ -339,9 +339,11 @@ h._mini = object()
 assert h.saved(9000, [low[3]], zone_id=7) == [], "the open window shows it"
 assert h.saved(9001, rolls={0: play, 1: fresh}) == ["roll"]
 h._mini = None
-settings.set("mini_news", False)
+h._news, h._tip_due = [(20000, "waiting")], True
+h.set_popups(False)
+assert h._news == [] and not h._tip_due
 assert h.saved(20000, [low[3]], zone_id=25, rolls={0: play, 1: play}) == []
-settings.set("mini_news", True)
+h.set_popups(True)
 assert h.saved(20001) == [], "switched on again: nothing old comes up"
 
 told = []

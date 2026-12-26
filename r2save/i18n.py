@@ -551,12 +551,8 @@ S = {
                    "★ Press %s in the game: a window shows what is left to collect in this zone and how to get it"),
     "mini_tip": ("Что ещё не собрано в этой зоне", "See what is left in this zone"),
     "mini_tip_sub": ("Нажми клавишу, чтобы показать или спрятать окно", "Press the key to show or hide the window"),
-    "mini_tip_box": ("Подсказка о клавише при запуске игры", "Key hint when the game starts"),
-    "mini_news": ("Сообщения", "Messages"),
-    "tip_mini_news": ("Короткие сообщения поверх игры: сколько осталось в новой зоне, есть ли в новом ролле что-то из "
-                      "«Хочу», что ты нашёл",
-                      "Short messages above the game: what is left in a zone you enter, whether a new roll has anything "
-                      "from your wish list, what you have found"),
+    "popups_box": ("Всплывающие сообщения в игре (клавиша, зона, новый ролл, находки)",
+                   "Pop-up messages in the game (key, zone, new roll, finds)"),
     "news_zone": ("%s: осталось предметов %d", "%s: %d left to collect"),
     "news_wish": ("Из «Хочу»: %s", "Wish list: %s"),
     "news_press": ("%s — показать, что именно", "Press %s to see what"),
