@@ -10,10 +10,12 @@ from .. import collection as coll
 from .. import settings, wishlist
 from ..hotkey import KEYS, FrontProgram, HotKeys
 from ..storage import GAME_EXES
-from .mini import ARROWS, VIEWS, KeyHint, MiniWindow, build_rows, wish_rest
+from . import news
+from .mini import ARROWS, VIEWS, KeyHint, MiniWindow, NewsToast, build_rows, wish_rest
 from ..doc import Doc, file_stamp
 
 TICK_MS = 1000
+NEWS_AGE = 30                   # seconds a message waits for the game to come to the front
 TIP_AFTER = 4                   # seconds the game has to be in front before the hint comes
 
 
@@ -30,6 +32,8 @@ class LiveMixin:
         self._mini_turn = 0
         self._tip = None                # the hint at the start of the game
         self._tip_due, self._tip_front, self._game_seen = False, None, None
+        self._news_rolls, self._news_rolls_of = {}, None
+        self._news, self._news_zones = [], {}   # [(time, Message)]; {zone: (time, what was left)}
         self._mini_state = {"view": "zone", "sel": {}}
         self._hot, self._hot_failed = HotKeys(), None
         self._arrows, self._arrows_on, self._game_front = HotKeys(), False, FrontProgram(GAME_EXES)
@@ -39,6 +43,7 @@ class LiveMixin:
             self._live_step()
             self._hot_update()
             self._tip_step(time.time())
+            self._news_step(time.time())
         except Exception:  # noqa: BLE001 - following the game must never break the editor
             traceback.print_exc()
         self.after(TICK_MS, self._live_tick)
@@ -91,6 +96,7 @@ class LiveMixin:
         act = self.ws.active_world() if self.ws is not None else None
         on_active = act is not None and self._an_world == act.slot
         owned = coll.owned_paths(self.char) if self.char is not None else set()
+        before = news.state_of(self.ws)
         if self.pd is not None:
             self.pd = docs.get(self.pd.path, self.pd)
         if self.wd is not None:
@@ -108,12 +114,53 @@ class LiveMixin:
             self._an_world = act.slot               # e.g. from the campaign into an adventure
         self._live_time = time.time()
         same = self.char is not None and self.char.slot == slot
-        names = [db().name_for_path(p) for p in sorted(coll.owned_paths(self.char) - owned)] if same else []
-        self._live_gain = [n for n in names if n]       # perks and the like have no name of their own
+        got = sorted(coll.owned_paths(self.char) - owned) if same else []
+        self._live_gain = [n for n in map(db().name_for_path, got) if n]    # perks and the like have no name
         self._apply_loaded()
+        if same:
+            self._news_collect(before, [p for p in got if self.in_collection(p)], self._live_time)
         when = time.strftime("%H:%M:%S")
         gain = ", ".join(self._live_gain[:4]) + (" …" if len(self._live_gain) > 4 else "")
         self.set_status(t("live_got", when, gain) if gain else t("live_status", when))
+
+    # --- messages in the game ------------------------------------------------------------------------------------
+
+    def _news_collect(self, before, got, now):
+        """Compare with the state before this update and queue what the player may want to know."""
+        after = news.state_of(self.ws)
+        if before is None or after is None:
+            return
+        (slot0, zone0, rolls0), (slot, zone_id, rolls) = before, after
+        rolls0 = {**rolls0, **self._news_rolls} if self._news_rolls_of == self.wd.path else rolls0
+        self._news_rolls, self._news_rolls_of = news.keep_unready(rolls0, rolls), self.wd.path
+        if settings.get("mini_news") is False:
+            return
+        wishes, owned = wishlist.paths(), self._owned_paths()
+        worlds = {w.slot: w for w in self.ws.worlds()}
+
+        def rows(w):
+            return build_rows(analyze(w, owned), self._zone_of(w), wishes)
+        out = []
+        for s in news.new_rolls(rolls0, rolls):
+            w = worlds[s]
+            out.append(news.about_roll(self._world_name(w) if w.is_campaign else w.region, rows(w)))
+        if self._mini is None and not out:              # the open window shows the rest anyway
+            here, zone = rows(worlds[slot]), self._zone_of(worlds[slot])
+            if got:
+                out.append(news.about_find(got, here, wishes))
+            if zone is not None and zone.id != news.WARD_13 and (slot, zone_id) != (slot0, zone0):
+                last, left = self._news_zones.get((slot, zone_id), (0, None))
+                if now - last > news.AGAIN or left != len(here["zone"]):
+                    key = settings.get("mini_key")
+                    out.append(news.about_zone(self._zl(zone.label), here, key if key in KEYS else None))
+                self._news_zones[slot, zone_id] = (now, len(here["zone"]))
+        self._news += [(now, m) for m in out if m is not None]
+
+    def _news_step(self, now):
+        self._news = [(at, m) for at, m in self._news if now - at < NEWS_AGE]
+        if self._news and self._game_state and not self._tip_shown() and self._game_front():
+            _at, message = self._news.pop(0)
+            self._tip = NewsToast(self, message, self._game_front.rect(), self.toggle_mini)
 
     # --- where the character is ----------------------------------------------------------------------------------
 
@@ -219,6 +266,7 @@ class LiveMixin:
             return
         if self._tip_shown():
             self._tip.leave()
+        self._news = [(at, m) for at, m in self._news if m.kind == "roll"]
         self._mini = MiniWindow(self, self._mini_closed, self._mini_state)
         self._mini_fill()
 

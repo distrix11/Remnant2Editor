@@ -104,37 +104,17 @@ class AboveGame(tk.Toplevel):
             pass
 
 
-class KeyHint(AboveGame):
-    """A short message when the game has started: which key opens the window. Slides in at the top, presses the drawn
-    key twice and leaves by itself."""
-    STAY = 6500                                 # ms
+class Toast(AboveGame):
+    """A short message: slides in at the top of the game and leaves by itself. A click opens the window."""
+    STAY, HIGH = 5000, 66                       # ms, pixels
 
-    def __init__(self, app, key, rect, clicked):
+    def __init__(self, app, rect, clicked):
         super().__init__(app)
-        k = theme.px
+        k, h = theme.px, theme.px(self.HIGH)
         self._out = False
         c = self.c = tk.Canvas(self, bg=theme.BG, highlightthickness=0, bd=0, cursor="hand2")
         c.pack(padx=1, pady=1)
-        x, h = k(16), k(66)
-        em = theme.image("emblem_36")
-        if em is not None:
-            c.create_image(x, h // 2, image=em, anchor="w")
-            x += em.width() + k(14)
-        label = c.create_text(x + k(14), h // 2 - k(1), text=key, anchor="w", fill=theme.BRIGHT, font=theme.FONT_H)
-        x0, _y, x1, _y1 = c.bbox(label)
-        x0, x1 = x, max(x1 + k(12), x + k(44))
-        c.coords(label, (x0 + x1) // 2, h // 2 - k(1))
-        c.itemconfigure(label, anchor="center")
-        # the key: a dark base that stays, and a cap that goes down
-        base = theme.rounded(c, x0, h // 2 - k(13), x1, h // 2 + k(18), fill=theme.BORDER, outline="")
-        cap = theme.rounded(c, x0, h // 2 - k(17), x1, h // 2 + k(14), fill=theme.PANEL, outline=theme.GOLD)
-        c.tag_lower(cap)
-        c.tag_lower(base)
-        self._cap = (cap, label)
-        x = x1 + k(16)
-        a = c.create_text(x, h // 2 - k(2), text=t("mini_tip"), anchor="sw", fill=theme.BRIGHT, font=theme.FONT_B)
-        b = c.create_text(x, h // 2 + k(2), text=t("mini_tip_sub"), anchor="nw", fill=theme.MUTED, font=theme.FONT_SUB)
-        w = max(c.bbox(a)[2], c.bbox(b)[2]) + k(20)
+        w = self._fill(c, k(16), h) + k(20)
         c.create_rectangle(0, 0, w, k(3), fill=theme.RED, outline="")
         c.configure(width=w, height=h)
         c.bind("<Button-1>", lambda e: (self.destroy(), clicked()))
@@ -147,15 +127,86 @@ class KeyHint(AboveGame):
         self.raise_above()
         if anim.enabled():
             anim.animate(self, 420, self._step)
-            for at in (1100, 1900):
-                self.after(at, self._tap)
         else:
             self._step(1.0)
         self.after(self.STAY, self.leave)
 
+    def _fill(self, c, x, h):
+        """Draw the contents from x on, return where they end."""
+        raise NotImplementedError
+
+    def _emblem(self, c, x, h):
+        em = theme.image("emblem_36")
+        if em is None:
+            return x
+        c.create_image(x, h // 2, image=em, anchor="w")
+        return x + em.width() + theme.px(14)
+
+    @staticmethod
+    def _texts(c, x, h, title, sub, color):
+        k = theme.px
+        a = c.create_text(x, h // 2 - k(1), text=title, anchor="sw", fill=color, font=(theme.FONT_B[0], 11) +
+                          tuple(theme.FONT_B[2:]))
+        b = c.create_text(x, h // 2 + k(3), text=sub, anchor="nw", fill=theme.TEXT, font=theme.FONT)
+        return max(c.bbox(a)[2], c.bbox(b)[2])
+
     def _step(self, p):
         self.geometry("+%d+%d" % (self._x, self._y - int(round(theme.px(26) * (1 - p)))))
         self.attributes("-alpha", 0.96 * p)
+
+    def leave(self):
+        if self._out:
+            return
+        self._out = True
+        if anim.enabled():
+            anim.animate(self, 320, lambda p: self._step(1 - p), self.destroy)
+        else:
+            self.destroy()
+
+
+class NewsToast(Toast):
+    """A message about the zone, the roll or a found item (news.Message)."""
+
+    def __init__(self, app, message, rect, clicked):
+        self._message = message
+        super().__init__(app, rect, clicked)
+
+    def _fill(self, c, x, h):
+        m, k = self._message, theme.px
+        if m.icon is None:
+            x = self._emblem(c, x, h)
+        else:
+            c.create_image(x, h // 2, image=icons.photo(c, m.icon, k(32)), anchor="w")
+            x += k(32 + 14)
+        return self._texts(c, x, h, m.title, m.sub, theme.GOLD if m.gold else theme.BRIGHT)
+
+
+class KeyHint(Toast):
+    """At the start of the game: which key opens the window. The drawn key is pressed twice."""
+    STAY = 6500
+
+    def __init__(self, app, key, rect, clicked):
+        self._key = key
+        super().__init__(app, rect, clicked)
+        if anim.enabled():
+            for at in (1100, 1900):
+                self.after(at, self._tap)
+
+    def _fill(self, c, x, h):
+        k, key = theme.px, self._key
+        x = self._emblem(c, x, h)
+        label = c.create_text(x + k(14), h // 2 - k(1), text=key, anchor="w", fill=theme.BRIGHT, font=theme.FONT_H)
+        x0, _y, x1, _y1 = c.bbox(label)
+        x0, x1 = x, max(x1 + k(12), x + k(44))
+        c.coords(label, (x0 + x1) // 2, h // 2 - k(1))
+        c.itemconfigure(label, anchor="center")
+        # the key: a dark base that stays, and a cap that goes down
+        base = theme.rounded(c, x0, h // 2 - k(13), x1, h // 2 + k(18), fill=theme.BORDER, outline="")
+        cap = theme.rounded(c, x0, h // 2 - k(17), x1, h // 2 + k(14), fill=theme.PANEL, outline=theme.GOLD)
+        c.tag_lower(cap)
+        c.tag_lower(base)
+        self._cap = (cap, label)
+        return self._texts(c, x1 + k(16), h, t("mini_tip"), t("mini_tip_sub"), theme.BRIGHT)
 
     def _tap(self):
         """The drawn key goes down and comes up again."""
@@ -167,15 +218,6 @@ class KeyHint(AboveGame):
                 self.c.move(i, 0, y - at[0])
             at[0] = y
         anim.animate(self, 340, step)
-
-    def leave(self):
-        if self._out:
-            return
-        self._out = True
-        if anim.enabled():
-            anim.animate(self, 320, lambda p: self._step(1 - p), self.destroy)
-        else:
-            self.destroy()
 
 
 class MiniWindow(AboveGame):

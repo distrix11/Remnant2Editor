@@ -255,4 +255,99 @@ seconds(30)
 h._game_state = True
 seconds(60)
 assert len(shown) == 2, "switched off"
+
+# messages: another zone, a new roll, something found
+from r2save import wishlist  # noqa: E402
+from r2save.ui import news  # noqa: E402
+play = frozenset((i, "Quest_%d" % i) for i in range(30))
+fresh = frozenset((i, "Quest_%d" % i) for i in range(100, 130))
+assert news.new_rolls({0: play, 1: play}, {0: play, 1: play | {(99, "Quest_New")}}) == [], "playing on is no new roll"
+assert news.new_rolls({0: play, 1: play}, {0: play, 1: fresh}) == [1]
+assert news.new_rolls({0: play}, {0: play, 1: fresh}) == [1], "the first adventure"
+assert news.new_rolls({0: play, 1: play}, {0: play, 1: frozenset()}) == [], "not built yet"
+kept = news.keep_unready({0: play, 1: play}, {0: play, 1: frozenset()})
+assert news.new_rolls(kept, {0: play, 1: fresh}) == [1], "built in a second step"
+assert news.keep_unready({0: play, 1: play}, {0: play}) == {0: play}
+
+wishes = {low[0], low[2]}
+rows = build_rows(entries, zone, wishes)
+m = news.about_zone("Forsaken Quarter", rows, "F8")
+assert m.gold and "4" in m.title and m.sub.startswith("★"), (m.title, m.sub)
+m = news.about_zone("Forsaken Quarter", build_rows(entries, zone, set()), "F8")
+assert not m.gold and "F8" in m.sub
+assert news.about_zone("Empty", build_rows(entries, None, set()), "F8") is None, "nothing left: no message"
+m = news.about_find([low[3], low[2]], rows, wishes)
+assert m.gold and m.title.startswith("+ " + db().name_for_path(low[2])), "a wish is named first"
+assert "4" in m.sub and news.about_find([], rows, wishes) is None
+assert news.about_find([low[3]], build_rows(entries, None, set()), set()).sub == live.t("news_all")
+assert news.about_roll("Yaesha", rows).gold and not news.about_roll("Yaesha", build_rows(entries, zone, set())).gold
+
+
+class NewsHost(Host):
+    prof, _game_state, _an = object(), True, entries
+    zone_id, rolls = 25, {0: play, 1: play}
+
+    def __init__(self):
+        Host.__init__(self)
+        self.wd, self.ws, self._game_front = self.doc, self, Front()
+
+    def worlds(self):
+        return [type("W", (), {"slot": s, "is_campaign": s == 0, "region": "Yaesha", "quests": lambda w, s=s: {i: (q, None, 1) for i, q in self.rolls[s]},
+                               "respawn": (self.zone_id, "")})() for s in self.rolls]
+
+    def active_world(self):
+        return self.worlds()[0]
+
+    def _zone_of(self, w):
+        z = Z()
+        z.id, z.label = self.zone_id, {25: "Forsaken Quarter", 1: "Ward 13"}.get(self.zone_id, "Elsewhere")
+        return z
+
+    def _owned_paths(self):
+        return set()
+
+    def _world_name(self, w):
+        return "World %d" % w.slot
+
+    def _zl(self, label):
+        return label
+
+    def saved(self, now, got=(), **new):
+        """The game saves; returns the kinds of the messages that come of it."""
+        before = news.state_of(self)
+        for k, v in new.items():
+            setattr(self, k, v)
+        self._news = []
+        self._news_collect(before, list(got), now)
+        return [m.kind for _at, m in self._news]
+
+
+live.analyze = lambda w, owned: entries
+wishlist.PATH = os.path.join(TMP, "wishlist.json")
+settings.set("mini_news", True)
+h = NewsHost()
+assert h.saved(1000) == [] and h.saved(1001, [low[3]]) == ["find"]
+assert h.saved(1002, zone_id=7) == ["zone"] and h.saved(1003, zone_id=1) == [], "nothing about Ward 13"
+assert h.saved(1010, zone_id=7) == [] and h.saved(2000, zone_id=25) == ["zone"], "not again right away"
+assert h.saved(2001, zone_id=7) == ["zone"], "but later"
+assert h.saved(2002, zone_id=25, rolls={0: play, 1: fresh}) == ["roll"], "a new roll goes before the zone"
+assert h.saved(2003, rolls={0: play, 1: frozenset()}) == [] and h.saved(2004, rolls={0: play, 1: play}) == ["roll"]
+h._mini = object()
+assert h.saved(9000, [low[3]], zone_id=7) == [], "the open window shows it"
+assert h.saved(9001, rolls={0: play, 1: fresh}) == ["roll"]
+h._mini = None
+settings.set("mini_news", False)
+assert h.saved(20000, [low[3]], zone_id=25, rolls={0: play, 1: play}) == []
+settings.set("mini_news", True)
+assert h.saved(20001) == [], "switched on again: nothing old comes up"
+
+told = []
+live.NewsToast = lambda app, message, rect, clicked: told.append(message) or Tip(None, "", None, None)
+h._news = [(100, "old"), (150, "new")]
+h._game_front.on = False
+h._news_step(160)
+assert not told and h._news == [(150, "new")]
+h._game_front.on = True
+h._news_step(161)
+assert told == ["new"] and h._news == []
 print("live OK")

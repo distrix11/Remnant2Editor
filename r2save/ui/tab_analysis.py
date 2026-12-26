@@ -69,6 +69,11 @@ class AnalysisTab:
         arrows_cb = ttk.Checkbutton(b, text=t("mini_arrows"), variable=arrows, command=on_arrows)
         arrows_cb.pack(side="left", padx=(8, 0))
         set_tooltip(arrows_cb, t("tip_mini_arrows"))
+        msgs = tk.BooleanVar(value=settings.get("mini_news") is not False)
+        msgs_cb = ttk.Checkbutton(b, text=t("mini_news"), variable=msgs,
+                                  command=lambda: settings.set("mini_news", bool(msgs.get())))
+        msgs_cb.pack(side="left", padx=(8, 0))
+        set_tooltip(msgs_cb, t("tip_mini_news"))
         self.an_bm_btn = ttk.Button(b, text=t("bm_btn"), command=self._an_blood_moon)
         self.an_t.on_activate(self._an_activate)
         self.an_t.on_menu(self._an_menu)

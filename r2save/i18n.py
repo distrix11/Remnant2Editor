@@ -552,6 +552,22 @@ S = {
     "mini_tip": ("Что ещё не собрано в этой зоне", "See what is left in this zone"),
     "mini_tip_sub": ("Нажми клавишу, чтобы показать или спрятать окно", "Press the key to show or hide the window"),
     "mini_tip_box": ("Подсказка о клавише при запуске игры", "Key hint when the game starts"),
+    "mini_news": ("Сообщения", "Messages"),
+    "tip_mini_news": ("Короткие сообщения поверх игры: сколько осталось в новой зоне, есть ли в новом ролле что-то из "
+                      "«Хочу», что ты нашёл",
+                      "Short messages above the game: what is left in a zone you enter, whether a new roll has anything "
+                      "from your wish list, what you have found"),
+    "news_zone": ("%s: осталось предметов %d", "%s: %d left to collect"),
+    "news_wish": ("Из «Хочу»: %s", "Wish list: %s"),
+    "news_press": ("%s — показать, что именно", "Press %s to see what"),
+    "news_roll": ("Новый мир: %s", "New roll: %s"),
+    "news_roll_wish": ("Новый мир: %s · из «Хочу»: %d", "New roll: %s · from your wish list: %d"),
+    "news_roll_none": ("Из «Хочу» здесь ничего нет · не собрано: %d", "Nothing from your wish list · not collected: %d"),
+    "news_roll_left": ("Ещё не собрано: %d", "Not collected yet: %d"),
+    "news_more": ("и ещё %d", "and %d more"),
+    "news_left": ("Осталось в этой зоне: %d", "Left in this zone: %d"),
+    "news_all": ("В этой зоне больше ничего не осталось", "Nothing left in this zone"),
+    "news_from_wish": ("Из списка «Хочу»", "From your wish list"),
     "mini_no_key": ("без клавиши", "no key"),
     "tip_mini_key": ("Клавиша, которая показывает и прячет это окно прямо в игре. Работает, пока запущены игра и редактор "
                      "(редактор можно свернуть). Выбери такую, которую игра не использует.",
