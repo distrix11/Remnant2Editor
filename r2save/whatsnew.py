@@ -5,6 +5,20 @@ lists of lines.
 """
 
 NOTES = {
+    "1.11.1": (
+        [
+            "Исправлено: Генезис, Monorail и Redeemer, добавленные редактором, были без встроенного мода, и слот в игре "
+            "был пустой.",
+            "Если у тебя уже есть такое оружие, редактор предложит вернуть мод, когда откроет сейв. Другой мод, "
+            "вставленный вместо него, вернётся в инвентарь. Не забудь нажать «Сохранить».",
+        ],
+        [
+            "Fixed: Genesis, Monorail and Redeemer added by the editor came without their built-in mod, and the slot was "
+            "empty in the game.",
+            "If you already have such a weapon, the editor offers to restore its mod when it opens your save. Another mod "
+            "put in its place goes back to your inventory. Don't forget to press Save.",
+        ],
+    ),
     "1.11.0": (
         [
             "Окно прямо в игре: нажми F8, и поверх игры появится список того, что ещё не собрано в текущей зоне, с "

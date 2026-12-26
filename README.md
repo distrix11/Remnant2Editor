@@ -276,7 +276,7 @@ python -m venv .venv
 | Teleporting while the game sits in the main menu | ❌ doesn't work — close the game completely |
 | Summon Blood Moon | ✅ |
 | Adding catalog items | ✅ an amulet (*Echo of the Forest*, it opened the Trinity Crossbow room), a ring, an armor piece (gloves), a mutator, a consumable and a whole armor set (*Add whole set*) were added from the catalog and showed up in the game (materials not tried separately) |
-| Adding weapons | ✅ a melee weapon (*Royal Broadsword*), a long gun (*Crossbow*) and a boss weapon with its built-in mod (*Enigma* with *Chaos Driver*) were added, equipped and used in game |
+| Adding weapons | ✅ a melee weapon (*Royal Broadsword*), a long gun (*Crossbow*) and a boss weapon with its built-in mod (*Enigma* with *Chaos Driver*) were added, equipped and used in game; the same for *Genesis* and *Redeemer* after the fix in 1.11.1 |
 | Adding weapon mods | ✅ a mod was added, put on a weapon and used in game |
 | Adding relic fragments | ✅ *Critical Damage* was added, showed as Regal at level 21 and as Mythic (+10%) at level 31, and was socketed |
 | Changing gear on the Loadout tab | ✅ weapons in all three slots, a mod (*Soulbinder*) and a mutator (*Kill Switch*), an amulet, rings, relic fragments and the relic itself (*Tormented Heart*, the fragments and the prism moved over) were changed, worked and were kept by the game |
@@ -419,6 +419,13 @@ on Windows, zips it, builds the script package (`tools/make_script_package.py`, 
 with this changelog as notes.
 
 ## Changelog
+
+**1.11.1**
+- **Fixed:** *Genesis*, *Monorail* and *Redeemer* added by the editor (1.7.0 to 1.11.0) came without their built-in mod:
+  the item database had a wrong path to it, and the game showed an empty mod slot. All item paths were checked against
+  the game's own file list; only these three were wrong.
+- Weapons that are already broken are found when a save is opened, and the editor offers to restore their mod. Another mod
+  put in its place goes back to the inventory, the mutator stays.
 
 **1.11.0**
 - **A window in the game**: F8 shows and hides a small window above Remnant 2 (borderless or windowed mode) with what is
