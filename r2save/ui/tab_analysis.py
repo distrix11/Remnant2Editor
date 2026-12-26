@@ -1,6 +1,7 @@
 """World analysis tab."""
 from .common import *  # noqa: F401,F403
 from .. import wishlist
+from ..hotkey import KEYS
 from .common import _ask_int, _fmt_local, _INT_TYPES, _ask_int as ask_int  # noqa: F401
 
 
@@ -55,6 +56,11 @@ class AnalysisTab:
         mini = ttk.Button(b, text=t("mini_btn"), command=self.toggle_mini)
         mini.pack(side="left", padx=(6, 0))
         set_tooltip(mini, t("tip_mini"))
+        key_cb = ttk.Combobox(b, state="readonly", width=7, values=[t("mini_no_key")] + list(KEYS))
+        key_cb.set(settings.get("mini_key") if settings.get("mini_key") in KEYS else t("mini_no_key"))
+        key_cb.pack(side="left", padx=(4, 0))
+        key_cb.bind("<<ComboboxSelected>>", lambda e: self._pick_mini_key(key_cb.get()))
+        set_tooltip(key_cb, t("tip_mini_key"))
         self.an_bm_btn = ttk.Button(b, text=t("bm_btn"), command=self._an_blood_moon)
         self.an_t.on_activate(self._an_activate)
         self.an_t.on_menu(self._an_menu)

@@ -8,6 +8,7 @@ import threading
 from .common import *  # noqa: F401,F403
 from .. import collection as coll
 from .. import settings, wishlist
+from ..hotkey import KEYS, HotKey
 from ..doc import Doc, file_stamp
 
 TICK_MS = 1000
@@ -23,10 +24,12 @@ class LiveMixin:
         self._live_time = None          # when the game last wrote something we read
         self._live_gain = []            # names of what the character got since the last update
         self._mini = None
+        self._hot, self._hot_failed = HotKey(), None
 
     def _live_tick(self):
         try:
             self._live_step()
+            self._hot_update()
         except Exception:  # noqa: BLE001 - following the game must never break the editor
             traceback.print_exc()
         self.after(TICK_MS, self._live_tick)
@@ -114,6 +117,36 @@ class LiveMixin:
             return None
         return next((z for z in world.zones() if z.id == zone_id), None)
 
+    # --- the key that shows and hides the small window ------------------------------------------------------------
+
+    def _hot_update(self):
+        """Hold the key only while the game runs or the window is open, so that other programs can use it otherwise."""
+        name = settings.get("mini_key")
+        want = KEYS.get(name) if self._game_state or self._mini is not None else None
+        if want == self._hot.code or want is not None and want == self._hot_failed:
+            return
+        self._hot_failed = None
+        if want is None:
+            return self._hot.stop()
+        if self._hot.start(want):
+            self._hot_poll()
+        else:
+            self._hot_failed = want                 # not again every second
+            self.set_status(t("mini_key_taken", name), dirty=True)
+
+    def _hot_poll(self):
+        if self._hot.code is None:
+            return
+        if self._hot.take() % 2:
+            self.toggle_mini()
+        self.after(60, self._hot_poll)
+
+    def _pick_mini_key(self, name):
+        settings.set("mini_key", name if name in KEYS else "")
+        self._hot_failed = None
+        self._hot_update()
+        self._mini_fill()
+
     # --- the small window ----------------------------------------------------------------------------------------
 
     def toggle_mini(self):
@@ -163,8 +196,11 @@ class LiveMixin:
                     far.append(("wish", l.name, e.where if e.where and e.where != e.name else e.name))
         if far:
             rows += [("head", t("mini_far"), "")] + far[:MiniWindow.FAR]
+        key = settings.get("mini_key")
         if self._live_gain:
             rows.append(("got", "+ " + ", ".join(self._live_gain[:3]) + (" …" if len(self._live_gain) > 3 else ""), ""))
+        if key in KEYS and self._hot_failed is None:
+            rows.append(("note", t("mini_hide", key), ""))
         return (self._zl(zone.label) if zone is not None else t("mini_title")), sub, rows
 
 

@@ -961,6 +961,7 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
     def on_close(self):
         if self._confirm_discard():
             self._save_ui_state()
+            self._hot.stop()
             # cancel pending timers (game check, table restores...): otherwise Tk prints "invalid command name"
             # errors into editor.log when they fire after the window is gone
             try:

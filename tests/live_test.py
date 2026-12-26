@@ -131,4 +131,25 @@ zone, dungeon = Z(), Z()
 zone.id, zone.label, dungeon.id, dungeon.label = 25, "Forsaken Quarter", 31, "Derelict Lighthouse"
 side, away, lone = Entry(zone_id=25, where="Derelict Lighthouse"), Entry(zone_id=7, where="Elsewhere"), Entry()
 assert side.at(zone) and side.at(dungeon) and not away.at(zone) and not lone.at(zone) and not side.at(None)
+
+# The key for the small window: held once, given back, counted. F24 is on no keyboard; a session without a desktop may
+# refuse it.
+from r2save.hotkey import KEYS, HotKey  # noqa: E402
+assert settings.get("mini_key") in KEYS
+one, two = HotKey(), HotKey()
+if one.start(0x87):
+    import ctypes
+    import time
+    assert not two.start(0x87) and two.code is None, "one key, one owner"
+    ctypes.windll.user32.PostThreadMessageW(one._tid, 0x312, 1, 0)
+    end = time.time() + 5
+    n = 0
+    while not n and time.time() < end:
+        n = one.take()
+        time.sleep(0.01)
+    assert n == 1 and one.take() == 0
+    one.stop()
+    assert two.start(0x87), "given back"
+    two.stop()
+two.stop()
 print("live OK")

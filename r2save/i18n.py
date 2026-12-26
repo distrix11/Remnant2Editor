@@ -546,6 +546,14 @@ S = {
                  "сохраняется. Игра должна работать в окне без рамки или в обычном окне.",
                  "A small window above the game: what is left in the current zone. It updates by itself when the game "
                  "saves. The game has to run in borderless or windowed mode."),
+    "mini_no_key": ("без клавиши", "no key"),
+    "tip_mini_key": ("Клавиша, которая показывает и прячет это окно прямо в игре. Работает, пока запущены игра и редактор "
+                     "(редактор можно свернуть). Выбери такую, которую игра не использует.",
+                     "The key that shows and hides this window right in the game. It works while the game and the editor "
+                     "are running (the editor may be minimised). Pick one the game does not use."),
+    "mini_key_taken": ("Клавиша %s занята другой программой, выбери другую",
+                       "The key %s is used by another program, pick another one"),
+    "mini_hide": ("%s — спрятать", "%s to hide"),
     "mini_title": ("Текущая зона", "Current zone"),
     "mini_no_world": ("Мир не открыт", "No world open"),
     "mini_nothing": ("Здесь всё собрано", "Nothing left to collect here"),
