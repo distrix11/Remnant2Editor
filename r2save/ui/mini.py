@@ -1,5 +1,5 @@
 """The small window above the game: what is left in the current zone, in the whole world, and the wish list. And the
-short hint at the start of the game that tells which key opens it."""
+short hint at the start of the game that tells which key opens it. The last list are the challenges and achievements."""
 import math
 
 from .common import *  # noqa: F401,F403
@@ -7,7 +7,7 @@ from . import anim
 from .. import icons, settings, wishlist
 from ..hotkey import DOWN, END, LEFT, RIGHT, UP
 
-VIEWS = ("zone", "world", "wish")
+VIEWS = ("zone", "world", "wish", "goal")
 ARROWS = (LEFT, UP, RIGHT, DOWN, END)
 
 
@@ -29,12 +29,14 @@ def font(f, points=None):
 
 class Row:
     """One line of the list. path is None for something that is no item (a trait book); key tells the lines apart."""
-    __slots__ = ("key", "name", "path", "type", "place", "icon", "note", "here", "star")
+    __slots__ = ("key", "name", "path", "type", "place", "icon", "note", "here", "star", "goal", "right", "bar")
 
-    def __init__(self, name, path, type, place, icon, note="", here=False, star=False, key=None):
+    def __init__(self, name, path, type, place, icon, note="", here=False, star=False, key=None, goal=None,
+                 right=None, bar=None):
         self.key = key or path
         self.name, self.path, self.type, self.place = name, path, type, place
         self.icon, self.note, self.here, self.star = icon, note, here, star
+        self.goal, self.right, self.bar = goal, right, bar      # a challenge: its key, "28 / 30" and the share done
 
 
 def build_rows(entries, zone, wishes):
@@ -59,6 +61,31 @@ def build_rows(entries, zone, wishes):
                             e.at(zone), p in wishes))
     rows.sort(key=lambda r: (not r.here, r.place, r.name))
     return {"zone": sorted((r for r in rows if r.here), key=lambda r: not r.star), "world": rows, "wish": [r for r in rows if r.star]}
+
+
+def goal_rows(goals, followed):
+    """Rows of the unfinished challenges: the followed ones first, then the nearest to their end."""
+    out = []
+    for g in sorted((g for g in goals if not g.done), key=lambda g: g.key not in followed):
+        names = [db().item_name(e) for e in g.rewards]
+        note = []
+        if len(g.steps) > 1:
+            note.append(t("mini_goal_left", ", ".join(s.name for s in g.steps if not s.done)))
+        if names:
+            note.append(t("mini_goal_gives", ", ".join(names[:3]) + (" …" if len(names) > 3 else "")))
+            if len(names) == 1 and g.rewards[0].get("Note"):
+                note.append(g.rewards[0]["Note"])
+        if g.title:
+            note.append(t("mini_goal_ach", g.title))
+        out.append(Row(g.text, None, None, ", ".join(names[:2]) or g.title or t("ch_kind_" + g.kind),
+                       icons.kind_of(g.rewards[0]) if g.rewards else "trophy", "\n".join(note), star=g.key in followed,
+                       key="goal " + g.key, goal=g.key, right="%s / %s" % (thousands(g.have), thousands(g.target)),
+                       bar=g.share))
+    return out
+
+
+def thousands(n):
+    return "{:,}".format(n).replace(",", " ")
 
 
 def wish_rest(rows, wishes, owned):
@@ -301,6 +328,8 @@ class MiniWindow(AboveGame):
     def star(self):
         """Put the picked item on the wish list or take it off."""
         rows, i = self._rows[self.view], self._index()
+        if rows and rows[i].goal:
+            return self._app.follow_goal(rows[i].goal, not rows[i].star)
         if rows and rows[i].path:
             for _label, fn, on in self._app.wish_menu([rows[i].path]):
                 if on:
@@ -358,10 +387,14 @@ class MiniWindow(AboveGame):
                 c.create_rectangle(k(5), y, k(7), y + high, fill=theme.RED_GLOW, outline="")
             c.create_image(pad + k(13), y + high // 2, image=icons.photo(c, r.icon, k(22)))
             left, right = pad + k(34), w - pad
-            kind = text(right, y + k(5), t("itype_" + r.type), anchor="ne")
+            kind = text(right, y + k(5), r.right or t("itype_" + r.type), anchor="ne")
             self._line(left, y + k(3), ("★ " if r.star else "") + r.name, theme.GOLD if r.star else theme.TEXT,
                        font(theme.FONT), kind[0] - left - k(8))
-            self._line(left, y + k(20), r.place, theme.MUTED, font(theme.FONT_SUB), right - left)
+            self._line(left, y + k(18 if r.bar is not None else 20), r.place, theme.MUTED, font(theme.FONT_SUB), right - left)
+            if r.bar is not None:
+                c.create_rectangle(left, y + high - k(4), right, y + high - k(2), fill=theme.PANEL2, outline="")
+                c.create_rectangle(left, y + high - k(4), left + (right - left) * r.bar, y + high - k(2), fill=theme.RED_HI,
+                                   outline="")
             self._hot.append((0, y, w, y + high, lambda i=i: (self._select(i), self._draw())))
             y += high
         if not rows:
@@ -376,10 +409,11 @@ class MiniWindow(AboveGame):
             y += k(8)
             c.create_line(pad, y, w - pad, y, fill=theme.BORDER)
             y += k(7)
-            wish = self._app.wish_menu([r.path]) if r.path else []
-            low = text(pad, y + (k(6) if wish else 0), t("mini_how"), face=font(theme.FONT))[3]
+            wish = r.goal or (self._app.wish_menu([r.path]) if r.path else [])
+            low = text(pad, y + (k(6) if wish else 0), t("mini_goal" if r.goal else "mini_how"), face=font(theme.FONT))[3]
             if wish:
-                box = text(w - pad - k(12), y + k(5), t("mini_star_off" if r.star else "mini_star_on"),
+                box = text(w - pad - k(12), y + k(5), t(("mini_goal_off" if r.star else "mini_goal_on") if r.goal else
+                                                             "mini_star_off" if r.star else "mini_star_on"),
                            theme.BG if r.star else theme.GOLD, font(theme.FONT_B), anchor="ne")
                 x0, low = box[0] - k(12), box[3] + k(5)
                 c.tag_lower(theme.rounded(c, x0, y, w - pad, low, fill=theme.GOLD if r.star else theme.PANEL,

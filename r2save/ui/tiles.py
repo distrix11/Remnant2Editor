@@ -212,7 +212,7 @@ class TileGrid(ttk.Frame):
         c.create_text(tx, ty + 3 * k, anchor="nw", tags=g, text=self._fit(it.sub, theme.FONT_SUB, room + (0 if it.star else 14 * k)),
                       font=theme.FONT_SUB, fill=theme.MUTED if it.bright or sel else theme.DIM)
         if it.bar is not None:
-            bx, by = x1 - 14 * k, y1 - 10 * k
+            bx, by = x1 - (28 if it.star else 14) * k, y1 - 10 * k
             c.create_rectangle(tx, by, bx, by + 3 * k, fill=theme.BG, outline="", tags=g)
             if it.bar:
                 c.create_rectangle(tx, by, tx + max(2 * k, (bx - tx) * it.bar), by + 3 * k, fill=theme.RED_HI, outline="",

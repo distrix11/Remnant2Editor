@@ -6,13 +6,14 @@ in a background thread as soon as it has stopped changing (see core.read_shared)
 import threading
 
 from .common import *  # noqa: F401,F403
+from .. import challenges as chl
 from .. import collection as coll
 from .. import settings, wishlist
 from ..hotkey import KEYS, FrontProgram, HotKeys
 from ..loadout import restore_own_mods, without_own_mod
 from ..storage import GAME_EXES
 from . import news
-from .mini import ARROWS, VIEWS, KeyHint, MiniWindow, NewsToast, build_rows, wish_rest
+from .mini import ARROWS, VIEWS, KeyHint, MiniWindow, NewsToast, build_rows, goal_rows, wish_rest
 from ..doc import Doc, file_stamp
 
 TICK_MS = 1000
@@ -117,7 +118,7 @@ class LiveMixin:
         act = self.ws.active_world() if self.ws is not None else None
         on_active = act is not None and self._an_world == act.slot
         owned = coll.owned_paths(self.char) if self.char is not None else set()
-        before = news.state_of(self.ws)
+        before, goals = news.state_of(self.ws), self._goals()
         if self.pd is not None:
             self.pd = docs.get(self.pd.path, self.pd)
         if self.wd is not None:
@@ -143,9 +144,28 @@ class LiveMixin:
             if entered:
                 self._news_first = False
             self._news_collect(before, [p for p in got if self.in_collection(p)], self._live_time, entered)
+            if settings.get("popups") is not False:
+                self._news += [(self._live_time, m) for m in news.about_goals(
+                    goals, self._goals(), chl.followed(), finished_only=self._mini is not None)]
         when = time.strftime("%H:%M:%S")
         gain = ", ".join(self._live_gain[:4]) + (" …" if len(self._live_gain) > 4 else "")
         self.set_status(t("live_got", when, gain) if gain else t("live_status", when))
+
+    def _goals(self):
+        """The challenges of the character; none if this save has something unexpected there."""
+        if self.char is None or self.prof is None:
+            return []
+        try:
+            return chl.build(self.char, self.prof)
+        except Exception:  # noqa: BLE001 - only information, the rest has to go on working
+            traceback.print_exc()
+            return []
+
+    def follow_goal(self, key, on):
+        chl.follow(key, on)
+        if self._ch_goals:
+            self._ch_fill()
+        self._mini_fill()
 
     def set_popups(self, on):
         """The switch in the ? window for everything that pops up in the game (the window opened by key stays)."""
@@ -325,10 +345,12 @@ class LiveMixin:
         foot = "+ " + ", ".join(self._live_gain[:3]) + (" …" if len(self._live_gain) > 3 else "") \
             if self._live_gain else ""
         w = self.ws.active_world() if self.ws is not None else None
+        goals = goal_rows(self._goals(), chl.followed())
         if w is None:
-            return t("mini_title"), t("mini_no_world"), {v: [] for v in VIEWS}, foot, " · ".join(hint)
+            return t("mini_title"), t("mini_no_world"), dict({v: [] for v in VIEWS}, goal=goals), foot, " · ".join(hint)
         zone, owned, wishes = self._zone_of(w), self._owned_paths(), wishlist.paths()
         rows = build_rows(analyze(w, owned), zone, wishes)
+        rows["goal"] = goals
         rows["wish"] += wish_rest(rows["world"], wishes, {p.lower() for p in owned})
         sub = self._world_name(w)
         if self._live_time:

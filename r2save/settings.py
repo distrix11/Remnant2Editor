@@ -17,6 +17,7 @@ DEFAULTS = {
     "mini_arrows": True,     # arrow keys and End work in that window while the game is in front
     "mini_size": "normal",   # how large that window and the messages are: normal, large, huge
     "popups": True,          # short messages in the game: which key to press, zone, new roll, found item
+    "goals": [],             # challenges the player follows (keys of challenges.Goal)
     "winter": True,          # winter look with snow from December to February
     "skipped_version": "",   # a release the user already declined, so we do not ask again
 }

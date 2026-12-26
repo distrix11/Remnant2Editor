@@ -1,9 +1,9 @@
-"""What to tell the player in the game after it has saved: another zone, a new roll, something found.
+"""What to tell the player in the game after it has saved: another zone, a new roll, something found, a challenge.
 
 Only compares two states of the save; showing the messages is up to live.py."""
 from .common import *  # noqa: F401,F403
 from .. import icons, wishlist
-from .mini import build_rows
+from .mini import build_rows, thousands
 
 WARD_13 = 1
 AGAIN = 600             # seconds before the same zone is announced again with nothing changed
@@ -69,3 +69,22 @@ def about_find(paths, rows, wishes):
     sub = t("news_left", left) if left else t("news_all")
     gold = first[0] in wishes
     return Message("find", title, ("★ " + t("news_from_wish") + " · " if gold else "") + sub, icons.kind_of(found[0]), gold)
+
+
+def about_goals(old, new, followed, finished_only=False):
+    """Challenges completed since the last save, and progress of the followed ones. old, new: lists of Goal."""
+    before = {g.key: g for g in old}
+    done, more = [], []
+    for g in new:
+        was = before.get(g.key)
+        if was is None or was.done:
+            continue
+        icon = icons.kind_of(g.rewards[0]) if g.rewards else "trophy"
+        if g.done:
+            gives = ", ".join(db().item_name(e) for e in g.rewards[:2])
+            done.append(Message("goal", t("news_goal_done", g.text), t("mini_goal_gives", gives) if gives else
+                                g.title or t("ch_done"), icon, True))
+        elif g.have > was.have and g.key in followed and not finished_only:
+            more.append(Message("goal", g.text, "%s / %s  (+%s)" % (thousands(g.have), thousands(g.target),
+                                                                  thousands(g.have - was.have)), icon))
+    return (done + more)[:3]

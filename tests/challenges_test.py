@@ -60,4 +60,30 @@ acc = next(g for g in ch.build(*fake({flop: 5}, ["AccountAward_FlopDodge"])) if 
 assert acc.done and acc.account and acc.have == 5, "earned with another character"
 order = ch.build(*fake({flop: 99}))
 assert order[0].key == "AccountAward_FlopDodge" and [g.done for g in order] == sorted(g.done for g in order)
+# followed goals and the messages in the game
+import tempfile  # noqa: E402
+from r2save import settings  # noqa: E402
+settings.PATH = os.path.join(tempfile.mkdtemp(), "settings.json")
+from r2save.ui import news  # noqa: E402
+from r2save.ui.mini import goal_rows  # noqa: E402
+FLOP = "AccountAward_FlopDodge"
+assert ch.followed() == []
+ch.follow(FLOP, True)
+ch.follow(FLOP, True)
+assert ch.followed() == [FLOP]
+a, b, c = (ch.build(*fake({flop: n, bosses.steps[0].e["Id"]: 1})) for n in (2, 4, 100))
+rows = goal_rows(a, ch.followed())
+assert rows[0].goal == FLOP and rows[0].star and rows[0].right == "2 / 100" and not any(r.star for r in rows[1:])
+assert len(rows) == len(none) and len(goal_rows(c, [])) == len(none) - 1
+assert len({r.key for r in rows}) == len(rows)
+m = news.about_goals(a, b, ch.followed())
+assert len(m) == 1 and m[0].sub.startswith("4 / 100") and "+2" in m[0].sub and not m[0].gold
+assert news.about_goals(a, b, []) == [] == news.about_goals(a, a, [FLOP]), "only what is followed"
+assert news.about_goals(a, b, [FLOP], finished_only=True) == []
+assert [x.gold for x in news.about_goals(b, c, [], finished_only=True)] == [True], "a completed one always"
+assert news.about_goals([], c, [FLOP]) == [] == news.about_goals(c, c, [FLOP])
+ch.follow(FLOP, False)
+assert ch.followed() == []
+settings.set("goals", "broken")
+assert ch.followed() == []
 print("challenges OK (%d)" % len(none))

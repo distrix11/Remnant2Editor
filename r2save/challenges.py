@@ -6,6 +6,7 @@ awards made of them, and the items name the award they need. The awards an accou
 (AccountAwards), so one that was earned with another character counts too. Nothing here is ever changed."""
 import struct
 
+from . import settings
 from .i18n import get_lang
 from .itemdb import db, world_label
 
@@ -180,6 +181,16 @@ class Goal:
     @property
     def share(self):
         return 1.0 if self.done else self.have / float(self.target)
+
+
+def followed():
+    """Keys of the goals the player follows, in the order they were picked."""
+    keys = settings.get("goals")
+    return [k for k in keys if isinstance(k, str)] if isinstance(keys, list) else []
+
+
+def follow(key, on):
+    settings.set("goals", [k for k in followed() if k != key] + ([key] if on else []))
 
 
 def progress_of(char):

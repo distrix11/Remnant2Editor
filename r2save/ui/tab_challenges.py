@@ -1,21 +1,19 @@
 """Challenges tab: how far the character is with every challenge and achievement, and what they unlock. Read only."""
 from .common import *  # noqa: F401,F403
+from .common import _fmt_local
 from .. import challenges as chl
 from .. import collection as coll
 from .. import icons
+from .mini import thousands as _num
 from .tiles import Tile, TileGrid
 
 VIEWS = ("all", "reward", "achievement")
 
 
-def _num(n):
-    return "{:,}".format(n).replace(",", " ")
-
-
 class ChallengesTab:
     def _tab_challenges(self):
         f = self._frame(t("tab_ch"), "challenges")
-        self._ch_goals, self._ch_shown, self._ch_sel = [], [], None
+        self._ch_goals, self._ch_shown, self._ch_sel, self._ch_pins = [], [], None, []
         top = ttk.Frame(f)
         top.pack(fill="x", pady=(0, 6))
         ttk.Label(top, text=t("search")).pack(side="left")
@@ -32,7 +30,8 @@ class ChallengesTab:
                         command=self._ch_fill).pack(side="left", padx=(24, 0))
         self.ch_count = ttk.Label(top, text="", style="Muted.TLabel")
         self.ch_count.pack(side="right")
-        ttk.Label(f, text=t("ch_note"), style="Muted.TLabel").pack(fill="x", pady=(0, 6))
+        self.ch_when = ttk.Label(f, text="", style="Muted.TLabel")
+        self.ch_when.pack(fill="x", pady=(0, 6))
 
         body = ttk.Frame(f)
         body.pack(fill="both", expand=True)
@@ -56,6 +55,9 @@ class ChallengesTab:
                     sb.pack_forget()
         d.configure(yscrollcommand=scrolled)
         sb.configure(command=d.yview)
+        self.ch_follow = ttk.Button(side, text=t("ch_follow_on"), style="Panel.TButton", command=self._ch_toggle)
+        self.ch_follow.pack(side="bottom", fill="x", pady=(theme.px(10), 0))
+        set_tooltip(self.ch_follow, t("tip_ch_follow"))
         self.ch_bar.pack(side="bottom", fill="x", pady=(theme.px(10), 0))
         d.pack(side="left", fill="both", expand=True)
         for tag, font, color in (("h", theme.FONT_B, theme.TEXT), ("sub", theme.FONT_SUB, theme.MUTED),
@@ -70,7 +72,9 @@ class ChallengesTab:
         self._ch_show()
 
     def fill_challenges(self):
-        self._ch_goals = chl.build(self.char, self.prof) if self.char is not None else []
+        self._ch_goals = self._goals()
+        at = self.pd.stamp if self.pd is not None else None
+        self.ch_when.config(text=t("ch_when", _fmt_local(at[0] / 1e9)) if at else "")
         self._ch_owned = coll.owned_paths(self.char) if self.char is not None else set()
         self._ch_fill()
 
@@ -84,7 +88,8 @@ class ChallengesTab:
                 return False
             words = [g.text, g.title, g.english] + [x for e in g.rewards for x in (db().item_name(e), db().english_name(e))]
             return not q or q in "\n".join(words).lower()
-        self._ch_shown = [g for g in self._ch_goals if fits(g)]
+        self._ch_pins = chl.followed()
+        self._ch_shown = sorted((g for g in self._ch_goals if fits(g)), key=lambda g: g.done or g.key not in self._ch_pins)
         self.ch_count.config(text=t("ch_count", sum(g.done for g in self._ch_shown), len(self._ch_shown)))
         self.ch_grid.set_items([self._ch_tile(g) for g in self._ch_shown], key=(view, q, self.ch_hide.get()))
         at = next((i for i, g in enumerate(self._ch_shown) if g.key == self._ch_sel), None)
@@ -100,7 +105,7 @@ class ChallengesTab:
             sub += " · " + db().item_name(g.rewards[0]) + (" +%d" % (len(g.rewards) - 1) if len(g.rewards) > 1 else "")
         elif g.title:
             sub += " · " + g.title
-        return Tile(g.text, sub, icon, g.done, bright=not g.done, bar=None if g.done else g.share)
+        return Tile(g.text, sub, icon, g.done, bright=not g.done, star=not g.done and g.key in self._ch_pins, bar=None if g.done else g.share)
 
     def _ch_goal(self):
         return next((g for g in self._ch_shown if g.key == self._ch_sel), None)
@@ -121,6 +126,8 @@ class ChallengesTab:
     def _ch_show(self):
         """The panel on the right."""
         d, g = self.ch_d, self._ch_goal()
+        self.ch_follow.config(text=t("ch_follow_off" if g is not None and g.key in self._ch_pins else "ch_follow_on"))
+        self.ch_follow.state(["!disabled" if g is not None and not g.done else "disabled"])
         d.configure(state="normal")
         d.delete("1.0", "end")
 
@@ -173,6 +180,12 @@ class ChallengesTab:
         g = self._ch_goal()
         return [e for e in g.rewards if self.in_collection(e["ProfileId"])] if g is not None else []
 
+    def _ch_toggle(self):
+        """Follow the selected challenge in the game, or stop it."""
+        g = self._ch_goal()
+        if g is not None and not g.done:
+            self.follow_goal(g.key, g.key not in self._ch_pins)
+
     def _ch_activate(self):
         """Double click or Enter: the reward in the Collection."""
         links = self._ch_links()
@@ -184,5 +197,6 @@ class ChallengesTab:
         if g is None:
             return []
         links = self._ch_links()
-        return [(t("menu_collection"), self._ch_activate, bool(links))] + self.wish_menu(
+        follow = t("ch_follow_off" if g.key in self._ch_pins else "ch_follow_on")
+        return [(follow, self._ch_toggle, not g.done), (t("menu_collection"), self._ch_activate, bool(links))] + self.wish_menu(
             [e["ProfileId"] for e in links]) + [None, (t("menu_copy_name"), lambda: self.copy_text(g.text))]
