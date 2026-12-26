@@ -12286,21 +12286,21 @@
   },
   {
     "Id": "Mod_MegaDrive",
-    "ProfileId": "/Game/World_DLC3/Items/Weapons/Genesis/Mod_MegaDrive.Mod_MegaDrive_C",
+    "ProfileId": "/Game/World_DLC3/Items/Weapons/Genesis/Mod_MegaDrive/Mod_MegaDrive.Mod_MegaDrive_C",
     "Type": "specialmod",
     "World": "World_DLC3",
     "WeaponOrMod": "Weapon_Genesis"
   },
   {
     "Id": "Mod_RecoilDampener",
-    "ProfileId": "/Game/World_DLC3/Items/Weapons/Monorail/Mod_RecoilDampener.Mod_RecoilDampener_C",
+    "ProfileId": "/Game/World_DLC3/Items/Weapons/Monorail/Mod_RecoilDampener/Mod_RecoilDampener.Mod_RecoilDampener_C",
     "Type": "specialmod",
     "World": "World_DLC3",
     "WeaponOrMod": "Weapon_Monorail"
   },
   {
     "Id": "Mod_Aftermath",
-    "ProfileId": "/Game/World_DLC3/Items/Weapons/Redeemer/Mod_Aftermath.Mod_Aftermath_C",
+    "ProfileId": "/Game/World_DLC3/Items/Weapons/Redeemer/Mod_Aftermath/Mod_Aftermath.Mod_Aftermath_C",
     "Type": "specialmod",
     "World": "World_DLC3",
     "WeaponOrMod": "Weapon_Redeemer"

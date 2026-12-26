@@ -208,6 +208,40 @@ try:
     buf = sf.to_buffer()
     assert SaveFile.from_buffer(buf).to_buffer() == buf
 
+    # Built-in mods live in a folder of their own; weapons added with the old wrong path get their mod back
+    from r2save.loadout import LOST_MODS, restore_own_mods, without_own_mod
+    mods = [e for e in d.catalog() if e["Type"] == "mod"]
+    for n, wid in enumerate(LOST_MODS):
+        own = d.by_id_ci(d.by_id_ci(wid)["WeaponOrMod"])
+        name = own["Id"]
+        assert own["ProfileId"].endswith("/%s/%s.%s_C" % (name, name, name)), own["ProfileId"]
+        gun = ch.add_item(d.by_id_ci(wid)["ProfileId"], None, "weapon")
+        assert without_own_mod(ch) == [], "a new %s is fine" % wid
+        elem = Loadout._mods(gun)[0]
+        wrong = own["ProfileId"].replace("/%s/%s." % (name, name), "/%s." % name)
+        elem["Mod"].value = ch.make_ref("Mod", ch._bp_index(wrong)).value        # as 1.7.0 to 1.11.0 added it
+        assert [i.id for i in without_own_mod(ch)] == [gun.id]
+        assert [i.id for i in restore_own_mods(ch)] == [gun.id] and without_own_mod(ch) == []
+        gun.instance.props.props.remove(gun._iprop("Mods"))                       # the game dropped the unknown mod
+        restore_own_mods(ch)
+        assert without_own_mod(ch) == [] and problems(ch) == []
+        gun.instance.props.props.remove(gun._iprop("Mods"))                       # and the player put another one in
+        lo = Loadout(ch)
+        other, mut2 = ch.add_item(mods[n]["ProfileId"], None, "EquipmentModInstanceData"), lo.by_id[mut.id]
+        lo.reload()
+        lo._link(lo.by_id[gun.id], 0, lo.by_id[other.id])
+        lo.attach(next(s for s in lo.subs(lo.by_id[gun.id]) if s.type == "mutator"), mut2)
+        assert problems(ch) == [] and len(without_own_mod(ch)) == 1
+        restore_own_mods(ch)
+        lo = Loadout(ch)
+        slots = {s.type: s for s in lo.subs(lo.by_id[gun.id])}
+        assert without_own_mod(ch) == [] and problems(ch) == [], problems(ch)
+        assert slots["mod"].item is None and slots["mod"].fixed and slots["mutator"].item.id == mut.id
+        assert lo.host_of(lo.by_id[other.id]) is None, "the other mod is back in the inventory"
+    assert restore_own_mods(ch) == []
+    buf = sf.to_buffer()
+    assert SaveFile.from_buffer(buf).to_buffer() == buf
+
     # Fast collection.progress matches full collection.build
     built = collection.build(ch)
     assert collection.progress(ch) == (sum(x.owned for x in built), len(built))

@@ -569,6 +569,13 @@ S = {
     "mini_size_huge": ("очень крупное", "very large"),
     "tip_mini_size": ("Размер окна и сообщений поверх игры. Для больших экранов и телевизора бери крупнее.",
                       "How large the window and the messages above the game are. Go larger for a big screen or a TV."),
+    "fix_mods_ask": ("Оружие без встроенного мода: %s.\n\nЕго добавила прежняя версия редактора (от 1.7.0 до 1.11.0) с "
+                     "ошибкой, поэтому слот мода в игре пустой.\n\nВернуть мод? Если ты вставил туда другой мод, он вернётся "
+                     "в инвентарь. После этого нажми «Сохранить».",
+                     "Weapons without their built-in mod: %s.\n\nAn older version of the editor (1.7.0 to 1.11.0) added "
+                     "them with an error, so the mod slot is empty in the game.\n\nRestore the mod? If you put another mod "
+                     "in, it goes back to your inventory. Press Save afterwards."),
+    "fix_mods_done": ("Возвращён встроенный мод: %s", "Built-in mod restored: %s"),
     "mini_no_key": ("без клавиши", "no key"),
     "tip_mini_key": ("Клавиша, которая показывает и прячет это окно прямо в игре. Работает, пока запущены игра и редактор "
                      "(редактор можно свернуть). Выбери такую, которую игра не использует.",

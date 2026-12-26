@@ -9,6 +9,7 @@ from .common import *  # noqa: F401,F403
 from .. import collection as coll
 from .. import settings, wishlist
 from ..hotkey import KEYS, FrontProgram, HotKeys
+from ..loadout import restore_own_mods, without_own_mod
 from ..storage import GAME_EXES
 from . import news
 from .mini import ARROWS, VIEWS, KeyHint, MiniWindow, NewsToast, build_rows, wish_rest
@@ -30,6 +31,8 @@ class LiveMixin:
         self._live_gain = []            # names of what the character got since the last update
         self._mini = None
         self._mini_turn = 0
+        self._repair_seen = None        # (path, stamp) of the profile already looked at for broken weapons
+        self._repair_no = False
         self._tip = None                # the hint at the start of the game
         self._tip_due, self._tip_front, self._game_seen = False, None, None
         self._news_rolls, self._news_rolls_of = {}, None
@@ -45,6 +48,7 @@ class LiveMixin:
             self._hot_update()
             self._tip_step(time.time())
             self._news_step(time.time())
+            self._repair_step()
         except Exception:  # noqa: BLE001 - following the game must never break the editor
             traceback.print_exc()
         self.after(TICK_MS, self._live_tick)
@@ -83,6 +87,22 @@ class LiveMixin:
             self._live_new = (docs, stamps)
         self._live_job = threading.Thread(target=work, daemon=True)
         self._live_job.start()
+
+    def _repair_step(self):
+        """Offer to repair weapons an older version of the editor added without their mod (see loadout.LOST_MODS)."""
+        if self.prof is None or self.pd is None or self.pd.read_only or self.dirty or self._game_state \
+                or self._game_thread is None or self._game_thread.is_alive() or not self.winfo_viewable() \
+                or self._repair_seen == (self.pd.path, self.pd.stamp) or self._live_busy():
+            return
+        self._repair_seen = (self.pd.path, self.pd.stamp)
+        broken = [(c, w) for c in self.prof.characters() for w in without_own_mod(c)]
+        if not broken or self._repair_no:
+            return
+        names = ", ".join(sorted({w.name for _c, w in broken}))
+        if not messagebox.askyesno(TITLE, t("fix_mods_ask", names)):
+            self._repair_no = True                  # not again before the next start
+            return
+        self._edit(self.pd, t("fix_mods_done", names), lambda: [restore_own_mods(c) for c in self.prof.characters()])
 
     def _live_busy(self):
         try:

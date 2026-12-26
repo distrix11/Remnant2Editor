@@ -318,6 +318,51 @@ class Loadout:
         props.insert(props.index(level) if level is not None else len(props), mods)
 
 
+# Versions 1.7.0 to 1.11.0 added these with a wrong path to their built-in mod (an error in the item database): the game
+# leaves the mod slot empty then, and lets the player put another mod in.
+LOST_MODS = ("Weapon_Genesis", "Weapon_Monorail", "Weapon_Redeemer")
+
+
+def _own_mod(weapon):
+    return db().by_id_ci(entry_of(weapon)["WeaponOrMod"])["ProfileId"]
+
+
+def _mod_id(b):
+    return _int(b["ModItemID"].value, -1) if b.get("ModItemID") else -1
+
+
+def without_own_mod(char):
+    """Weapons of LOST_MODS that do not have their built-in mod."""
+    out = []
+    for i in char.items():
+        if (entry_of(i) or {}).get("Id") in LOST_MODS:
+            first = [b for b in Loadout._mods(i) if _int(b["ModSlot"].value) == 0]
+            if len(first) != 1 or _mod_id(first[0]) != -1 \
+                    or (first[0]["Mod"].value.path or "").lower() != _own_mod(i).lower():
+                out.append(i)
+    return out
+
+
+def restore_own_mods(char):
+    """Give those weapons their mod back. A mod that was put there instead goes back to the inventory, the mutator
+    stays. Returns the weapons."""
+    todo = without_own_mod(char)
+    for weapon in todo:
+        lo = Loadout(char)
+        weapon = lo.by_id[weapon.id]
+        for b in [b for b in lo._mods(weapon) if _int(b["ModSlot"].value) == 0]:
+            other = lo.by_id.get(_mod_id(b))
+            if other is not None:
+                lo._detach(other)
+        new = char._builtin_mods_prop(_own_mod(weapon))
+        if weapon._iprop("Mods") is None:
+            lo._insert(weapon, new)
+            continue
+        mods = lo._mods(weapon)
+        mods[:] = new.value.value["Mods"].value.items + [b for b in mods if _int(b["ModSlot"].value) != 0]
+    return todo
+
+
 MISSING, NOT_USED, NO_PLACE, NOT_OPEN, LESS = "missing", "arch", "place", "closed", "less"
 
 
