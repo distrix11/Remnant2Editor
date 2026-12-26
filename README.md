@@ -32,12 +32,22 @@ Pure Python · no dependencies · dark Remnant-style GUI + CLI · English / Ру
 | **Teleport** | Pick where the game spawns you on the next load: world stones and checkpoints of the campaign or adventure, with the game's own world stone names (*World stone · Mournful Promenade*) and readable checkpoints (*Checkpoint · end*); search by zone or point. **Map** view: a diagram of the zones joined by their transitions, with clickable stones and checkpoints |
 | **Open world stones** | Activate a world stone (or all stones of a world) so it appears in the in-game travel menu without walking there |
 | **Blood Moon** | Make the game roll a Blood Moon on the next zone load, then reset the chance afterwards |
-| **World analysis** | Bosses, dungeons, events and item pickups of the current roll, their loot and what you already own; jump straight to the zone, copy the missing items |
+| **World analysis** | Bosses, dungeons, events and item pickups of the current roll, their loot and what you already own; filters for the current zone, unfinished places and your wish list; jump straight to the zone, copy the missing items. **Follows the game while it runs**: updated whenever the game saves |
+| **In the game** | Press **F8** (or another key) and a small window above the game lists what is left in the current zone, in the whole world and on your wish list, with **how to get each item**; control it with the arrow keys or the mouse, choose its size. **Short messages** tell you what is left in a zone you enter, whether a new roll has anything from your wish list, and what you have found. See [In the game](#in-the-game) |
+| **Wish list** | Mark the items you want with a star in the Collection, in the catalog, in World analysis or right in the game |
 | **Collection** | Everything collectable (784 items: weapons, mods, mutators, rings, amulets, relics, fragments, armor, traits, engrams) against what you own: overall percentage, progress per type or world, tiles or a list; where to get each item and whether the current roll has it; add it or teleport to its zone |
 | **All fields** | Raw editor for any number / bool / string in `profile.sav` and `save_N.sav` |
 | **Safety** | Every file is checked on load: if writing it back unchanged would not give the same bytes (e.g. a game update changed the format) it opens **read-only**. Automatic backups (the newest 20 per file are kept — configurable), a backup browser that shows what is inside each backup and restores it, undo and redo (Ctrl+Z / Ctrl+Y), change list, protection against overwriting progress the game saved in the meantime |
 
 <table>
+<tr>
+<td><img src="docs/screenshots/in_game.png" alt="The window and the messages above the game"></td>
+<td><img src="docs/screenshots/world_analysis.png" alt="World analysis"></td>
+</tr>
+<tr>
+<td align="center">The window and the messages above the game</td>
+<td align="center">World analysis</td>
+</tr>
 <tr>
 <td><img src="docs/screenshots/loadout.png" alt="Loadout"></td>
 <td><img src="docs/screenshots/build_code.png" alt="Build code"></td>
@@ -56,27 +66,25 @@ Pure Python · no dependencies · dark Remnant-style GUI + CLI · English / Ру
 </tr>
 <tr>
 <td><img src="docs/screenshots/teleport_map.png" alt="Teleport map"></td>
-<td><img src="docs/screenshots/world_analysis.png" alt="World analysis"></td>
+<td><img src="docs/screenshots/teleport.png" alt="Teleport"></td>
 </tr>
 <tr>
 <td align="center">Teleport map</td>
-<td align="center">World analysis</td>
-</tr>
-<tr>
-<td><img src="docs/screenshots/teleport.png" alt="Teleport"></td>
-<td><img src="docs/screenshots/character.png" alt="Character"></td>
-</tr>
-<tr>
 <td align="center">Teleport &amp; Blood Moon</td>
-<td align="center">Character</td>
 </tr>
 <tr>
+<td><img src="docs/screenshots/character.png" alt="Character"></td>
 <td><img src="docs/screenshots/add_item.png" alt="All items"></td>
-<td><img src="docs/screenshots/winter.png" alt="Winter theme"></td>
 </tr>
 <tr>
+<td align="center">Character</td>
 <td align="center">Inventory: all items</td>
-<td align="center">Winter theme (December to February)</td>
+</tr>
+<tr>
+<td colspan="2" align="center"><img src="docs/screenshots/winter.png" alt="Winter theme" width="50%"></td>
+</tr>
+<tr>
+<td colspan="2" align="center">Winter theme (December to February)</td>
 </tr>
 </table>
 
@@ -143,6 +151,27 @@ searched too but untested; **Xbox / Game Pass saves are not supported** (differe
 3. **Save** (Ctrl+S) — the editor shows the list, backs up the original and writes the file.
 4. Start the game.
 
+### In the game
+
+Keep the editor running (it may be minimised) while you play, and set the game to **borderless** or **windowed** mode:
+in exclusive fullscreen Windows does not draw other windows above it.
+
+| Key | What it does |
+|---|---|
+| **F8** | shows and hides the window. Another key, or none, can be picked on the World analysis tab |
+| **↑ ↓** | pick an item; *How to get it* is shown below the list |
+| **← →** | switch between *Zone*, *Whole world* and *Wish list* |
+| **End** | puts the item on the wish list or takes it off |
+
+- The mouse works too whenever the game shows its cursor. Drag the window to move it.
+- The arrow keys and End go to the window only while it is open and the game is in front. If you play with the arrow
+  keys, untick *Arrow keys* on the World analysis tab.
+- The messages can be switched off in the **?** window (*Pop-up messages in the game*).
+- **How it works:** the editor only reads the save files after the game has written them, so news arrive a few seconds
+  after the game saves. It is an ordinary Windows window: nothing is injected into the game and its memory is not
+  touched. The keys are registered with Windows (`RegisterHotKey`), there is no keyboard hook.
+- Do not save in the editor while the game is running (it refuses to).
+
 Interface language: the language button in the top-right corner (**EN ▾**) opens the list of languages (English by
 default, the choice is remembered). The window also remembers its size, the open tab and the world picked on the
 Teleport and World analysis tabs (`settings.json`).
@@ -181,11 +210,14 @@ python -m venv .venv
 - **Keep the exe in its folder.** It loads Python and the libraries from `_internal` next to it; copy or move the
   whole `Remnant2SaveEditor` folder, or make a desktop shortcut to the exe.
 - **Update check:** once a day at startup the editor makes one HTTPS request to the GitHub releases API
-  (`api.github.com`) and, if a newer release exists, asks whether to open the download page. It never downloads or
-  replaces anything and sends nothing but a normal request (your IP address and the user agent
-  `Remnant2SaveEditor/<version>`). Turn it off in the **?** window (*Check for updates at startup*) or with `"check_updates": false` in
+  (`api.github.com`) and tells you if a newer release exists. It sends nothing but a normal request (your IP address
+  and the user agent `Remnant2SaveEditor/<version>`), and nothing is downloaded unless you ask for it. Turn it off in the **?** window (*Check for updates at startup*) or with `"check_updates": false` in
   `settings.json` (in 1.5.1 only the file works: the checkbox is cut off at some display scalings; fixed in 1.5.2). Everything else in the editor works offline.
-- **Rebuild after updating the source** — the .exe does not update itself. The version is shown in the **?** (About)
+- **One-click update** (only the .exe folder build, from 1.11.0 on): **Update now** downloads the new archive from this
+  repository's releases, checks its SHA-256 against the one GitHub lists, swaps the program files and restarts. If
+  anything goes wrong, the old version stays. Your saves, settings and backups are not touched. The script package never
+  updates itself.
+- **Rebuild after updating the source**, if you build the .exe yourself. The version is shown in the **?** (About)
   window and in the exe's *Properties → Details*; both come from `__version__` in `r2save/__init__.py`.
 - **"Windows protected your PC" on first launch** (SmartScreen, *Unknown publisher*): this is not an antivirus
   detection. SmartScreen judges reputation: the exe is new, downloaded from the internet and not code-signed.
@@ -224,7 +256,7 @@ python -m venv .venv
 - **Unknown formats stay read-only.** A file that does not reproduce byte for byte, or has a file format version
   the editor was not tested on (after a game patch), opens read-only and is never written.
 - **No overwriting fresh progress.** If the game rewrote a file after the editor opened it, saving is refused
-  and the editor offers to reload. With no pending edits it re-reads changed files when the window regains focus.
+  and the editor offers to reload. With no pending edits it re-reads changed files by itself.
 - **Undo.** Every edit can be undone; **Changes (N)** lists pending edits and saving shows the list for confirmation.
 - **Game check.** The editor refuses to save while `Remnant2-Win64-Shipping.exe` is running.
 
@@ -254,6 +286,9 @@ python -m venv .venv
 | Trait levels | ✅ changed on the cards and in the list; *Reset all* gave all 85 points back; the limits matched for Gunslinger and Medic (the free points of the other archetypes come from the wiki) |
 | Upgrading a mutator that is on a weapon | ✅ *Kill Switch* went from +0 to +5 |
 | Adding (unlocking) a trait | ✅ Leech was added, showed up in the trait menu and stayed after the game saved (archetype traits not tried) |
+| The window in the game (F8) | ✅ in borderless mode: it stays above the game, also after minimising it, does not take the focus, and the zone changes as soon as you walk into another one |
+| Messages in the game | ✅ the key hint at the start and the message about a zone; the ones about a new roll and a found item were checked on copies of real saves |
+| One-click update of the .exe | ✅ a test build updated itself to the current release |
 | Deleting items | ✅ a ring was deleted and the game loaded normally (other item types not tried) |
 
 ### Known risks
@@ -338,12 +373,16 @@ r2save/analyzer.py       what is in a rolled world and what is already owned
 r2save/collection.py     every collectable item vs. what is owned, and where the current rolls have it
 r2save/loadout.py        worn items, attached mods and fragments, archetypes: reading and changing them
 r2save/build.py          build codes (treated as untrusted text)   r2save/figure.py   the archetype figures
-r2save/mybuilds.py       the player's saved builds (builds.json)
+r2save/mybuilds.py       the player's saved builds (builds.json)   r2save/wishlist.py   the wish list (wishlist.json)
+r2save/hotkey.py         the system-wide keys for the window in the game (RegisterHotKey)
+r2save/updates.py        update check   r2save/selfupdate.py   one-click update of the .exe (not in the script package)
 r2save/itemdb.py         item / event database and localized names
 r2save/doc.py            open file + undo history + on-disk change detection
 r2save/storage.py        save discovery, backups, restore, verified atomic writes
 r2save/ui/app.py         GUI window: files, undo, save, refresh
 r2save/ui/tab_*.py       one module per tab (character, resources, inventory, traits, add, teleport, …)
+r2save/ui/live.py        follows the game while it runs   r2save/ui/news.py   what to tell the player in the game
+r2save/ui/mini.py        the window and the messages above the game
 r2save/ui/dialogs.py     changes, backups, about, what's new   r2save/ui/common.py   shared widgets
 r2save/ui/anim.py        startup splash, tab transitions (can be switched off)
 r2save/ui/tp_map.py      schematic zone map of the Teleport tab   r2save/ui/trait_board.py   the trait cards
@@ -380,6 +419,21 @@ on Windows, zips it, builds the script package (`tools/make_script_package.py`, 
 with this changelog as notes.
 
 ## Changelog
+
+**1.11.0**
+- **A window in the game**: F8 shows and hides a small window above Remnant 2 (borderless or windowed mode) with what is
+  left in the current zone, in the whole world and on your wish list: icon, kind, place and how to get it. Arrow keys,
+  End, clicks and the mouse wheel control it; the key and the size can be chosen on the World analysis tab.
+- **Messages in the game**: how much is left in a zone you enter, whether a new roll has anything from your wish list,
+  what you have found, and at the start of the game which key opens the window. One switch in the **?** window.
+- **Wish list**: a star in the Collection, the catalog, World analysis and the window in the game. *Only wish list*
+  filters. Kept in `%APPDATA%\Remnant2SaveEditor\wishlist.json`, shared by all characters.
+- **World analysis follows the game**: files the game has written are read again in the background, also while the editor
+  has no focus; tab, filters, selection and scroll position stay. New filters *Current zone* and *Hide finished*.
+- **One-click update** of the .exe folder build, with a SHA-256 check and the old version kept if anything fails. The
+  script package does not have it.
+- Save files are read in a way that does not stop the game from renaming or deleting them at the same moment.
+- **Fixed:** World analysis counted trait books of traits the character already has as missing.
 
 **1.10.0**
 - **Traits tab with cards**: an icon for every trait, ten dots, **−** and **+**, *Unlock* for the ones you don't have

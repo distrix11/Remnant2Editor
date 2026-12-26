@@ -5,6 +5,36 @@ lists of lines.
 """
 
 NOTES = {
+    "1.11.0": (
+        [
+            "Окно прямо в игре: нажми F8, и поверх игры появится список того, что ещё не собрано в текущей зоне, с "
+            "подсказкой, как получить каждый предмет. Игра должна работать в окне без рамки или в обычном окне.",
+            "В этом окне стрелки вверх и вниз выбирают предмет, влево и вправо переключают списки, End добавляет в "
+            "«Хочу». Клавишу и размер окна можно выбрать на вкладке «Анализ мира».",
+            "Короткие сообщения в игре: сколько осталось в новой зоне, есть ли в новом ролле что-то из «Хочу», что ты "
+            "нашёл. Отключаются в окне «?».",
+            "Список «Хочу»: отметь звёздочкой нужные предметы в «Коллекции», и «Анализ мира» покажет, где они в "
+            "текущем мире.",
+            "«Анализ мира» обновляется сам каждый раз, когда игра сохраняется. Новые фильтры: «Текущая зона» и «Скрыть "
+            "пройденное».",
+            "Версия .exe с GitHub теперь обновляется одной кнопкой. Без твоего нажатия ничего не скачивается.",
+            "Исправлено: «Анализ мира» считал недостающими трейты, которые у персонажа уже есть.",
+        ],
+        [
+            "A window right in the game: press F8 and a list of what is left in the current zone appears above the game, "
+            "with how to get each item. The game has to run in borderless or windowed mode.",
+            "In that window the up and down arrows pick an item, left and right switch between the lists, End puts an "
+            "item on the wish list. Choose the key and the size on the World analysis tab.",
+            "Short messages in the game: how much is left in a zone you enter, whether a new roll has anything from your "
+            "wish list, what you have found. Switch them off in the ? window.",
+            "Wish list: mark the items you want with a star in the Collection, and World analysis shows where they are "
+            "in the current world.",
+            "World analysis updates by itself whenever the game saves. New filters: \"Current zone\" and \"Hide "
+            "finished\".",
+            "The .exe from GitHub can now update itself with one click. Nothing is downloaded unless you ask for it.",
+            "Fixed: World analysis counted traits the character already has as missing.",
+        ],
+    ),
     "1.10.0": (
         [
             "Вкладка «Трейты» теперь с карточками и иконками: уровень меняется кнопками «−» и «+» или кликом по точкам. "
