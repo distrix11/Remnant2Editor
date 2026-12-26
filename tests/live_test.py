@@ -1,5 +1,5 @@
 """Following the game: when a changed file is read, when it is not, and what counts as the current zone (no window)."""
-import os, sys, tempfile, time
+import os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 TMP = tempfile.mkdtemp()
 os.environ["APPDATA"] = TMP
@@ -12,9 +12,14 @@ from r2save.ui import live  # noqa: E402
 PATH = os.path.join(TMP, "сейв a.sav")
 
 
+clock = [1700000000]
+
+
 def game_writes(data):
     with open(PATH, "wb") as f:
         f.write(data)
+    clock[0] += 5                       # writes of a game are seconds apart; here they may share one tick of the clock
+    os.utime(PATH, (clock[0], clock[0]))
 
 
 # reading leaves the file free for the game
