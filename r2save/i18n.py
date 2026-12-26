@@ -547,6 +547,8 @@ S = {
                  "сохраняется. Игра должна работать в окне без рамки или в обычном окне.",
                  "A small window above the game: what is left in the current zone. It updates by itself when the game "
                  "saves. The game has to run in borderless or windowed mode."),
+    "mini_press": ("★ Нажми %s прямо в игре: окно покажет, что ещё не собрано в этой зоне и как это получить",
+                   "★ Press %s in the game: a window shows what is left to collect in this zone and how to get it"),
     "mini_no_key": ("без клавиши", "no key"),
     "tip_mini_key": ("Клавиша, которая показывает и прячет это окно прямо в игре. Работает, пока запущены игра и редактор "
                      "(редактор можно свернуть). Выбери такую, которую игра не использует.",

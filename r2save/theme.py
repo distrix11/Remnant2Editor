@@ -334,6 +334,7 @@ def apply(root):
     s.configure("Info.TLabel", background=PANEL, foreground=TEXT, font=FONT_INFO)
     s.configure("InfoWarn.TLabel", background=PANEL, foreground=RED_GLOW, font=FONT_INFO)
     s.configure("Banner.TLabel", background=RED_DK, foreground=BRIGHT, font=FONT, padding=(px(14), px(8)))
+    s.configure("BannerKey.TLabel", background=PANEL, foreground=GOLD, font=FONT_B, padding=(px(14), px(7)))
     s.configure("CardMuted.TLabel", background=PANEL, foreground=MUTED, font=FONT_SUB)
     s.configure("CardText.TLabel", background=PANEL, foreground=TEXT, font=FONT_M)
     s.configure("CardTitle.TLabel", background=PANEL, foreground=TEXT, font=FONT_H)

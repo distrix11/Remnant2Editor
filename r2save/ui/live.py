@@ -26,6 +26,7 @@ class LiveMixin:
         self._live_time = None          # when the game last wrote something we read
         self._live_gain = []            # names of what the character got since the last update
         self._mini = None
+        self._mini_turn = 0
         self._mini_state = {"view": "zone", "sel": {}}
         self._hot, self._hot_failed = HotKeys(), None
         self._arrows, self._arrows_on, self._game_front = HotKeys(), False, FrontProgram(GAME_EXES)
@@ -136,6 +137,16 @@ class LiveMixin:
         if not self._hot.start([want]):
             self._hot_failed = want                 # not again every second
             self.set_status(t("mini_key_taken", name), dirty=True)
+        self._show_key_hint()
+
+    def _show_key_hint(self):
+        """The line in the "game is running" banner that says which key opens the window in the game."""
+        key = settings.get("mini_key")
+        if key in KEYS and self._hot_failed is None and self.prof is not None:
+            self.key_hint.config(text=t("mini_press", key))
+            self.key_hint.pack(fill="x")
+        else:
+            self.key_hint.pack_forget()
 
     def _hot_poll(self):
         try:
@@ -146,6 +157,9 @@ class LiveMixin:
             if want != self._arrows_on:
                 self._arrows_on = want
                 self._arrows.start(ARROWS) if want else self._arrows.stop()
+            self._mini_turn = (self._mini_turn + 1) % 8
+            if self._mini is not None and not self._mini_turn and self._game_front():
+                self._mini.raise_above()
             for code in self._arrows.take():
                 if self._mini is not None:
                     self._mini.key(code)
@@ -161,6 +175,7 @@ class LiveMixin:
         settings.set("mini_key", name if name in KEYS else "")
         self._hot_failed = None
         self._hot_update()
+        self._show_key_hint()
         self._mini_fill()
 
     # --- the small window ----------------------------------------------------------------------------------------

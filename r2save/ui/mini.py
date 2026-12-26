@@ -107,6 +107,19 @@ class MiniWindow(tk.Toplevel):
         except (OSError, ValueError, AttributeError, tk.TclError):
             pass
 
+    def raise_above(self):
+        """Back above the game, which puts itself on top of everything when it is restored. Tk's -topmost does nothing
+        for a window that already has it."""
+        if sys.platform != "win32":
+            return
+        try:
+            import ctypes
+            put = ctypes.windll.user32.SetWindowPos
+            put.argtypes = [ctypes.c_void_p, ctypes.c_void_p] + [ctypes.c_int] * 4 + [ctypes.c_uint]
+            put(int(self.wm_frame(), 16), -1, 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x200)  # no size, move, focus, owner
+        except (OSError, ValueError, AttributeError, tk.TclError):
+            pass
+
     # --- contents ------------------------------------------------------------------------------------------------
 
     def show(self, title, sub, rows, foot, hint):
@@ -209,11 +222,15 @@ class MiniWindow(tk.Toplevel):
             c.create_line(pad, y, w - pad, y, fill=theme.BORDER)
             y += k(7)
             wish = self._app.wish_menu([r.path]) if r.path else []
-            head = text(pad, y, t("mini_how"))
+            low = text(pad, y + (k(6) if wish else 0), t("mini_how"))[3]
             if wish:
-                box = text(w - pad, y, t("mini_star_off" if r.star else "mini_star_on"), theme.GOLD, anchor="ne")
-                self._hot.append((box[0] - k(6), box[1] - k(4), w, box[3] + k(4), self.star))
-            y = text(pad, head[3] + k(3), r.note or t("mini_no_note"), theme.TEXT if r.note else theme.MUTED,
+                box = text(w - pad - k(12), y + k(5), t("mini_star_off" if r.star else "mini_star_on"),
+                           theme.BG if r.star else theme.GOLD, theme.FONT_B, anchor="ne")
+                x0, low = box[0] - k(12), box[3] + k(5)
+                c.tag_lower(theme.rounded(c, x0, y, w - pad, low, fill=theme.GOLD if r.star else theme.PANEL,
+                                          outline=theme.GOLD))
+                self._hot.append((x0, y, w - pad, low, self.star))
+            y = text(pad, low + k(5), r.note or t("mini_no_note"), theme.TEXT if r.note else theme.MUTED,
                      width=w - 2 * pad)[3]
         for s, color in ((self._foot, theme.RED_GLOW), (self._hint, theme.MUTED)):
             if s:
@@ -221,7 +238,7 @@ class MiniWindow(tk.Toplevel):
         h = y + k(10)
         c.configure(height=h)
         self._place(h)
-        self.attributes("-topmost", True)
+        self.raise_above()
 
     def _line(self, x, y, s, color, font, room):
         """One line of text, cut off with … when it is too long."""

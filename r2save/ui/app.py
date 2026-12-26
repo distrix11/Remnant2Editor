@@ -317,7 +317,7 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
             self._game_thread.start()
         self._show_launch_state()
         shown = self.game_banner.winfo_manager() != ""
-        self.game_banner.config(wraplength=max(360, self.winfo_width() - 90))
+        self.banner_text.config(wraplength=max(360, self.winfo_width() - 90))
         if self._game_state and not shown:
             self.game_banner.pack(fill="x", padx=14, pady=(6, 0), before=self._top_bar)
         elif not self._game_state and shown:
@@ -415,8 +415,12 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
         self.header.pack(fill="x")
         self._set_file_label()
         tk.Frame(self, bg=theme.BORDER, height=1).pack(fill="x", padx=14)
-        self.game_banner = ttk.Label(self, text=t("game_banner"), style="Banner.TLabel", wraplength=1080,
+        self.game_banner = ttk.Frame(self)
+        self.banner_text = ttk.Label(self.game_banner, text=t("game_banner"), style="Banner.TLabel", wraplength=1080,
                                      justify="left")
+        self.banner_text.pack(fill="x")
+        self.key_hint = ttk.Label(self.game_banner, style="BannerKey.TLabel")
+        self._show_key_hint()
         bar = ttk.Frame(self, padding=(14, 10, 14, 6))
         bar.pack(fill="x")
         self._top_bar = bar
