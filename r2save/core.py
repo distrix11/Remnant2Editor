@@ -7,7 +7,9 @@ https://github.com/AndrewSav/lib.remnant2.saves
 Design goal: parse -> write must reproduce the decompressed stream byte-for-byte.
 Everything we do not understand is kept as raw bytes.
 """
+import os
 import struct
+import sys
 import zlib
 
 __all__ = [
@@ -30,6 +32,27 @@ KNOWN_FILE_VERSIONS = (9,)
 
 
 MAX_DECOMP_SIZE = 256 * 1024 * 1024
+
+
+def read_shared(path):
+    """The bytes of a file the game may be about to write. While open() holds a file, Windows lets nobody delete or
+    rename it; this handle allows both, and is closed again after about a millisecond."""
+    if sys.platform != "win32":
+        with open(path, "rb") as f:
+            return f.read()
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+    create = ctypes.WinDLL("kernel32", use_last_error=True).CreateFileW
+    create.restype = wintypes.HANDLE
+    create.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD,
+                       wintypes.DWORD, wintypes.HANDLE]
+    h = create(os.path.abspath(path), 0x80000000, 7, None, 3, 0x80, None)     # read; share read, write and delete
+    if h is None or h == ctypes.c_void_p(-1).value:
+        code = ctypes.get_last_error()
+        raise OSError(None, ctypes.FormatError(code), path, code)
+    with os.fdopen(msvcrt.open_osfhandle(h, os.O_RDONLY | os.O_BINARY), "rb") as f:
+        return f.read()
 
 
 def peek_header(path):
@@ -1222,8 +1245,7 @@ class SaveFile:
 
     @classmethod
     def load(cls, path):
-        with open(path, "rb") as f:
-            return cls.from_buffer(decompress(f.read()))
+        return cls.from_buffer(decompress(read_shared(path)))
 
     @classmethod
     def load_checked(cls, path):
@@ -1231,8 +1253,7 @@ class SaveFile:
         same bytes. Returns (SaveFile, exact). exact=False means an unknown format detail (e.g. after a game
         patch); such a file must not be saved. A file format version the editor was never tested on is not exact
         either: it may round-trip and still mean something else in a field the editor changes."""
-        with open(path, "rb") as f:
-            buf = decompress(f.read())
+        buf = decompress(read_shared(path))
         sf = cls.from_buffer(buf)
         if not sf.known_version:
             return sf, False

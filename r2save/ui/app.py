@@ -13,6 +13,7 @@ from .tab_collection import CollectionTab
 from .dialogs import DialogsMixin
 from .tab_loadout import LoadoutTab
 from .build_window import BuildMixin
+from .live import LiveMixin
 from . import anim
 from .header import Header
 
@@ -38,7 +39,7 @@ def _geometry_on_screen(geo):
 
 
 class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, TeleportTab, AnalysisTab, CollectionTab,
-          RawTab, DialogsMixin, BuildMixin, tk.Tk):
+          RawTab, DialogsMixin, BuildMixin, LiveMixin, tk.Tk):
     def __init__(self, path=None, splash=False):
         theme.register_fonts()
         # no settings.json yet = a fresh install (no "What's new" then); read before anything writes the file
@@ -46,6 +47,7 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
         super().__init__()
         i18n.load_lang()
         self.title(TITLE)
+        self._live_init()
         self._prefetched = {}    # path -> Doc parsed while the splash was up
         self.pd = None           # Doc: profile.sav
         self.wd = None           # Doc: save_N.sav
@@ -111,6 +113,7 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
         self.after(80, self._restore_tab)
         self.after(700, self._maybe_whats_new)
         self.after(500, self._game_tick)
+        self.after(1200, self._live_tick)
         self.after(1500, self.finish_update)
         from .. import updates
         if updates.due():
@@ -532,7 +535,8 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
             "cat_hide": self.cat_hide.get(), "cat_type": self.cat_type.current(), "cat_qty": self.cat_qty.get(),
             "add_path": self.add_path.get(), "add_kind": self.add_kind.get(), "add_qty": self.add_qty.get(),
             "tp_unvisited": self.tp_unvisited.get(), "tp_links": self.tp_links.get(),
-            "an_missing": self.an_missing.get(), "an_wish": self.an_wish.get(), "col_wish": self.col_wish.get(),
+            "an_missing": self.an_missing.get(), "an_wish": self.an_wish.get(), "an_zone": self.an_zone.get(),
+            "an_open": self.an_open.get(), "col_wish": self.col_wish.get(),
             "col_q": self.col_q.get(), "col_missing": self.col_missing.get(),
             "col_roll": self.col_roll.get(), "col_group": self.col_group.get(),
             "tr_q": self.tr_q.get() if hasattr(self, "tr_q") else "",
@@ -554,6 +558,8 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
         self.tp_links.set(state["tp_links"])
         self.an_missing.set(state["an_missing"])
         self.an_wish.set(state["an_wish"])
+        self.an_zone.set(state["an_zone"])
+        self.an_open.set(state["an_open"])
         self.col_wish.set(state["col_wish"])
         self.cat_hide.set(state["cat_hide"])
         self.col_q.set(state["col_q"])
@@ -620,6 +626,7 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
             self.config(cursor="")
         self.log = []
         self.redo_log = []
+        self._live_time, self._live_gain = None, []
         self.pd, self.wd = None, None
         if is_world_save(doc.sf):
             self.wd = doc
@@ -771,6 +778,7 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
         except tk.TclError:
             cur = 0
         self._fill_tab(cur)
+        self._mini_fill()
 
     def _fill_tab(self, tab):
         if tab not in self._stale:

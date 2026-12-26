@@ -32,6 +32,10 @@ class Entry:
     def done(self):
         return self.state == "Complete"
 
+    def at(self, zone):
+        """Is it in this zone? Side dungeons count for the zone they start from and for their own."""
+        return zone is not None and (self.zone_id == zone.id or (bool(self.where_key) and self.where_key == zone.label))
+
     @property
     def missing(self):
         return [l for l in self.loot if not l.owned]

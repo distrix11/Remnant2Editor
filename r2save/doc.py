@@ -39,8 +39,9 @@ class Doc:
         return os.path.basename(self.path)
 
     def reload(self):
+        stamp = file_stamp(self.path)       # taken first: a write while we read then counts as a change
         self.sf, self.exact = SaveFile.load_checked(self.path)
-        self.stamp = file_stamp(self.path)
+        self.stamp = stamp
         self.history = []
         self.redo_stack = []
 

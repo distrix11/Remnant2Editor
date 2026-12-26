@@ -521,6 +521,7 @@ class CollectionTab:
         if self._col_items:
             self._col_fill_view()
         self._an_refilter()
+        self._mini_fill()
 
     def _col_wish(self):
         many = self._col_selected() or ([self._col_sel] if self._col_sel is not None else [])

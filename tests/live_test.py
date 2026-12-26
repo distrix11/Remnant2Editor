@@ -1,0 +1,129 @@
+"""Following the game: when a changed file is read, when it is not, and what counts as the current zone (no window)."""
+import os, sys, tempfile, time
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+TMP = tempfile.mkdtemp()
+os.environ["APPDATA"] = TMP
+from r2save import settings  # noqa: E402
+settings.PATH = os.path.join(TMP, "settings.json")
+from r2save import core  # noqa: E402
+from r2save.analyzer import Entry  # noqa: E402
+from r2save.ui import live  # noqa: E402
+
+PATH = os.path.join(TMP, "сейв a.sav")
+
+
+def game_writes(data):
+    with open(PATH, "wb") as f:
+        f.write(data)
+
+
+# reading leaves the file free for the game
+game_writes(b"one")
+assert core.read_shared(PATH) == b"one"
+os.replace(PATH, PATH + ".x")
+os.replace(PATH + ".x", PATH)
+for bad in (os.path.join(TMP, "none"), TMP):
+    try:
+        core.read_shared(bad)
+        raise SystemExit("read " + bad)
+    except OSError:
+        pass
+
+
+class FakeDoc:
+    def __init__(self, path):
+        self.stamp = live.file_stamp(path)
+        self.path, self.data = path, core.read_shared(path)
+        if self.data == b"half":
+            raise core.SaveFormatError("truncated")
+
+    def changed_on_disk(self):
+        return live.file_stamp(self.path) != self.stamp
+
+
+live.Doc = FakeDoc
+
+
+class Host(live.LiveMixin):
+    dirty = grab = False
+
+    def __init__(self):
+        self._live_init()
+        self.doc, self.got, self.said = FakeDoc(PATH), [], []
+
+    def docs(self):
+        return [self.doc]
+
+    def grab_current(self):
+        if self.grab == "list":
+            raise KeyError("popdown")
+        return self if self.grab else None
+
+    def set_status(self, text, dirty=False):
+        self.said.append(text)
+
+    def _live_apply(self, docs):
+        self.doc = docs[PATH]
+        self.got.append(self.doc.data)
+
+    def steps(self, n=4):
+        for _ in range(n):
+            self._live_step()
+            if self._live_job is not None:
+                self._live_job.join()
+
+
+h = Host()
+h.steps()
+assert h.got == [] and h._live_job is None
+game_writes(b"second")
+h._live_step()
+assert h._live_job is None, "not in the same second: the game may still be writing"
+game_writes(b"second!")
+h._live_step()
+assert h._live_job is None, "it was still writing"
+h.steps()
+assert h.got == [b"second!"], h.got
+
+game_writes(b"half")
+h.steps(6)
+assert len(h.got) == 1 and h._live_bad is not None, "a file that cannot be read changes nothing"
+game_writes(b"third one")
+h.steps()
+assert h.got[-1] == b"third one"
+
+h.dirty = True
+game_writes(b"fourth")
+h.steps(6)
+assert h.got[-1] == b"third one" and len(h.said) == 1, "unsaved changes are never thrown away, and said once"
+h.dirty = False
+h.steps()
+assert h.got[-1] == b"fourth", "read as soon as the changes are gone"
+
+for grab in (True, "list"):
+    h.grab = grab
+    game_writes(b"dialog open %s" % str(grab).encode())
+    h.steps(6)
+    n = len(h.got)
+    h.grab = False
+    h.steps(1)
+    assert len(h.got) == n + 1, "waits for the dialog, then updates"
+
+game_writes(b"x" * 20)
+h.steps(2)
+assert h._live_new is not None
+game_writes(b"y" * 30)                      # written again before the result was used
+h.steps(1)
+assert h.got[-1] != b"x" * 20
+h.steps()
+assert h.got[-1] == b"y" * 30
+os.remove(PATH)
+h.steps(6)
+assert h.got[-1] == b"y" * 30
+
+Z = type("Z", (), {})
+zone, dungeon = Z(), Z()
+zone.id, zone.label, dungeon.id, dungeon.label = 25, "Forsaken Quarter", 31, "Derelict Lighthouse"
+side, away, lone = Entry(zone_id=25, where="Derelict Lighthouse"), Entry(zone_id=7, where="Elsewhere"), Entry()
+assert side.at(zone) and side.at(dungeon) and not away.at(zone) and not lone.at(zone) and not side.at(None)
+print("live OK")

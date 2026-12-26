@@ -528,6 +528,28 @@ S = {
     "build_left_closed": ("трейт не открыт", "trait not unlocked"),
     "build_left_less": ("поставлено меньше: столько очков нет или не помещается",
                         "set lower: not enough points, or no room for more"),
+    "itype_trait": ("Трейт", "Trait"),
+    "an_zone": ("Текущая зона", "Current zone"),
+    "tip_an_zone": ("Только то, что находится в зоне, где сейчас персонаж (по последнему сохранению игры), вместе с её "
+                    "боковыми данжами",
+                    "Only what is in the zone the character is in now (as of the game's last save), side dungeons "
+                    "included"),
+    "an_open": ("Скрыть пройденное", "Hide finished"),
+    "tip_an_open": ("Убрать боссов, данжи и события, которые в этом мире уже пройдены",
+                    "Leave out bosses, dungeons and events already finished in this world"),
+    "an_here": ("Ты здесь: %s · осталось предметов: %d", "You are here: %s · items left: %d"),
+    "an_updated": ("обновлено в %s", "updated at %s"),
+    "live_status": ("Игра сохранилась в %s, данные обновлены", "The game saved at %s, data updated"),
+    "live_got": ("Игра сохранилась в %s. Новое: %s", "The game saved at %s. New: %s"),
+    "mini_btn": ("Поверх игры", "On top of the game"),
+    "tip_mini": ("Маленькое окно поверх игры: что ещё не собрано в текущей зоне. Обновляется само, когда игра "
+                 "сохраняется. Игра должна работать в окне без рамки или в обычном окне.",
+                 "A small window above the game: what is left in the current zone. It updates by itself when the game "
+                 "saves. The game has to run in borderless or windowed mode."),
+    "mini_title": ("Текущая зона", "Current zone"),
+    "mini_no_world": ("Мир не открыт", "No world open"),
+    "mini_nothing": ("Здесь всё собрано", "Nothing left to collect here"),
+    "mini_far": ("«Хочу» в других местах", "Wish list, elsewhere"),
     "wl_filter": ("Хочу (%d)", "Wish list (%d)"),
     "tip_wl_filter": ("Только предметы из списка «Хочу». Добавить: кнопка справа или правый клик по предмету. Список "
                       "общий для всех персонажей.",

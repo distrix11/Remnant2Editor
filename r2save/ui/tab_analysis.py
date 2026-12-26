@@ -27,7 +27,7 @@ class AnalysisTab:
         srch.pack(fill="x", pady=(0, 6))
         ttk.Label(srch, text=t("search")).pack(side="left")
         self.an_q = tk.StringVar()
-        an_srch = SearchEntry(srch, self.an_q, width=28, on_change=self._an_refilter)
+        an_srch = SearchEntry(srch, self.an_q, width=20, on_change=self._an_refilter)
         an_srch.pack(side="left", padx=4)
         self.an_q_entry = an_srch.entry
         ttk.Label(srch, text=t("col_kind") + ":").pack(side="left", padx=(12, 4))
@@ -35,9 +35,16 @@ class AnalysisTab:
         self.an_kind_cb.pack(side="left")
         self.an_kind_cb.bind("<<ComboboxSelected>>", lambda e: self._an_refilter())
         self._an_kinds = [ALL]
+        self.an_zone, self.an_open = tk.BooleanVar(value=False), tk.BooleanVar(value=False)
+        for var, key in ((self.an_zone, "an_zone"), (self.an_open, "an_open")):
+            cb = ttk.Checkbutton(srch, text=t(key), variable=var, command=self._an_refilter)
+            cb.pack(side="left", padx=(12, 0))
+            set_tooltip(cb, t("tip_" + key))
         ttk.Button(srch, text=t("an_collapse_all"), command=lambda: self._an_expand_all(False)).pack(side="right")
         ttk.Button(srch, text=t("an_expand_all"), command=lambda: self._an_expand_all(True)).pack(side="right", padx=(0, 6))
 
+        self.an_live = ttk.Label(f, text="", style="Muted.TLabel")
+        self.an_live.pack(anchor="w", pady=(0, 4))
         self.an_t = Table(f, [("kind", t("col_kind")), ("where", t("col_where")), ("state", t("col_state")),
                               ("loot", t("col_loot"))], [150, 250, 100, -90], tree=(t("col_what"), 360))
         self.an_t.pack(fill="both", expand=True)
@@ -45,6 +52,9 @@ class AnalysisTab:
         b.pack(anchor="w", pady=(6, 0))
         ttk.Button(b, text=t("an_to_tp"), command=self.analysis_to_teleport).pack(side="left")
         ttk.Button(b, text=t("an_copy_btn"), command=self.analysis_copy_missing).pack(side="left", padx=(6, 0))
+        mini = ttk.Button(b, text=t("mini_btn"), command=self.toggle_mini)
+        mini.pack(side="left", padx=(6, 0))
+        set_tooltip(mini, t("tip_mini"))
         self.an_bm_btn = ttk.Button(b, text=t("bm_btn"), command=self._an_blood_moon)
         self.an_t.on_activate(self._an_activate)
         self.an_t.on_menu(self._an_menu)
@@ -121,6 +131,7 @@ class AnalysisTab:
             self.an_world_cb.set("")
             self.an_sum.config(text=t("no_world", self.char.slot) if self.char is not None else "")
             self.an_bm_btn.pack_forget()
+            self.an_live.config(text="")
             self._an_entries = (None, [])
             return
         self.an_world_cb["values"] = [self._world_name(w) + (t("active_mark") if w.active else "") for w in worlds]
@@ -164,6 +175,12 @@ class AnalysisTab:
         q = self.an_q.get().strip().lower() if hasattr(self, "an_q") else ""
         ki = self.an_kind_cb.current() if hasattr(self, "an_kind_cb") else 0
         want_kind = self._an_kinds[ki] if 0 <= ki < len(self._an_kinds) else ALL
+        zone, only_zone, only_open = self._zone_of(w), self.an_zone.get(), self.an_open.get()
+        left = len({l.path.lower() for e in entries if e.at(zone) and not e.done for l in e.missing})
+        live = [t("an_here", self._zl(zone.label), left)] if zone is not None else []
+        if self._live_time:
+            live.append(t("an_updated", time.strftime("%H:%M:%S", time.localtime(self._live_time))))
+        self.an_live.config(text=" · ".join(live))
         only_wish, wishes, here = self.an_wish.get(), wishlist.paths(), set()
         tv = self.an_t.tv
         n_missing = 0
@@ -171,6 +188,8 @@ class AnalysisTab:
         for i, e in enumerate(entries):
             miss = e.missing
             n_missing += len(miss)
+            if only_zone and not e.at(zone) or only_open and e.done:
+                continue
             wished = {l.path.lower() for l in miss if (l.path or "").lower() in wishes}
             here |= wished
             if only_missing and not miss or only_wish and not wished:

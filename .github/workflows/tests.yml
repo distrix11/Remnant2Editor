@@ -44,6 +44,7 @@ jobs:
           python tests/selfupdate_test.py
           python tests/mybuilds_test.py
           python tests/wishlist_test.py
+          python tests/live_test.py
           python tests/theme_test.py
           python tests/build_test.py
           python tests/features_test.py
