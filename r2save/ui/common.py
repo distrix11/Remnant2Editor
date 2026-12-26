@@ -36,9 +36,11 @@ TAB_TRAITS = 4
 TAB_TP = 5
 TAB_AN = 6
 TAB_COL = 7
-TAB_RAW = 8
-TAB_IDS = ("character", "loadout", "resources", "inventory", "traits", "teleport", "analysis", "collection", "raw")
-PROFILE_TABS = (0, TAB_LOAD, 2, TAB_INV, TAB_TRAITS, TAB_COL)
+TAB_CH = 8
+TAB_RAW = 9
+TAB_IDS = ("character", "loadout", "resources", "inventory", "traits", "teleport", "analysis", "collection",
+           "challenges", "raw")
+PROFILE_TABS = (0, TAB_LOAD, 2, TAB_INV, TAB_TRAITS, TAB_COL, TAB_CH)
 ALL = "__all__"
 
 _INT_TYPES = {

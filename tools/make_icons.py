@@ -124,7 +124,17 @@ def ic_loadout(d, c):
             d.rectangle(P((x, y), (x + 2.8, y + 3.4)), fill=c)
 
 
+def ic_challenges(d, c):
+    """Challenges: a cup."""
+    line(d, [(6, 3), (14, 3), (14, 7.6), (12.6, 10.8), (10, 12.4), (7.4, 10.8), (6, 7.6)], c, closed=True)
+    line(d, [(6, 4.6), (2.8, 4.6), (3.2, 7.6), (6.4, 9.2)], c, 1.4)
+    line(d, [(14, 4.6), (17.2, 4.6), (16.8, 7.6), (13.6, 9.2)], c, 1.4)
+    line(d, [(10, 12.4), (10, 16.6)], c)
+    line(d, [(6.8, 17), (13.2, 17)], c)
+
+
 TABS = {
+    "challenges": ic_challenges,
     "loadout": ic_loadout,
     "character": ic_character, "resources": ic_resources, "inventory": ic_inventory, "traits": ic_traits,
     "add": ic_add, "teleport": ic_teleport, "analysis": ic_analysis, "raw": ic_raw, "collection": ic_collection,

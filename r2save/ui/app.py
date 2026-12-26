@@ -10,6 +10,7 @@ from .tab_teleport import TeleportTab
 from .tab_analysis import AnalysisTab
 from .tab_raw import RawTab
 from .tab_collection import CollectionTab
+from .tab_challenges import ChallengesTab
 from .dialogs import DialogsMixin
 from .tab_loadout import LoadoutTab
 from .build_window import BuildMixin
@@ -38,7 +39,7 @@ def _geometry_on_screen(geo):
     return left <= x + 60 and x + w - 60 <= left + width and top <= y and y + 40 <= top + height
 
 
-class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, TeleportTab, AnalysisTab, CollectionTab,
+class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, TeleportTab, AnalysisTab, CollectionTab, ChallengesTab,
           RawTab, DialogsMixin, BuildMixin, LiveMixin, tk.Tk):
     def __init__(self, path=None, splash=False):
         theme.register_fonts()
@@ -167,7 +168,7 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
         scale = max(1.0, self.winfo_fpixels("1i") / 96.0)
         sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
         req_w, req_h = self.winfo_reqwidth(), self.winfo_reqheight()
-        self.minsize(min(int(1080 * scale), max(640, sw - 40)), min(int(560 * scale), max(420, sh - 80)))
+        self.minsize(min(int(1136 * scale), max(640, sw - 40)), min(int(560 * scale), max(420, sh - 80)))
         w = min(max(int(1180 * scale), req_w), sw - 40)
         h = min(max(int(760 * scale), req_h), sh - 80)
         geo = "%dx%d" % (w, h)
@@ -264,8 +265,8 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
         if k == "f":
             self.focus_search()
             return "break"
-        if k in "123456789" and not in_text:
-            idx = int(k) - 1
+        if k in "1234567890" and not in_text:
+            idx = (int(k) or 10) - 1
             if idx < len(self.nb.tabs()):
                 try:
                     if str(self.nb.tab(idx, "state")) == "normal":
@@ -292,7 +293,7 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
         except tk.TclError:
             return
         entry = {TAB_INV: "inv_q_entry", TAB_TRAITS: "tr_q_entry", TAB_TP: "tp_q_entry",
-                 TAB_AN: "an_q_entry", TAB_COL: "col_q_entry", TAB_RAW: "raw_q_entry"}.get(tab)
+                 TAB_AN: "an_q_entry", TAB_COL: "col_q_entry", TAB_CH: "ch_q_entry", TAB_RAW: "raw_q_entry"}.get(tab)
         w = getattr(self, entry, None) if entry else None
         if w is not None:
             w.focus_set()
@@ -459,6 +460,7 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
         self._tab_teleport()
         self._tab_analysis()
         self._tab_collection()
+        self._tab_challenges()
         self._tab_raw()
         self._empty_box = ttk.Frame(self, style="Card.TFrame", padding=(theme.px(28), theme.px(22)))
         ttk.Label(self._empty_box, text=t("empty_title"), style="CardTitle.TLabel").pack()
@@ -544,6 +546,7 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
             "an_open": self.an_open.get(), "col_wish": self.col_wish.get(),
             "col_q": self.col_q.get(), "col_missing": self.col_missing.get(),
             "col_roll": self.col_roll.get(), "col_group": self.col_group.get(),
+            "ch_q": self.ch_q.get(), "ch_view": self.ch_view.get(), "ch_hide": self.ch_hide.get(),
             "tr_q": self.tr_q.get() if hasattr(self, "tr_q") else "",
             "tr_hide_sys": self.tr_hide_sys.get() if hasattr(self, "tr_hide_sys") else False,
             "an_q": self.an_q.get() if hasattr(self, "an_q") else "",
@@ -571,6 +574,9 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
         self.col_missing.set(state["col_missing"])
         self.col_roll.set(state["col_roll"])
         self.col_group.set(state["col_group"])
+        self.ch_q.set(state["ch_q"])
+        self.ch_view.set(state["ch_view"])
+        self.ch_hide.set(state["ch_hide"])
         if hasattr(self, "tr_q"):
             self.tr_q.set(state["tr_q"])
         if hasattr(self, "tr_hide_sys"):
@@ -817,6 +823,8 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
             self.fill_analysis()
         elif tab == TAB_COL:
             self.fill_collection()
+        elif tab == TAB_CH:
+            self.fill_challenges()
         elif tab == TAB_RAW:
             self.fill_raw()
 

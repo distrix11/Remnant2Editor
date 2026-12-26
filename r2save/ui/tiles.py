@@ -10,22 +10,24 @@ TILE_W, TILE_H, GAP = 214, 58, 8         # at 100 % display scaling
 
 
 class Tile:
-    __slots__ = ("name", "sub", "icon", "owned", "mark", "bright", "star")
+    __slots__ = ("name", "sub", "icon", "owned", "mark", "bright", "star", "bar")
 
-    def __init__(self, name, sub, icon, owned=False, mark=False, bright=True, star=False):
+    def __init__(self, name, sub, icon, owned=False, mark=False, bright=True, star=False, bar=None):
         self.name, self.sub, self.icon = name, sub, icon
         self.owned = owned        # check mark
         self.mark = mark          # gold diamond: can be found in the current roll
         self.bright = bright      # faded otherwise
         self.star = star          # on the wish list
+        self.bar = bar            # a progress bar, 0..1
 
 
 class TileGrid(ttk.Frame):
     """on_select(indices, focus): the user changed the selection; on_activate(): double click or Enter;
     menu(): entries for the right-click menu, as in Table.on_menu."""
 
-    def __init__(self, master, on_select, on_activate, menu):
+    def __init__(self, master, on_select, on_activate, menu, tile_w=TILE_W):
         super().__init__(master)
+        self._min_w = tile_w
         self.k = theme.SCALE
         self.items, self.sel, self.focus_i, self._anchor = [], set(), None, None
         self._on_select, self._on_activate, self._menu = on_select, on_activate, menu
@@ -113,7 +115,7 @@ class TileGrid(ttk.Frame):
         if w < 50:
             return
         gap = GAP * self.k
-        self._cols = max(1, int((w - gap) // (TILE_W * self.k + gap)))
+        self._cols = max(1, int((w - gap) // (self._min_w * self.k + gap)))
         self._tw = (w - gap * (self._cols + 1)) / self._cols          # stretch tiles to fill the row
         self.c.configure(scrollregion=(0, 0, w, max(self._height(), self.c.winfo_height())))
         self._redraw()
@@ -201,13 +203,20 @@ class TileGrid(ttk.Frame):
         fill, line = self._colors(i)
         theme.rounded(c, *self._shape(i), fill=fill, outline=line, tags=("t%d" % i, g))
         mid, tx = (y0 + y1) / 2.0, x0 + size + 22 * k
+        ty = mid if it.bar is None else mid - 4 * k
         c.create_image(x0 + 11 * k, mid, anchor="w", tags=g,
                        image=icons.photo(c, it.icon, size, None if it.bright or sel else theme.BG))
         room = x1 - tx - 24 * k
-        c.create_text(tx, mid - 1 * k, anchor="sw", tags=g, text=self._fit(it.name, theme.FONT, room), font=theme.FONT,
+        c.create_text(tx, ty - 1 * k, anchor="sw", tags=g, text=self._fit(it.name, theme.FONT, room), font=theme.FONT,
                       fill=theme.TEXT if it.bright or sel else theme.MUTED)
-        c.create_text(tx, mid + 3 * k, anchor="nw", tags=g, text=self._fit(it.sub, theme.FONT_SUB, room + (0 if it.star else 14 * k)),
+        c.create_text(tx, ty + 3 * k, anchor="nw", tags=g, text=self._fit(it.sub, theme.FONT_SUB, room + (0 if it.star else 14 * k)),
                       font=theme.FONT_SUB, fill=theme.MUTED if it.bright or sel else theme.DIM)
+        if it.bar is not None:
+            bx, by = x1 - 14 * k, y1 - 10 * k
+            c.create_rectangle(tx, by, bx, by + 3 * k, fill=theme.BG, outline="", tags=g)
+            if it.bar:
+                c.create_rectangle(tx, by, tx + max(2 * k, (bx - tx) * it.bar), by + 3 * k, fill=theme.RED_HI, outline="",
+                                   tags=g)
         if it.owned:
             c.create_text(x1 - 9 * k, y0 + 6 * k, text="✓", tags=g, anchor="ne", fill=theme.MUTED, font=theme.FONT_B)
         elif it.mark:
