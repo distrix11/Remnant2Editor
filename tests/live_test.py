@@ -180,4 +180,79 @@ assert {r.path for r in wish_rest(rows["world"], {low[0], low[2], low[4], low[5]
 assert build_rows(entries, None, set())["zone"] == []
 for typ in {e["Type"] for e in db().entries if e.get("ProfileId") and e.get("DropType") in ("Event", "Location")}:
     assert live.t("itype_" + typ) != "itype_" + typ, typ
+
+# the hint at the start of the game: once per start, only when the game has been in front for a while
+shown = []
+
+
+class Tip:
+    def __init__(self, app, key, rect, clicked):
+        shown.append(key)
+
+    def winfo_exists(self):
+        return False
+
+
+class Front:
+    on = True
+
+    def __call__(self):
+        return self.on
+
+    def rect(self):
+        return 0, 0, 1920, 1080
+
+
+live.KeyHint = Tip
+game_writes(b"again")
+h = Host()
+h.prof, h._game_state, h._game_front = object(), False, Front()
+h._hot = type("Held", (), {"codes": (0x77,)})()
+now = 1000.0
+
+
+def seconds(n):
+    global now
+    for _ in range(n):
+        now += 1
+        h._tip_step(now)
+
+
+seconds(20)
+assert not shown, "no game, no hint"
+h._game_state, h._game_front.on = True, False
+seconds(20)
+assert not shown, "the game is not in front yet"
+h._game_front.on = True
+seconds(3)
+h._game_front.on = False
+seconds(1)
+h._game_front.on = True
+seconds(3)
+assert not shown, "not in front long enough at a stretch"
+seconds(60)
+assert shown == ["F8"], shown
+h._game_state = False                       # the task list could not be read for a moment
+seconds(8)
+h._game_state = True
+seconds(60)
+assert shown == ["F8"], "still the same start of the game"
+h._game_state = False
+seconds(30)
+h._game_state = True
+seconds(60)
+assert shown == ["F8", "F8"], "a new start"
+h._game_state = False
+seconds(30)
+h._game_state, h._mini = True, object()     # the window is open already
+seconds(60)
+h._mini = None
+seconds(60)
+assert len(shown) == 2, shown
+settings.set("mini_tip", False)
+h._game_state = False
+seconds(30)
+h._game_state = True
+seconds(60)
+assert len(shown) == 2, "switched off"
 print("live OK")

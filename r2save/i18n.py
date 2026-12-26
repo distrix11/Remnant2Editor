@@ -549,6 +549,9 @@ S = {
                  "saves. The game has to run in borderless or windowed mode."),
     "mini_press": ("★ Нажми %s прямо в игре: окно покажет, что ещё не собрано в этой зоне и как это получить",
                    "★ Press %s in the game: a window shows what is left to collect in this zone and how to get it"),
+    "mini_tip": ("Что ещё не собрано в этой зоне", "See what is left in this zone"),
+    "mini_tip_sub": ("Нажми клавишу, чтобы показать или спрятать окно", "Press the key to show or hide the window"),
+    "mini_tip_box": ("Подсказка о клавише при запуске игры", "Key hint when the game starts"),
     "mini_no_key": ("без клавиши", "no key"),
     "tip_mini_key": ("Клавиша, которая показывает и прячет это окно прямо в игре. Работает, пока запущены игра и редактор "
                      "(редактор можно свернуть). Выбери такую, которую игра не использует.",

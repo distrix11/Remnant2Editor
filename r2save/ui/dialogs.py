@@ -208,7 +208,7 @@ class DialogsMixin:
     def show_about(self):
         import platform
         import webbrowser
-        win = DarkWindow(self, t("about_title"), "720x510")
+        win = DarkWindow(self, t("about_title"), "720x540")
         bar = ttk.Frame(win.body)
         bar.pack(fill="x", side="bottom", pady=(10, 0))
         ttk.Button(bar, text="GitHub", command=lambda: webbrowser.open(REPO_URL)).pack(side="left")
@@ -222,6 +222,10 @@ class DialogsMixin:
         anim_var = tk.BooleanVar(value=settings.get("animations") is not False)
         ttk.Checkbutton(win.body, text=t("anim_box"), variable=anim_var,
                         command=lambda: settings.set("animations", bool(anim_var.get()))).pack(
+                            side="bottom", anchor="w", pady=(4, 0))
+        tip_var = tk.BooleanVar(value=settings.get("mini_tip") is not False)
+        ttk.Checkbutton(win.body, text=t("mini_tip_box"), variable=tip_var,
+                        command=lambda: settings.set("mini_tip", bool(tip_var.get()))).pack(
                             side="bottom", anchor="w", pady=(4, 0))
         win_var = tk.BooleanVar(value=settings.get("winter") is not False)
 

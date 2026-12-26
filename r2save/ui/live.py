@@ -10,10 +10,11 @@ from .. import collection as coll
 from .. import settings, wishlist
 from ..hotkey import KEYS, FrontProgram, HotKeys
 from ..storage import GAME_EXES
-from .mini import ARROWS, VIEWS, MiniWindow, build_rows, wish_rest
+from .mini import ARROWS, VIEWS, KeyHint, MiniWindow, build_rows, wish_rest
 from ..doc import Doc, file_stamp
 
 TICK_MS = 1000
+TIP_AFTER = 4                   # seconds the game has to be in front before the hint comes
 
 
 class LiveMixin:
@@ -27,6 +28,8 @@ class LiveMixin:
         self._live_gain = []            # names of what the character got since the last update
         self._mini = None
         self._mini_turn = 0
+        self._tip = None                # the hint at the start of the game
+        self._tip_due, self._tip_front, self._game_seen = False, None, None
         self._mini_state = {"view": "zone", "sel": {}}
         self._hot, self._hot_failed = HotKeys(), None
         self._arrows, self._arrows_on, self._game_front = HotKeys(), False, FrontProgram(GAME_EXES)
@@ -35,6 +38,7 @@ class LiveMixin:
         try:
             self._live_step()
             self._hot_update()
+            self._tip_step(time.time())
         except Exception:  # noqa: BLE001 - following the game must never break the editor
             traceback.print_exc()
         self.after(TICK_MS, self._live_tick)
@@ -158,14 +162,42 @@ class LiveMixin:
                 self._arrows_on = want
                 self._arrows.start(ARROWS) if want else self._arrows.stop()
             self._mini_turn = (self._mini_turn + 1) % 8
-            if self._mini is not None and not self._mini_turn and self._game_front():
-                self._mini.raise_above()
+            if not self._mini_turn and self._game_front():
+                for w in (self._mini, self._tip if self._tip_shown() else None):
+                    if w is not None:
+                        w.raise_above()
             for code in self._arrows.take():
                 if self._mini is not None:
                     self._mini.key(code)
         except Exception:  # noqa: BLE001 - a key press must never break the editor
             traceback.print_exc()
         self.after(50, self._hot_poll)
+
+    def _tip_step(self, now):
+        """Once per start of the game: as soon as it has been in front for a few seconds, show which key to press."""
+        if self._game_state:
+            # one missed look at the task list is no new start
+            if self._game_seen is None or now - self._game_seen > 15:
+                self._tip_due, self._tip_front = True, None
+            self._game_seen = now
+        if not self._tip_due:
+            return
+        if self._mini is not None:
+            self._tip_due = False                   # the player knows the key
+            return
+        if not self._game_state or not self._game_front():
+            self._tip_front = None
+            return
+        self._tip_front = self._tip_front or now
+        key = settings.get("mini_key")
+        if now - self._tip_front < TIP_AFTER or self._tip_shown() or settings.get("mini_tip") is False or \
+                key not in KEYS or not self._hot.codes or self.prof is None:
+            return
+        self._tip_due = False
+        self._tip = KeyHint(self, key, self._game_front.rect(), self.toggle_mini)
+
+    def _tip_shown(self):
+        return self._tip is not None and bool(self._tip.winfo_exists())
 
     def _hot_stop(self):
         self._hot.stop()
@@ -185,6 +217,8 @@ class LiveMixin:
             self._mini.destroy()
             self._mini = None
             return
+        if self._tip_shown():
+            self._tip.leave()
         self._mini = MiniWindow(self, self._mini_closed, self._mini_state)
         self._mini_fill()
 

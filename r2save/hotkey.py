@@ -77,6 +77,14 @@ class FrontProgram:
             self._hwnd, self._is = hwnd, bool(hwnd) and self._name(hwnd).lower() in self._exes
         return self._is
 
+    def rect(self):
+        """(left, top, right, bottom) of the window in front."""
+        import ctypes
+        from ctypes import wintypes
+        r = wintypes.RECT()
+        ctypes.windll.user32.GetWindowRect(ctypes.c_void_p(self._hwnd), ctypes.byref(r))
+        return r.left, r.top, r.right, r.bottom
+
     @staticmethod
     def _name(hwnd):
         import ctypes

@@ -1,5 +1,9 @@
-"""The small window above the game: what is left in the current zone, in the whole world, and the wish list."""
+"""The small window above the game: what is left in the current zone, in the whole world, and the wish list. And the
+short hint at the start of the game that tells which key opens it."""
+import math
+
 from .common import *  # noqa: F401,F403
+from . import anim
 from .. import icons, settings, wishlist
 from ..hotkey import DOWN, END, LEFT, RIGHT, UP
 
@@ -52,37 +56,16 @@ def wish_rest(rows, wishes, owned):
     return sorted(out, key=lambda r: r.name)
 
 
-class MiniWindow(tk.Toplevel):
-    """A frameless window above everything else, also above a game in borderless or windowed mode. Clicking it does not
-    take the focus from the game. Drag to move; the place is remembered."""
-    LINES, WIDTH = 7, 400
+class AboveGame(tk.Toplevel):
+    """A frameless window above everything else, also above a game in borderless or windowed mode, that never takes the
+    focus from the game."""
 
-    def __init__(self, app, closed, state):
+    def __init__(self, app):
         super().__init__(app)
         self.withdraw()
         self.overrideredirect(True)
-        self._closed, self._app, self._from = closed, app, None
-        self._state = state                     # {"view", "sel": {view: key}}: kept while the window is hidden
-        self._title, self._sub, self._rows, self._foot, self._hint = "", "", {v: [] for v in VIEWS}, "", ""
-        self._top, self._hot = 0, []
         self.configure(bg=theme.BORDER)
-        self.c = tk.Canvas(self, bg=theme.BG, highlightthickness=0, bd=0, width=theme.px(self.WIDTH), height=10)
-        self.c.pack(padx=1, pady=1)
-        self.c.bind("<Button-1>", self._press)
-        self.c.bind("<B1-Motion>", self._drag)
-        self.c.bind("<ButtonRelease-1>", self._drop)
-        self.c.bind("<MouseWheel>", lambda e: self.key(UP if e.delta > 0 else DOWN))
-        pos = settings.get("mini_pos")
-        x, y = pos if isinstance(pos, list) and len(pos) == 2 and all(type(v) is int for v in pos) else (24, 160)
-        vx, vy, vw, vh = self._screens()
-        x = max(vx, min(x, vx + vw - theme.px(self.WIDTH)))
-        y = max(vy, min(y, vy + vh - theme.px(80)))
-        self._pos = (x, y)
-        self.geometry("+%d+%d" % (x, y))
-        self.attributes("-alpha", 0.94)
-        self.deiconify()
-        self.attributes("-topmost", True)
-        self.bind("<Map>", lambda e: self.after_idle(self._no_focus))   # Tk makes the real window only now
+        self.bind("<Map>", lambda e: self.after_idle(self._no_focus))   # Tk makes the real window only then
 
     def _screens(self):
         """(left, top, width, height) of all screens together: the window may have been left on a second one."""
@@ -119,6 +102,108 @@ class MiniWindow(tk.Toplevel):
             put(int(self.wm_frame(), 16), -1, 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x200)  # no size, move, focus, owner
         except (OSError, ValueError, AttributeError, tk.TclError):
             pass
+
+
+class KeyHint(AboveGame):
+    """A short message when the game has started: which key opens the window. Slides in at the top, presses the drawn
+    key twice and leaves by itself."""
+    STAY = 6500                                 # ms
+
+    def __init__(self, app, key, rect, clicked):
+        super().__init__(app)
+        k = theme.px
+        self._out = False
+        c = self.c = tk.Canvas(self, bg=theme.BG, highlightthickness=0, bd=0, cursor="hand2")
+        c.pack(padx=1, pady=1)
+        x, h = k(16), k(66)
+        em = theme.image("emblem_36")
+        if em is not None:
+            c.create_image(x, h // 2, image=em, anchor="w")
+            x += em.width() + k(14)
+        label = c.create_text(x + k(14), h // 2 - k(1), text=key, anchor="w", fill=theme.BRIGHT, font=theme.FONT_H)
+        x0, _y, x1, _y1 = c.bbox(label)
+        x0, x1 = x, max(x1 + k(12), x + k(44))
+        c.coords(label, (x0 + x1) // 2, h // 2 - k(1))
+        c.itemconfigure(label, anchor="center")
+        # the key: a dark base that stays, and a cap that goes down
+        base = theme.rounded(c, x0, h // 2 - k(13), x1, h // 2 + k(18), fill=theme.BORDER, outline="")
+        cap = theme.rounded(c, x0, h // 2 - k(17), x1, h // 2 + k(14), fill=theme.PANEL, outline=theme.GOLD)
+        c.tag_lower(cap)
+        c.tag_lower(base)
+        self._cap = (cap, label)
+        x = x1 + k(16)
+        a = c.create_text(x, h // 2 - k(2), text=t("mini_tip"), anchor="sw", fill=theme.BRIGHT, font=theme.FONT_B)
+        b = c.create_text(x, h // 2 + k(2), text=t("mini_tip_sub"), anchor="nw", fill=theme.MUTED, font=theme.FONT_SUB)
+        w = max(c.bbox(a)[2], c.bbox(b)[2]) + k(20)
+        c.create_rectangle(0, 0, w, k(3), fill=theme.RED, outline="")
+        c.configure(width=w, height=h)
+        c.bind("<Button-1>", lambda e: (self.destroy(), clicked()))
+        left, top, right, _bottom = rect
+        self._x, self._y = left + (right - left - w) // 2, top + k(36)
+        self.attributes("-alpha", 0.0)
+        self._step(0.0)
+        self.deiconify()
+        self.attributes("-topmost", True)
+        self.raise_above()
+        if anim.enabled():
+            anim.animate(self, 420, self._step)
+            for at in (1100, 1900):
+                self.after(at, self._tap)
+        else:
+            self._step(1.0)
+        self.after(self.STAY, self.leave)
+
+    def _step(self, p):
+        self.geometry("+%d+%d" % (self._x, self._y - int(round(theme.px(26) * (1 - p)))))
+        self.attributes("-alpha", 0.96 * p)
+
+    def _tap(self):
+        """The drawn key goes down and comes up again."""
+        far, at = theme.px(4), [0]
+
+        def step(p):
+            y = int(round(far * math.sin(math.pi * p)))
+            for i in self._cap:
+                self.c.move(i, 0, y - at[0])
+            at[0] = y
+        anim.animate(self, 340, step)
+
+    def leave(self):
+        if self._out:
+            return
+        self._out = True
+        if anim.enabled():
+            anim.animate(self, 320, lambda p: self._step(1 - p), self.destroy)
+        else:
+            self.destroy()
+
+
+class MiniWindow(AboveGame):
+    """The list. Drag to move; the place is remembered."""
+    LINES, WIDTH = 7, 400
+
+    def __init__(self, app, closed, state):
+        super().__init__(app)
+        self._closed, self._app, self._from = closed, app, None
+        self._state = state                     # {"view", "sel": {view: key}}: kept while the window is hidden
+        self._title, self._sub, self._rows, self._foot, self._hint = "", "", {v: [] for v in VIEWS}, "", ""
+        self._top, self._hot = 0, []
+        self.c = tk.Canvas(self, bg=theme.BG, highlightthickness=0, bd=0, width=theme.px(self.WIDTH), height=10)
+        self.c.pack(padx=1, pady=1)
+        self.c.bind("<Button-1>", self._press)
+        self.c.bind("<B1-Motion>", self._drag)
+        self.c.bind("<ButtonRelease-1>", self._drop)
+        self.c.bind("<MouseWheel>", lambda e: self.key(UP if e.delta > 0 else DOWN))
+        pos = settings.get("mini_pos")
+        x, y = pos if isinstance(pos, list) and len(pos) == 2 and all(type(v) is int for v in pos) else (24, 160)
+        vx, vy, vw, vh = self._screens()
+        x = max(vx, min(x, vx + vw - theme.px(self.WIDTH)))
+        y = max(vy, min(y, vy + vh - theme.px(80)))
+        self._pos = (x, y)
+        self.geometry("+%d+%d" % (x, y))
+        self.attributes("-alpha", 0.94)
+        self.deiconify()
+        self.attributes("-topmost", True)
 
     # --- contents ------------------------------------------------------------------------------------------------
 
