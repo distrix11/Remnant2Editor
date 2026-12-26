@@ -242,6 +242,7 @@ seconds(30)
 h._game_state = True
 seconds(60)
 assert shown == ["F8", "F8"], "a new start"
+assert h._news_first and h._news_zones == {}
 h._game_state = False
 seconds(30)
 h._game_state, h._mini = True, object()     # the window is open already
@@ -312,13 +313,13 @@ class NewsHost(Host):
     def _zl(self, label):
         return label
 
-    def saved(self, now, got=(), **new):
+    def saved(self, now, got=(), entered=False, **new):
         """The game saves; returns the kinds of the messages that come of it."""
         before = news.state_of(self)
         for k, v in new.items():
             setattr(self, k, v)
         self._news = []
-        self._news_collect(before, list(got), now)
+        self._news_collect(before, list(got), now, entered)
         return [m.kind for _at, m in self._news]
 
 
@@ -330,6 +331,8 @@ assert h.saved(1000) == [] and h.saved(1001, [low[3]]) == ["find"]
 assert h.saved(1002, zone_id=7) == ["zone"] and h.saved(1003, zone_id=1) == [], "nothing about Ward 13"
 assert h.saved(1010, zone_id=7) == [] and h.saved(2000, zone_id=25) == ["zone"], "not again right away"
 assert h.saved(2001, zone_id=7) == ["zone"], "but later"
+h._news_zones = {}
+assert h.saved(2001) == [] and h.saved(2001, entered=True) == ["zone"], "coming in from the menu"
 assert h.saved(2002, zone_id=25, rolls={0: play, 1: fresh}) == ["roll"], "a new roll goes before the zone"
 assert h.saved(2003, rolls={0: play, 1: frozenset()}) == [] and h.saved(2004, rolls={0: play, 1: play}) == ["roll"]
 h._mini = object()

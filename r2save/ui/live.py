@@ -33,6 +33,7 @@ class LiveMixin:
         self._tip = None                # the hint at the start of the game
         self._tip_due, self._tip_front, self._game_seen = False, None, None
         self._news_rolls, self._news_rolls_of = {}, None
+        self._news_first = False        # the game has started and not saved its world yet
         self._news, self._news_zones = [], {}   # [(time, Message)]; {zone: (time, what was left)}
         self._mini_state = {"view": "zone", "sel": {}}
         self._hot, self._hot_failed = HotKeys(), None
@@ -118,15 +119,19 @@ class LiveMixin:
         self._live_gain = [n for n in map(db().name_for_path, got) if n]    # perks and the like have no name
         self._apply_loaded()
         if same:
-            self._news_collect(before, [p for p in got if self.in_collection(p)], self._live_time)
+            entered = self._news_first and self.wd is not None and self.wd.path in docs
+            if entered:
+                self._news_first = False
+            self._news_collect(before, [p for p in got if self.in_collection(p)], self._live_time, entered)
         when = time.strftime("%H:%M:%S")
         gain = ", ".join(self._live_gain[:4]) + (" …" if len(self._live_gain) > 4 else "")
         self.set_status(t("live_got", when, gain) if gain else t("live_status", when))
 
     # --- messages in the game ------------------------------------------------------------------------------------
 
-    def _news_collect(self, before, got, now):
-        """Compare with the state before this update and queue what the player may want to know."""
+    def _news_collect(self, before, got, now, entered=False):
+        """Compare with the state before this update and queue what the player may want to know. `entered`: the player
+        has just come into the world from the menu, where the zone is news even if it is the old one."""
         after = news.state_of(self.ws)
         if before is None or after is None:
             return
@@ -148,7 +153,7 @@ class LiveMixin:
             here, zone = rows(worlds[slot]), self._zone_of(worlds[slot])
             if got:
                 out.append(news.about_find(got, here, wishes))
-            if zone is not None and zone.id != news.WARD_13 and (slot, zone_id) != (slot0, zone0):
+            if zone is not None and zone.id != news.WARD_13 and (entered or (slot, zone_id) != (slot0, zone0)):
                 last, left = self._news_zones.get((slot, zone_id), (0, None))
                 if now - last > news.AGAIN or left != len(here["zone"]):
                     key = settings.get("mini_key")
@@ -226,6 +231,7 @@ class LiveMixin:
             # one missed look at the task list is no new start
             if self._game_seen is None or now - self._game_seen > 15:
                 self._tip_due, self._tip_front = True, None
+                self._news_first, self._news_zones = True, {}
             self._game_seen = now
         if not self._tip_due:
             return
