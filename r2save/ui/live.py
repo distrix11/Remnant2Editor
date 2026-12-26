@@ -264,6 +264,10 @@ class LiveMixin:
         self._hot.stop()
         self._arrows.stop()
 
+    def _pick_mini_size(self, size):
+        settings.set("mini_size", size)
+        self._mini_fill()
+
     def _pick_mini_key(self, name):
         settings.set("mini_key", name if name in KEYS else "")
         self._hot_failed = None

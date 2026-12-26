@@ -564,6 +564,11 @@ S = {
     "news_left": ("Осталось в этой зоне: %d", "Left in this zone: %d"),
     "news_all": ("В этой зоне больше ничего не осталось", "Nothing left in this zone"),
     "news_from_wish": ("Из списка «Хочу»", "From your wish list"),
+    "mini_size_normal": ("обычное", "normal"),
+    "mini_size_large": ("крупное", "large"),
+    "mini_size_huge": ("очень крупное", "very large"),
+    "tip_mini_size": ("Размер окна и сообщений поверх игры. Для больших экранов и телевизора бери крупнее.",
+                      "How large the window and the messages above the game are. Go larger for a big screen or a TV."),
     "mini_no_key": ("без клавиши", "no key"),
     "tip_mini_key": ("Клавиша, которая показывает и прячет это окно прямо в игре. Работает, пока запущены игра и редактор "
                      "(редактор можно свернуть). Выбери такую, которую игра не использует.",

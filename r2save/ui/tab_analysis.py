@@ -2,6 +2,7 @@
 from .common import *  # noqa: F401,F403
 from .. import wishlist
 from ..hotkey import KEYS
+from .mini import SIZES
 from .common import _ask_int, _fmt_local, _INT_TYPES, _ask_int as ask_int  # noqa: F401
 
 
@@ -61,6 +62,11 @@ class AnalysisTab:
         key_cb.pack(side="left", padx=(4, 0))
         key_cb.bind("<<ComboboxSelected>>", lambda e: self._pick_mini_key(key_cb.get()))
         set_tooltip(key_cb, t("tip_mini_key"))
+        size_cb = ttk.Combobox(b, state="readonly", width=12, values=[t("mini_size_" + s) for s in SIZES])
+        size_cb.current(list(SIZES).index(settings.get("mini_size")) if settings.get("mini_size") in SIZES else 0)
+        size_cb.pack(side="left", padx=(4, 0))
+        size_cb.bind("<<ComboboxSelected>>", lambda e: self._pick_mini_size(list(SIZES)[size_cb.current()]))
+        set_tooltip(size_cb, t("tip_mini_size"))
         arrows = tk.BooleanVar(value=settings.get("mini_arrows") is not False)
 
         def on_arrows():

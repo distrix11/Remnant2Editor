@@ -11,6 +11,22 @@ VIEWS = ("zone", "world", "wish")
 ARROWS = (LEFT, UP, RIGHT, DOWN, END)
 
 
+SIZES = {"normal": 1.0, "large": 1.25, "huge": 1.5}
+
+
+def _size():
+    return SIZES.get(settings.get("mini_size"), 1.0)
+
+
+def px(n):
+    return int(round(theme.px(n) * _size()))
+
+
+def font(f, points=None):
+    """A font of the editor (or its family in `points`) in the size chosen for the game."""
+    return (f[0], int(round((points or f[1]) * _size()))) + tuple(f[2:])
+
+
 class Row:
     """One line of the list. path is None for something that is no item (a trait book); key tells the lines apart."""
     __slots__ = ("key", "name", "path", "type", "place", "icon", "note", "here", "star")
@@ -110,7 +126,7 @@ class Toast(AboveGame):
 
     def __init__(self, app, rect, clicked):
         super().__init__(app)
-        k, h = theme.px, theme.px(self.HIGH)
+        k, h = px, px(self.HIGH)
         self._out = False
         c = self.c = tk.Canvas(self, bg=theme.BG, highlightthickness=0, bd=0, cursor="hand2")
         c.pack(padx=1, pady=1)
@@ -140,18 +156,17 @@ class Toast(AboveGame):
         if em is None:
             return x
         c.create_image(x, h // 2, image=em, anchor="w")
-        return x + em.width() + theme.px(14)
+        return x + em.width() + px(14)
 
     @staticmethod
     def _texts(c, x, h, title, sub, color):
-        k = theme.px
-        a = c.create_text(x, h // 2 - k(1), text=title, anchor="sw", fill=color, font=(theme.FONT_B[0], 11) +
-                          tuple(theme.FONT_B[2:]))
-        b = c.create_text(x, h // 2 + k(3), text=sub, anchor="nw", fill=theme.TEXT, font=theme.FONT)
+        k = px
+        a = c.create_text(x, h // 2 - k(1), text=title, anchor="sw", fill=color, font=font(theme.FONT_B, 11))
+        b = c.create_text(x, h // 2 + k(3), text=sub, anchor="nw", fill=theme.TEXT, font=font(theme.FONT))
         return max(c.bbox(a)[2], c.bbox(b)[2])
 
     def _step(self, p):
-        self.geometry("+%d+%d" % (self._x, self._y - int(round(theme.px(26) * (1 - p)))))
+        self.geometry("+%d+%d" % (self._x, self._y - int(round(px(26) * (1 - p)))))
         self.attributes("-alpha", 0.96 * p)
 
     def leave(self):
@@ -172,7 +187,7 @@ class NewsToast(Toast):
         super().__init__(app, rect, clicked)
 
     def _fill(self, c, x, h):
-        m, k = self._message, theme.px
+        m, k = self._message, px
         if m.icon is None:
             x = self._emblem(c, x, h)
         else:
@@ -193,9 +208,9 @@ class KeyHint(Toast):
                 self.after(at, self._tap)
 
     def _fill(self, c, x, h):
-        k, key = theme.px, self._key
+        k, key = px, self._key
         x = self._emblem(c, x, h)
-        label = c.create_text(x + k(14), h // 2 - k(1), text=key, anchor="w", fill=theme.BRIGHT, font=theme.FONT_H)
+        label = c.create_text(x + k(14), h // 2 - k(1), text=key, anchor="w", fill=theme.BRIGHT, font=font(theme.FONT_H))
         x0, _y, x1, _y1 = c.bbox(label)
         x0, x1 = x, max(x1 + k(12), x + k(44))
         c.coords(label, (x0 + x1) // 2, h // 2 - k(1))
@@ -210,7 +225,7 @@ class KeyHint(Toast):
 
     def _tap(self):
         """The drawn key goes down and comes up again."""
-        far, at = theme.px(4), [0]
+        far, at = px(4), [0]
 
         def step(p):
             y = int(round(far * math.sin(math.pi * p)))
@@ -222,7 +237,9 @@ class KeyHint(Toast):
 
 class MiniWindow(AboveGame):
     """The list. Drag to move; the place is remembered."""
-    LINES, WIDTH = 7, 450
+    WIDTH = 450
+    # (lines of the list, letters of the hint): the first pair that fits the screen is used
+    FITS = ((7, 11), (6, 11), (5, 11), (5, 10), (4, 10), (4, 9), (3, 9), (3, 8), (2, 7), (2, 6))
 
     def __init__(self, app, closed, state):
         super().__init__(app)
@@ -230,7 +247,7 @@ class MiniWindow(AboveGame):
         self._state = state                     # {"view", "sel": {view: key}}: kept while the window is hidden
         self._title, self._sub, self._rows, self._foot, self._hint = "", "", {v: [] for v in VIEWS}, "", ""
         self._top, self._hot = 0, []
-        self.c = tk.Canvas(self, bg=theme.BG, highlightthickness=0, bd=0, width=theme.px(self.WIDTH), height=10)
+        self.c = tk.Canvas(self, bg=theme.BG, highlightthickness=0, bd=0, width=px(self.WIDTH), height=10)
         self.c.pack(padx=1, pady=1)
         self.c.bind("<Button-1>", self._press)
         self.c.bind("<B1-Motion>", self._drag)
@@ -239,8 +256,8 @@ class MiniWindow(AboveGame):
         pos = settings.get("mini_pos")
         x, y = pos if isinstance(pos, list) and len(pos) == 2 and all(type(v) is int for v in pos) else (24, 160)
         vx, vy, vw, vh = self._screens()
-        x = max(vx, min(x, vx + vw - theme.px(self.WIDTH)))
-        y = max(vy, min(y, vy + vh - theme.px(80)))
+        x = max(vx, min(x, vx + vw - px(self.WIDTH)))
+        y = max(vy, min(y, vy + vh - px(80)))
         self._pos = (x, y)
         self.geometry("+%d+%d" % (x, y))
         self.attributes("-alpha", 0.94)
@@ -292,18 +309,29 @@ class MiniWindow(AboveGame):
                     fn()
 
     def _draw(self):
-        c, k = self.c, theme.px
+        room = self.winfo_screenheight() - px(12)
+        for lines, letters in self.FITS:
+            h = self._paint(lines, letters)
+            if h <= room:
+                break
+        self.c.configure(width=px(self.WIDTH), height=h)
+        self._place(h)
+        self.raise_above()
+
+    def _paint(self, lines, letters):
+        """Draw everything, return how high it is."""
+        c, k = self.c, px
         c.delete("all")
         self._hot = []                                              # [(x0, y0, x1, y1, action)]
         w, pad, y = k(self.WIDTH), k(12), k(10)
 
-        def text(x, y, s, fill=theme.MUTED, font=theme.FONT_SUB, **kw):
-            return c.bbox(c.create_text(x, y, text=s, anchor=kw.pop("anchor", "nw"), fill=fill, font=font, **kw))
+        def text(x, y, s, fill=theme.MUTED, face=font(theme.FONT_SUB), **kw):
+            return c.bbox(c.create_text(x, y, text=s, anchor=kw.pop("anchor", "nw"), fill=fill, font=face, **kw))
 
         c.create_rectangle(0, 0, w, k(3), fill=theme.RED, outline="")
-        c.create_text(w - k(16), y + k(8), text="×", fill=theme.MUTED, font=theme.FONT_H)
+        c.create_text(w - k(16), y + k(8), text="×", fill=theme.MUTED, font=font(theme.FONT_H))
         self._hot.append((w - k(30), 0, w, k(34), self._close))
-        y = text(pad, y, self._title, theme.BRIGHT, theme.FONT_B, width=w - k(48))[3] + k(1)
+        y = text(pad, y, self._title, theme.BRIGHT, font(theme.FONT_B), width=w - k(48))[3] + k(1)
         if self._sub:
             y = text(pad, y, self._sub, width=w - 2 * pad)[3]
         y += k(6)
@@ -320,7 +348,7 @@ class MiniWindow(AboveGame):
         y = box[3] + k(9)
 
         rows, sel = self._rows[self.view], self._index()
-        n = min(self.LINES, len(rows))
+        n = min(lines, len(rows))
         self._top = max(0, min(max(sel - n + 1, min(self._top, sel)), len(rows) - n))
         high = k(38)
         for i in range(self._top, self._top + n):
@@ -332,8 +360,8 @@ class MiniWindow(AboveGame):
             left, right = pad + k(34), w - pad
             kind = text(right, y + k(5), t("itype_" + r.type), anchor="ne")
             self._line(left, y + k(3), ("★ " if r.star else "") + r.name, theme.GOLD if r.star else theme.TEXT,
-                       theme.FONT, kind[0] - left - k(8))
-            self._line(left, y + k(20), r.place, theme.MUTED, theme.FONT_SUB, right - left)
+                       font(theme.FONT), kind[0] - left - k(8))
+            self._line(left, y + k(20), r.place, theme.MUTED, font(theme.FONT_SUB), right - left)
             self._hot.append((0, y, w, y + high, lambda i=i: (self._select(i), self._draw())))
             y += high
         if not rows:
@@ -349,33 +377,25 @@ class MiniWindow(AboveGame):
             c.create_line(pad, y, w - pad, y, fill=theme.BORDER)
             y += k(7)
             wish = self._app.wish_menu([r.path]) if r.path else []
-            low = text(pad, y + (k(6) if wish else 0), t("mini_how"), font=theme.FONT)[3]
+            low = text(pad, y + (k(6) if wish else 0), t("mini_how"), face=font(theme.FONT))[3]
             if wish:
                 box = text(w - pad - k(12), y + k(5), t("mini_star_off" if r.star else "mini_star_on"),
-                           theme.BG if r.star else theme.GOLD, theme.FONT_B, anchor="ne")
+                           theme.BG if r.star else theme.GOLD, font(theme.FONT_B), anchor="ne")
                 x0, low = box[0] - k(12), box[3] + k(5)
                 c.tag_lower(theme.rounded(c, x0, y, w - pad, low, fill=theme.GOLD if r.star else theme.PANEL,
                                           outline=theme.GOLD))
                 self._hot.append((x0, y, w - pad, low, self.star))
-            # read in passing, so in large letters; a few very long hints get smaller ones to fit a low screen
-            for size in (11, 10, 9, 8):
-                i = c.create_text(pad, low + k(5), text=r.note or t("mini_no_note"), anchor="nw", width=w - 2 * pad,
-                                  fill=theme.BRIGHT if r.note else theme.MUTED, font=(theme.FONT_M[0], size))
-                y = c.bbox(i)[3]
-                if y + k(70) < self.winfo_screenheight() or size == 8:
-                    break
-                c.delete(i)
+            # read in passing, so in large letters
+            y = text(pad, low + k(5), r.note or t("mini_no_note"), theme.BRIGHT if r.note else theme.MUTED,
+                     font(theme.FONT_M, letters), width=w - 2 * pad)[3]
         for s, color in ((self._foot, theme.RED_GLOW), (self._hint, theme.MUTED)):
             if s:
                 y = text(pad, y + k(8), s, color, width=w - 2 * pad)[3]
-        h = y + k(10)
-        c.configure(height=h)
-        self._place(h)
-        self.raise_above()
+        return y + k(10)
 
-    def _line(self, x, y, s, color, font, room):
+    def _line(self, x, y, s, color, face, room):
         """One line of text, cut off with … when it is too long."""
-        i = self.c.create_text(x, y, text=s, anchor="nw", fill=color, font=font)
+        i = self.c.create_text(x, y, text=s, anchor="nw", fill=color, font=face)
         while len(s) > 1 and self.c.bbox(i)[2] - x > room:
             s = s[:-2].rstrip() if s.endswith("…") else s[:-1].rstrip()
             s += "…"
