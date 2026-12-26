@@ -1,6 +1,7 @@
 """Inventory tab: the character's items (quantity, upgrade level, delete) and, behind a switch, the catalog of all
 items to add from (tab_add.py). Both share the search box."""
 from .common import *  # noqa: F401,F403
+from .. import collection as coll
 from .common import _ask_int, _fmt_local, _INT_TYPES, _ask_int as ask_int  # noqa: F401
 
 
@@ -226,7 +227,8 @@ class InventoryTab:
         self._inv_show_empty(n, q)
 
     def _owned_paths(self):
-        return {i.path.lower() for i in self.char.items() if i.path} if self.char is not None else set()
+        """Items and traits of the character (World analysis lists trait books too)."""
+        return coll.owned_paths(self.char) if self.char is not None else set()
 
     def _inv_sel(self, _e=None):
         """Selected item: where it comes from in the game (same hint as the Add item catalog) and its path."""

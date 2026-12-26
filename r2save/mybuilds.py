@@ -1,9 +1,5 @@
-"""The player's own saved builds: a name and a build code each, in one small file.
-
-The file lives in %APPDATA% and not beside the editor, so a new version unpacked elsewhere finds it too."""
+"""The player's own saved builds: a name and a build code each, in one small file (see settings.data_file)."""
 import json
-import os
-import time
 
 from . import build, settings
 
@@ -12,11 +8,7 @@ MAX_BUILDS = 300
 
 
 def path():
-    if PATH is not None:
-        return PATH
-    base = os.environ.get("APPDATA")
-    folder = os.path.join(base, "Remnant2SaveEditor") if base else os.path.dirname(settings.PATH)
-    return os.path.join(folder, "builds.json")
+    return PATH or settings.data_file("builds.json")
 
 
 class Saved:
@@ -36,7 +28,7 @@ def _read():
     except FileNotFoundError:
         return [], []
     except (ValueError, KeyError, TypeError):
-        _keep_broken()
+        settings.put_aside(path())
         return [], []
     good, strange = [], []
     for r in rows:
@@ -64,14 +56,6 @@ def store(saved):
         rows.append({"name": s.name, "code": s.build.code()})
     if not settings._write(path(), {"builds": rows}):
         raise OSError("cannot write %s" % path())
-
-
-def _keep_broken():
-    """A damaged file is put aside, not overwritten by the next save."""
-    try:
-        os.replace(path(), "%s.%s.bad" % (path(), time.strftime("%Y%m%d-%H%M%S")))
-    except OSError:
-        pass
 
 
 def find(saved, name):

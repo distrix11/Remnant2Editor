@@ -1,5 +1,6 @@
 """World analysis tab."""
 from .common import *  # noqa: F401,F403
+from .. import wishlist
 from .common import _ask_int, _fmt_local, _INT_TYPES, _ask_int as ask_int  # noqa: F401
 
 
@@ -15,6 +16,10 @@ class AnalysisTab:
         self.an_missing = tk.BooleanVar(value=False)
         ttk.Checkbutton(top, text=t("only_missing"), variable=self.an_missing,
                         command=self._an_refilter).pack(side="left", padx=(14, 0))
+        self.an_wish = tk.BooleanVar(value=False)
+        an_wish_cb = ttk.Checkbutton(top, text=t("wl_only"), variable=self.an_wish, command=self._an_refilter)
+        an_wish_cb.pack(side="left", padx=(14, 0))
+        set_tooltip(an_wish_cb, t("tip_wl_only"))
         self.an_sum = ttk.Label(top, text="", style="Muted.TLabel")
         self.an_sum.pack(side="left", padx=12)
 
@@ -93,7 +98,7 @@ class AnalysisTab:
             out += [None,
                     (t("col_add_btn"), lambda lt=l: self._an_add_loot(lt), can_add),
                     (t("menu_collection"), lambda p=l.path: self.show_in_collection(p),
-                     can_prof and self.in_collection(l.path)),
+                     can_prof and self.in_collection(l.path))] + self.wish_menu([l.path]) + [
                     (t("menu_copy_name"), lambda n=l.name: self.copy_text(n))]
         elif e is not None:
             out += [None, (t("menu_copy_name"), lambda n=e.name: self.copy_text(n))]
@@ -159,19 +164,22 @@ class AnalysisTab:
         q = self.an_q.get().strip().lower() if hasattr(self, "an_q") else ""
         ki = self.an_kind_cb.current() if hasattr(self, "an_kind_cb") else 0
         want_kind = self._an_kinds[ki] if 0 <= ki < len(self._an_kinds) else ALL
+        only_wish, wishes, here = self.an_wish.get(), wishlist.paths(), set()
         tv = self.an_t.tv
         n_missing = 0
         shown = 0
         for i, e in enumerate(entries):
             miss = e.missing
             n_missing += len(miss)
-            if only_missing and not miss:
+            wished = {l.path.lower() for l in miss if (l.path or "").lower() in wishes}
+            here |= wished
+            if only_missing and not miss or only_wish and not wished:
                 continue
             if want_kind != ALL and e.kind != want_kind:
                 continue
             loot_rows = [
                 (j, l) for j, l in enumerate(e.loot)
-                if not (only_missing and l.owned)
+                if not (only_missing and l.owned) and not (only_wish and (l.path or "").lower() not in wished)
             ]
             if q:
                 head_hit = q in ("%s %s %s" % (e.name, e.where or "", e.quest or "")).lower()
@@ -183,18 +191,23 @@ class AnalysisTab:
             kind = t("an_" + e.kind.replace(" ", "_")) if ("an_" + e.kind.replace(" ", "_")) in i18n.S else e.kind
             tags = () if miss else ("muted",)
             iid = "e%d" % i
-            tv.insert("", "end", iid=iid, text=e.name, values=(kind, e.where or "", t("state_done") if e.done else "",
+            tv.insert("", "end", iid=iid, text=("★ " if wished else "") + e.name, values=(kind, e.where or "", t("state_done") if e.done else "",
                                                                loot), tags=tags,
-                      open=bool(q) or (bool(miss) and only_missing))
+                      open=bool(q) or only_wish or (bool(miss) and only_missing))
             self._an_rows[iid] = e
             shown += 1
             for j, l in loot_rows:
-                tv.insert(iid, "end", iid="%s_%d" % (iid, j), text=l.name,
+                tv.insert(iid, "end", iid="%s_%d" % (iid, j),
+                          text=("★ " if (l.path or "").lower() in wished else "") + l.name,
                           values=(t("itype_" + l.type) if ("itype_" + l.type) in i18n.S else l.type, "", "",
                                   t("owned") if l.owned else t("missing")),
                           tags=("muted",) if l.owned else ("miss",))
                 self._an_rows["%s_%d" % (iid, j)] = e
         sum_txt = t("an_summary", shown, n_missing)
+        if only_wish and not here:
+            sum_txt = t("wl_none_here") if wishes else t("wl_empty")
+        elif here:
+            sum_txt = t("wl_here", len(here)) + " · " + sum_txt        # first: a narrow window cuts the end off
         if self.prof is None:
             sum_txt += " · " + t("an_no_profile")
         self.an_sum.config(text=sum_txt)

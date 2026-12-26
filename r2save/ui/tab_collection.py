@@ -2,7 +2,7 @@
 grid of tiles (or a plain list), with where to get each item and whether the current rolls have it."""
 from .common import *  # noqa: F401,F403
 from .. import collection as coll
-from .. import icons
+from .. import icons, wishlist
 from .tiles import Tile, TileGrid
 
 
@@ -45,7 +45,11 @@ class CollectionTab:
         self.col_roll_cb = ttk.Checkbutton(top, text=t("col_only_roll"), variable=self.col_roll,
                                            command=self._col_fill_view)
         self.col_roll_cb.pack(side="left", padx=(10, 0))
-        self.col_count = ttk.Label(top, text="", style="Muted.TLabel")
+        self.col_wish = tk.BooleanVar(value=False)
+        self.col_wish_cb = ttk.Checkbutton(top, text=t("wl_filter", 0), variable=self.col_wish,
+                                           command=self._col_fill_view)
+        self.col_wish_cb.pack(side="left", padx=(10, 0))
+        set_tooltip(self.col_wish_cb, t("tip_wl_filter"))
         self.col_view = tk.StringVar(value=settings.get("collection_view") or "tiles")
         self.col_group = tk.StringVar(value="type")
         for val, key in (("list", "col_view_list"), ("tiles", "col_view_tiles")):
@@ -55,8 +59,11 @@ class CollectionTab:
         for val, key in (("world", "col_by_world"), ("type", "col_by_type")):
             ttk.Radiobutton(top, text=t(key), value=val, variable=self.col_group,
                             command=self._col_group_changed).pack(side="right", padx=(8, 0))
-        self.col_count.pack(side="left", padx=12)       # last: in a narrow window it gives way to the switches
-        ttk.Label(f, text=t("col_diamond_hint"), style="Muted.TLabel").pack(anchor="w", pady=(0, 4))
+        legend = ttk.Frame(f)
+        legend.pack(fill="x", pady=(0, 4))
+        self.col_count = ttk.Label(legend, text="", style="Muted.TLabel")
+        self.col_count.pack(side="right")
+        ttk.Label(legend, text=t("col_diamond_hint"), style="Muted.TLabel").pack(side="left")
 
         body = ttk.Frame(f)
         body.pack(fill="both", expand=True)
@@ -72,9 +79,15 @@ class CollectionTab:
         btns.pack(side="bottom", fill="x", pady=(8, 0))
         self.col_add_btn = ttk.Button(btns, text=t("col_add_btn"), style="Panel.Accent.TButton", command=self.col_add)
         self.col_add_btn.pack(fill="x")
-        self.col_tp_btn = ttk.Button(btns, text=t("col_tp_btn"), style="Panel.TButton",
+        pair = tk.Frame(btns, bg=theme.PANEL)       # one row: in a low window the description needs the room
+        pair.pack(fill="x", pady=(6, 0))
+        self.col_wish_btn = ttk.Button(pair, text=t("wl_btn_off"), style="Panel.TButton", width=-1,
+                                       command=self._col_wish)
+        self.col_wish_btn.pack(side="right", padx=(6, 0))
+        set_tooltip(self.col_wish_btn, t("tip_wl_btn"))
+        self.col_tp_btn = ttk.Button(pair, text=t("col_tp_btn"), style="Panel.TButton", width=-1,
                                      command=self.col_teleport)
-        self.col_tp_btn.pack(fill="x", pady=(6, 0))
+        self.col_tp_btn.pack(side="left", fill="x", expand=True)
         self.col_all_btn = ttk.Button(btns, text=t("col_all_btn", 0), style="Panel.TButton", command=self.col_add_all)
         self.col_all_btn.pack(fill="x", pady=(6, 0))
         dwrap = tk.Frame(inner, bg=theme.PANEL)
@@ -163,15 +176,20 @@ class CollectionTab:
                 continue
             if self.col_roll.get() and not it.hits:
                 continue
+            if self.col_wish.get() and it.path.lower() not in self._wishes:
+                continue
             if q and q not in (it.name + " " + db().english_name(it.e)).lower():   # names only, not the hints
                 continue
             out.append(it)
         return out
 
     def _col_fill_view(self):
+        self._wishes = wishlist.paths()
+        self.col_wish_cb.config(text=t("wl_filter", len(self._wishes)))
         self._col_view_items = self._col_filtered()
         n_miss = sum(1 for it in self._col_view_items if not it.owned)
-        self.col_count.config(text=t("col_count", len(self._col_view_items), n_miss))
+        self.col_count.config(text=t("wl_empty") if self.col_wish.get() and not self._wishes else
+                              t("col_count", len(self._col_view_items), n_miss))
         n_add = len(self._col_addable(self._col_view_items))
         can_write = self.pd is not None and not self.pd.read_only
         self.col_all_btn.config(text=t("col_all_btn", n_add))
@@ -294,9 +312,11 @@ class CollectionTab:
             lvl = levels.get(it.path.lower())
             return self._col_label(it.type) + (" · " + lvl if lvl else "")
         self.col_grid.set_items(
-            [Tile(it.name, sub(it), icons.kind_of(it.e), it.owned, bool(it.hits), bright=it.owned)
+            [Tile(it.name, sub(it), icons.kind_of(it.e), it.owned, bool(it.hits), bright=it.owned,
+                  star=it.path.lower() in self._wishes)
              for it in self._col_view_items],
-            key=(self._col_type, self._col_world, self.col_q.get(), self.col_missing.get(), self.col_roll.get()))
+            key=(self._col_type, self._col_world, self.col_q.get(), self.col_missing.get(), self.col_roll.get(),
+                 self.col_wish.get()))
         self.col_grid.select(self._col_marked_rows())
 
     def _col_marked_rows(self):
@@ -328,7 +348,8 @@ class CollectionTab:
         many = self._col_selected()
         if len(many) > 1:
             n = len(self._col_addable(many))
-            return [(t("add_selected_n", n), self.col_add, bool(n))] + self.level_menu(x.path for x in many) + [
+            return [(t("add_selected_n", n), self.col_add, bool(n))] + self.level_menu(x.path for x in many) + (
+                self.wish_menu([x.path for x in many])) + [
                     None,
                     (t("menu_copy_names"), lambda: self.copy_text("\n".join(x.name for x in many)))]
         it = self._col_sel
@@ -340,7 +361,8 @@ class CollectionTab:
             out.append((t("menu_mine"), lambda p=it.path: self.show_in_inventory(p)))
             if inv_it is not None:
                 out.append((t("remove_selected"), lambda x=inv_it: self.delete_item(x)))
-        out += [(t("col_tp_btn"), self.col_teleport, bool(it.hits)), None,
+        out += [(t("col_tp_btn"), self.col_teleport, bool(it.hits))] + self.wish_menu([it.path]) + [
+                None,
                 (t("menu_where"), lambda: self.show_where(it.name, it.note), bool(it.note)),
                 (t("menu_copy_name"), lambda: self.copy_text(it.name)),
                 (t("menu_copy_path"), lambda: self.copy_text(it.path))]
@@ -368,6 +390,7 @@ class CollectionTab:
             return
         self.col_missing.set(False)
         self.col_roll.set(False)
+        self.col_wish.set(False)
         self._col_type = self._col_world = None
         self.col_srch.set("")
         self.nb.select(TAB_COL)
@@ -400,7 +423,7 @@ class CollectionTab:
             if it.hits:
                 h = it.hits[0]
                 roll = "%s · %s" % (self._world_name(h.world), h.entry.where or h.entry.name)
-            tbl.add(i, (it.name, self._col_label(it.type), it.world, t("owned") if it.owned else t("missing"), roll),
+            tbl.add(i, (("★ " if it.path.lower() in self._wishes else "") + it.name, self._col_label(it.type), it.world, t("owned") if it.owned else t("missing"), roll),
                     tags=("muted",) if it.owned else (("miss",) if it.hits else ()))
 
     def _col_list_sel(self, _e=None):
@@ -430,6 +453,9 @@ class CollectionTab:
     def _col_show_detail(self, it):
         can_write = self.pd is not None and not self.pd.read_only
         many = self._col_selected()
+        wish = self.wish_menu([x.path for x in many] or ([it.path] if it is not None else []))
+        self.col_wish_btn.config(text=t("wl_btn_on" if wish and wish[0][0] == t("wl_remove") else "wl_btn_off"))
+        self.col_wish_btn.state(["!disabled" if wish and wish[0][2] else "disabled"])
         if len(many) > 1:
             n = len(self._col_addable(many))
             self.col_d_name.config(text=t("col_n_selected", len(many)))
@@ -469,6 +495,38 @@ class CollectionTab:
         can_add = not it.owned and it.addable and can_write
         self.col_add_btn.state(["!disabled"] if can_add else ["disabled"])
         self.col_tp_btn.state(["!disabled"] if it.hits else ["disabled"])
+
+    # --- wish list ------------------------------------------------------------------------------------------------
+
+    def wish_menu(self, paths):
+        """The menu entry that puts these items on the wish list, or takes them off when all of them are on it."""
+        paths = [p for p in paths if self.in_collection(p)]
+        if not paths:
+            return []
+        on = wishlist.paths()
+        if all(p.lower() in on for p in paths):
+            return [(t("wl_remove"), lambda: self.set_wish(paths, False), True)]
+        owned = self._owned_paths()
+        new = [p for p in paths if p.lower() not in on and p.lower() not in owned]
+        return [(t("wl_add"), lambda: self.set_wish(new, True), bool(new))]
+
+    def set_wish(self, paths, on):
+        try:
+            wishlist.change(paths, on)
+        except OSError as e:
+            return messagebox.showerror(TITLE, t("wl_no_write", e))
+        names = [db().name_for_path(p) or p for p in paths]
+        self.set_status(t("wl_added" if on else "wl_removed", ", ".join(names[:3]) + (" …" if len(names) > 3 else "")),
+                        dirty=self.dirty)
+        if self._col_items:
+            self._col_fill_view()
+        self._an_refilter()
+
+    def _col_wish(self):
+        many = self._col_selected() or ([self._col_sel] if self._col_sel is not None else [])
+        entry = self.wish_menu([x.path for x in many])
+        if entry and entry[0][2]:
+            entry[0][1]()
 
     def col_add_all(self):
         """Add everything the current filters show that is missing and can be added."""

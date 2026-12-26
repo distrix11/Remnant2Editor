@@ -1,6 +1,8 @@
 """A scrollable grid of item tiles (icon, name, a line below), used by All items and the Collection.
 
 Only the rows in view are drawn, so 800 items scroll as fast as 20."""
+import math
+
 from .common import *  # noqa: F401,F403
 from .. import icons
 
@@ -8,13 +10,14 @@ TILE_W, TILE_H, GAP = 214, 58, 8         # at 100 % display scaling
 
 
 class Tile:
-    __slots__ = ("name", "sub", "icon", "owned", "mark", "bright")
+    __slots__ = ("name", "sub", "icon", "owned", "mark", "bright", "star")
 
-    def __init__(self, name, sub, icon, owned=False, mark=False, bright=True):
+    def __init__(self, name, sub, icon, owned=False, mark=False, bright=True, star=False):
         self.name, self.sub, self.icon = name, sub, icon
         self.owned = owned        # check mark
         self.mark = mark          # gold diamond: can be found in the current roll
         self.bright = bright      # faded otherwise
+        self.star = star          # on the wish list
 
 
 class TileGrid(ttk.Frame):
@@ -203,7 +206,7 @@ class TileGrid(ttk.Frame):
         room = x1 - tx - 24 * k
         c.create_text(tx, mid - 1 * k, anchor="sw", tags=g, text=self._fit(it.name, theme.FONT, room), font=theme.FONT,
                       fill=theme.TEXT if it.bright or sel else theme.MUTED)
-        c.create_text(tx, mid + 3 * k, anchor="nw", tags=g, text=self._fit(it.sub, theme.FONT_SUB, room + 14 * k),
+        c.create_text(tx, mid + 3 * k, anchor="nw", tags=g, text=self._fit(it.sub, theme.FONT_SUB, room + (0 if it.star else 14 * k)),
                       font=theme.FONT_SUB, fill=theme.MUTED if it.bright or sel else theme.DIM)
         if it.owned:
             c.create_text(x1 - 9 * k, y0 + 6 * k, text="✓", tags=g, anchor="ne", fill=theme.MUTED, font=theme.FONT_B)
@@ -211,6 +214,11 @@ class TileGrid(ttk.Frame):
             mx, my, s = x1 - 14 * k, y0 + 14 * k, 5 * k
             c.create_polygon(mx, my - s, mx + s, my, mx, my + s, mx - s, my, fill=theme.GOLD, outline="",
                              tags=g)
+        if it.star:
+            sx, sy, s = x1 - 14 * k, y1 - 15 * k, 7 * k
+            c.create_polygon(*[v for n in range(10) for v in (
+                sx + s * (0.42 if n % 2 else 1) * math.sin(n * math.pi / 5),
+                sy - s * (0.42 if n % 2 else 1) * math.cos(n * math.pi / 5))], fill=theme.RED_GLOW, outline="", tags=g)
 
     def _fit(self, text, font, room):
         """Text cut to `room` pixels with an ellipsis (cached + binary search)."""

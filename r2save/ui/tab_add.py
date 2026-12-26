@@ -182,7 +182,7 @@ class AddItemTab:
         if len(rows) > 1:
             return [(t("add_selected_n", len(new)), self.add_from_catalog, bool(new))] + self.level_menu(
                 e["ProfileId"] for e in rows) + [
-                    None,
+                    None] + self.wish_menu([e["ProfileId"] for e in rows]) + [
                     (t("menu_copy_names"), lambda: self.copy_text("\n".join(d.item_name(e) for e in rows)))]
         e = rows[0]
         note, path, name = e.get("Note") or "", e["ProfileId"], d.item_name(e)
@@ -192,7 +192,8 @@ class AddItemTab:
         if not new:
             out += self.level_menu([path])
             out.append((t("menu_mine"), lambda: self.show_in_inventory(path)))
-        return out + [None, (t("menu_where"), lambda: self.show_where(name, note), bool(note)),
+        return out + self.wish_menu([path]) + [
+                      None, (t("menu_where"), lambda: self.show_where(name, note), bool(note)),
                       (t("menu_collection"), lambda: self.show_in_collection(path), self.in_collection(path)),
                       (t("menu_copy_name"), lambda: self.copy_text(name)),
                       (t("menu_copy_path"), lambda: self.copy_text(path)), None,

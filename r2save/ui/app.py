@@ -532,7 +532,7 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
             "cat_hide": self.cat_hide.get(), "cat_type": self.cat_type.current(), "cat_qty": self.cat_qty.get(),
             "add_path": self.add_path.get(), "add_kind": self.add_kind.get(), "add_qty": self.add_qty.get(),
             "tp_unvisited": self.tp_unvisited.get(), "tp_links": self.tp_links.get(),
-            "an_missing": self.an_missing.get(),
+            "an_missing": self.an_missing.get(), "an_wish": self.an_wish.get(), "col_wish": self.col_wish.get(),
             "col_q": self.col_q.get(), "col_missing": self.col_missing.get(),
             "col_roll": self.col_roll.get(), "col_group": self.col_group.get(),
             "tr_q": self.tr_q.get() if hasattr(self, "tr_q") else "",
@@ -553,6 +553,8 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
         self.tp_unvisited.set(state["tp_unvisited"])
         self.tp_links.set(state["tp_links"])
         self.an_missing.set(state["an_missing"])
+        self.an_wish.set(state["an_wish"])
+        self.col_wish.set(state["col_wish"])
         self.cat_hide.set(state["cat_hide"])
         self.col_q.set(state["col_q"])
         self.col_missing.set(state["col_missing"])

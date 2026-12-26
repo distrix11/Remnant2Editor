@@ -6,6 +6,7 @@ Location: next to the editor when run from source; %APPDATA%\\Remnant2SaveEditor
 import json
 import os
 import sys
+import time
 
 DEFAULTS = {
     "language": "en",
@@ -86,6 +87,21 @@ def set(key, value):  # noqa: A001 - mirrors get()
     for target, content in ((PATH, data), (fb, dict(data, **{_HOME: os.path.abspath(PATH)}))):
         if target is not None and _write(target, content):
             return
+
+
+def data_file(name):
+    """Path of a file with the player's own data (builds, wish list). In %APPDATA% and not beside the editor, so a new
+    version unpacked elsewhere finds it too."""
+    base = os.environ.get("APPDATA")
+    return os.path.join(os.path.join(base, "Remnant2SaveEditor") if base else os.path.dirname(PATH), name)
+
+
+def put_aside(target):
+    """A damaged file is renamed, not overwritten by the next save."""
+    try:
+        os.replace(target, "%s.%s.bad" % (target, time.strftime("%Y%m%d-%H%M%S")))
+    except OSError:
+        pass
 
 
 def _write(target, data):
