@@ -410,6 +410,18 @@ class Character:
         p = self._comp_prop("Traits", "TraitPoints")
         return p.value if p is not None else None
 
+    TRAIT_POINTS_MAX = 85               # what the game itself gives out
+
+    def set_trait_points(self, n):
+        """How many trait points the character has, spent ones included. More than TRAIT_POINTS_MAX is accepted by
+        the game; fewer than spent is refused, because the game would take the traits apart."""
+        n, p = int(n), self._comp_prop("Traits", "TraitPoints")
+        if p is None:
+            raise ValueError("no trait points in this save")
+        if not self.trait_budget()[0] <= n <= 9999:
+            raise ValueError("trait points must be between the spent ones and 9999")
+        p.value = n
+
     # -- property builders (names go into this character's names table) --
     def make_int(self, name, value):
         sd = self.sd

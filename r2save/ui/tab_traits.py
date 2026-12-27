@@ -42,6 +42,9 @@ class TraitsTab:
         b.pack(side="left")
         ttk.Button(b, text=t("trait_add_btn"), style="Accent.TButton", command=self.show_add_trait).pack(side="left")
         ttk.Button(b, text=t("tr_respec_btn"), command=self.trait_respec).pack(side="left", padx=(6, 0))
+        points = ttk.Button(b, text=t("tr_points_btn"), command=self.trait_points)
+        points.pack(side="left", padx=(6, 0))
+        set_tooltip(points, t("tip_tr_points"))
         ttk.Label(f, style="Muted.TLabel", text=t("traits_note"), wraplength=theme.px(1000)).pack(anchor="w", pady=(8, 0))
         self.tr_t.on_activate(self.trait_level)
         self.tr_t.on_menu(lambda: [(t("trait_level_btn"), self.trait_level),
@@ -49,7 +52,7 @@ class TraitsTab:
                                    ("-1", lambda: self.trait_step(-1)),
                                    (t("max_level"), lambda: self.trait_step(None, target=10)), None,
                                    (t("trait_add_btn"), self.show_add_trait),
-                                   (t("tr_respec_btn"), self.trait_respec)])
+                                   (t("tr_respec_btn"), self.trait_respec), (t("tr_points_btn"), self.trait_points)])
         self._tr_switch_view(save=False)
 
     # --- the visual view ----------------------------------------------------------------------------------------
@@ -238,6 +241,24 @@ class TraitsTab:
             for tr in todo:
                 tr.set_level(0)
         self._edit(self.pd, t("tr_respec_done", pts), apply)
+
+    def trait_points(self):
+        """Ask how many trait points the character has: from the spent ones up to all traits at 10."""
+        if self.char is None:
+            return
+        old, game = self.char.trait_points, self.char.TRAIT_POINTS_MAX
+        if old is None:
+            return messagebox.showinfo(TITLE, t("tr_points_unknown"))
+        spent = self.char.trait_budget()[0]
+        own = sum(tr.kind in self.char.SPENDABLE_KINDS for tr in self._traits)
+        top = max(old, game, 10 * (own + len(self._missing_traits())))
+        text = t("tr_points_prompt", game) + ("\n" + t("tr_points_spent", spent) if spent else "")
+        v = _ask_int(self, t("tr_points_btn"), text, old, spent, top)
+        if v is None or v == old:
+            return
+        if v > game and v > old and not messagebox.askyesno(TITLE, t("tr_points_confirm", v, game), safe_default=True):
+            return
+        self._edit(self.pd, t("tr_points_done", old, v), lambda: self.char.set_trait_points(v))
 
     def trait_level(self, tr=None):
         """Ask for the level of a trait: `tr`, or the selected row."""

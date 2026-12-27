@@ -62,6 +62,15 @@ try:
 except ValueError:
     print("equipped item refused:", equipped.name)
 spent, avail = ch.trait_budget()
+ch.set_trait_points(max(spent, 120))
+assert ch.trait_budget() == (spent, max(spent, 120))
+for bad in (spent - 1, 10000):
+    try:
+        ch.set_trait_points(bad)
+        raise SystemExit("trait points %d were accepted" % bad)
+    except ValueError:
+        pass
+ch.set_trait_points(avail)
 print("trait budget", spent, "/", avail)
 
 # weapons: one of each shape the character does not own yet (melee, plain ranged, ranged with a built-in mod)
