@@ -166,6 +166,9 @@ in exclusive fullscreen Windows does not draw other windows above it.
 - The mouse works too whenever the game shows its cursor. Drag the window to move it.
 - The arrow keys and End go to the window only while it is open and the game is in front. If you play with the arrow
   keys, untick *Arrow keys* on the World analysis tab.
+- **Gamepad** (off by default, Xbox and PlayStation pads): tick *Gamepad* on the World analysis tab. Hold both sticks
+  down (L3 + R3) for half a second to show or hide the window. While L3 is held, the right stick picks a line and
+  changes the list, and a short press of R3 marks the item. The game sees these presses too.
 - The messages can be switched off in the **?** window (*Pop-up messages in the game*).
 - **How it works:** the editor only reads the save files after the game has written them, so news arrive a few seconds
   after the game saves. It is an ordinary Windows window: nothing is injected into the game and its memory is not
@@ -287,6 +290,7 @@ python -m venv .venv
 | Upgrading a mutator that is on a weapon | ✅ *Kill Switch* went from +0 to +5 |
 | Adding (unlocking) a trait | ✅ Leech was added, showed up in the trait menu and stayed after the game saved (archetype traits not tried) |
 | The window in the game (F8) | ✅ in borderless mode: it stays above the game, also after minimising it, does not take the focus, and the zone changes as soon as you walk into another one |
+| The window with a gamepad | ⚠ checked with simulated presses only, not in the game yet |
 | Messages in the game | ✅ the key hint at the start and the message about a zone; the ones about a new roll and a found item were checked on copies of real saves |
 | One-click update of the .exe | ✅ a test build updated itself to the current release |
 | Deleting items | ✅ a ring, a melee weapon with a mutator in it (*Steel Sword*) and a mod (*Hot Shot*) were deleted; the game loaded and saved normally, and the mutator could be put into another weapon (other item types not tried) |

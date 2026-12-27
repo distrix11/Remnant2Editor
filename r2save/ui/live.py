@@ -9,7 +9,8 @@ from .common import *  # noqa: F401,F403
 from .. import challenges as chl
 from .. import collection as coll
 from .. import settings, wishlist
-from ..hotkey import KEYS, FrontProgram, HotKeys
+from ..gamepad import PadKeys
+from ..hotkey import DOWN, END, KEYS, LEFT, RIGHT, UP, FrontProgram, HotKeys
 from ..loadout import restore_own_mods, without_own_mod
 from ..storage import GAME_EXES
 from . import news
@@ -17,6 +18,7 @@ from .mini import ARROWS, VIEWS, KeyHint, MiniWindow, NewsToast, build_rows, goa
 from ..doc import Doc, file_stamp
 
 TICK_MS = 1000
+PAD_KEYS = {"up": UP, "down": DOWN, "left": LEFT, "right": RIGHT, "mark": END}
 NEWS_AGE = 30                   # seconds a message waits for the game to come to the front
 TIP_AFTER = 4                   # seconds the game has to be in front before the hint comes
 
@@ -42,6 +44,7 @@ class LiveMixin:
         self._mini_state = {"view": "zone", "sel": {}}
         self._hot, self._hot_failed = HotKeys(), None
         self._arrows, self._arrows_on, self._game_front = HotKeys(), False, FrontProgram(GAME_EXES)
+        self._pad = PadKeys()
 
     def _live_tick(self):
         try:
@@ -261,6 +264,14 @@ class LiveMixin:
             if want != self._arrows_on:
                 self._arrows_on = want
                 self._arrows.start(ARROWS) if want else self._arrows.stop()
+            # the gamepad is looked at only when switched on, and only while the game is in front
+            if bool(settings.get("mini_pad") and self._game_state and self._game_front()) != self._pad.running:
+                self._pad.stop() if self._pad.running else self._pad.start()
+            for cmd in self._pad.take():
+                if cmd == "toggle":
+                    self.toggle_mini()
+                elif self._mini is not None:
+                    self._mini.key(PAD_KEYS[cmd])
             self._mini_turn = (self._mini_turn + 1) % 8
             if not self._mini_turn and self._game_front():
                 for w in (self._mini, self._tip if self._tip_shown() else None):
@@ -303,6 +314,7 @@ class LiveMixin:
     def _hot_stop(self):
         self._hot.stop()
         self._arrows.stop()
+        self._pad.stop()
 
     def _pick_mini_size(self, size):
         settings.set("mini_size", size)
@@ -342,6 +354,10 @@ class LiveMixin:
         hint = [t("mini_keys")] if settings.get("mini_arrows") is not False else []
         if key in KEYS and self._hot_failed is None:
             hint.append(t("mini_hide", key))
+        if settings.get("mini_pad"):
+            hint = [x for x in (" · ".join(hint), t("mini_pad_keys")) if x]
+        else:
+            hint = [" · ".join(hint)]
         foot = "+ " + ", ".join(self._live_gain[:3]) + (" …" if len(self._live_gain) > 3 else "") \
             if self._live_gain else ""
         w = self.ws.active_world() if self.ws is not None else None
@@ -349,7 +365,7 @@ class LiveMixin:
         at = self.pd.stamp if self.pd is not None else None
         when = t("mini_goal_when", time.strftime("%H:%M:%S", time.localtime(at[0] / 1e9))) if at else ""
         if w is None:
-            return t("mini_title"), t("mini_no_world"), dict({v: [] for v in VIEWS}, goal=goals), foot, " · ".join(hint), when
+            return t("mini_title"), t("mini_no_world"), dict({v: [] for v in VIEWS}, goal=goals), foot, "\n".join(hint), when
         zone, owned, wishes = self._zone_of(w), self._owned_paths(), wishlist.paths()
         rows = build_rows(analyze(w, owned), zone, wishes)
         rows["goal"] = goals
@@ -357,4 +373,4 @@ class LiveMixin:
         sub = self._world_name(w)
         if self._live_time:
             sub += " · " + t("an_updated", time.strftime("%H:%M:%S", time.localtime(self._live_time)))
-        return self._zl(zone.label) if zone is not None else t("mini_title"), sub, rows, foot, " · ".join(hint), when
+        return self._zl(zone.label) if zone is not None else t("mini_title"), sub, rows, foot, "\n".join(hint), when

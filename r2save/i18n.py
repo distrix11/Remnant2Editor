@@ -590,6 +590,7 @@ S = {
     "mini_press": ("★ Нажми %s прямо в игре: окно покажет, что ещё не собрано в этой зоне и как это получить",
                    "★ Press %s in the game: a window shows what is left to collect in this zone and how to get it"),
     "mini_tip": ("Что ещё не собрано в этой зоне", "See what is left in this zone"),
+    "mini_tip_pad": ("Нажми клавишу или зажми L3 + R3 на геймпаде", "Press the key, or hold L3 + R3 on the gamepad"),
     "mini_tip_sub": ("Нажми клавишу, чтобы показать или спрятать окно", "Press the key to show or hide the window"),
     "popups_box": ("Всплывающие сообщения в игре (клавиша, зона, новый ролл, находки, испытания)",
                    "Pop-up messages in the game (key, zone, new roll, finds, challenges)"),
@@ -642,6 +643,17 @@ S = {
     "mini_star_off": ("★ В списке «Хочу»", "★ On the wish list"),
     "mini_keys": ("↑↓ выбор · ←→ список · End — отметить", "↑↓ pick · ←→ list · End: mark"),
     "mini_arrows": ("Стрелки", "Arrow keys"),
+    "mini_pad": ("Геймпад", "Gamepad"),
+    "mini_pad_keys": ("Держи L3: правый стик — выбор и список, R3 — отметить, L3 + R3 — спрятать",
+                      "Hold L3: right stick to pick and change list, R3: mark, L3 + R3 to hide"),
+    "tip_mini_pad": ("Управление окном с геймпада Xbox или PlayStation, пока игра на переднем плане.\n\n"
+                     "Зажми оба стика (L3 + R3) на полсекунды: окно откроется или спрячется.\nПока зажат L3: правый стик "
+                     "вверх и вниз — выбор, влево и вправо — другой список, короткое нажатие R3 — отметить.\n\n"
+                     "Игра тоже видит эти нажатия, поэтому стой в безопасном месте.",
+                     "Control the window with an Xbox or PlayStation gamepad while the game is in front.\n\n"
+                     "Hold both sticks down (L3 + R3) for half a second to show or hide the window.\nWhile L3 is held: "
+                     "right stick up and down to pick, left and right for another list, a short press of R3 to mark.\n\n"
+                     "The game sees these presses too, so stand somewhere safe."),
     "tip_mini_arrows": ("Пока окно открыто поверх игры, оно управляется стрелками, а End добавляет предмет в «Хочу». "
                         "Игра в это время стрелок не видит. Выключи, если ходишь или играешь на стрелках.",
                         "While the window is open above the game, the arrow keys control it and End puts an item on the "

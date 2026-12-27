@@ -248,7 +248,8 @@ class KeyHint(Toast):
         c.tag_lower(cap)
         c.tag_lower(base)
         self._cap = (cap, label)
-        return self._texts(c, x1 + k(16), h, t("mini_tip"), t("mini_tip_sub"), theme.BRIGHT)
+        return self._texts(c, x1 + k(16), h, t("mini_tip"),
+                           t("mini_tip_pad" if settings.get("mini_pad") else "mini_tip_sub"), theme.BRIGHT)
 
     def _tap(self):
         """The drawn key goes down and comes up again."""

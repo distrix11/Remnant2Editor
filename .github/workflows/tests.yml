@@ -46,6 +46,7 @@ jobs:
           python tests/wishlist_test.py
           python tests/challenges_test.py
           python tests/shortcut_test.py
+          python tests/gamepad_test.py
           python tests/live_test.py
           python tests/theme_test.py
           python tests/build_test.py
