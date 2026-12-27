@@ -701,7 +701,7 @@ with this changelog as notes.
 
 - [**lib.remnant2.saves**](https://github.com/AndrewSav/lib.remnant2.saves) by Andrew Savinykh: the save format; `r2save/core.py` is a Python port (MIT).
 - [**lib.remnant2.analyzer**](https://github.com/AndrewSav/lib.remnant2.analyzer) by Andrew Savinykh: item and loot database (MIT).
-- [**RemnantOverseer**](https://github.com/Angelore/remnant-two-overseer) by Angelore: English / Russian names (MIT).
+- [**RemnantOverseer**](https://github.com/Angelore/remnant-two-overseer) by Angelore: item names in all languages but Hungarian, Polish, Turkish and Ukrainian (MIT).
 - [**Montserrat**](https://github.com/JulietaUla/Montserrat): UI font (SIL OFL 1.1).
 
 Details in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

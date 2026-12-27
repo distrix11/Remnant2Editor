@@ -34,8 +34,11 @@ def localized(key, fallback=None):
     """Name for a db Id / quest Id / location label in the current UI language."""
     if not key:
         return fallback
-    from .i18n import get_lang
+    from .i18n import get_lang, lang_file
     n = names()
+    v = lang_file(".names").get(key)
+    if v:
+        return v
     if get_lang() == "ru":
         v = n.get("ru", {}).get(key)
         if v:

@@ -7,7 +7,7 @@ awards made of them, and the items name the award they need. The awards an accou
 import struct
 
 from . import settings
-from .i18n import get_lang
+from .i18n import get_lang, lang_file
 from .itemdb import db, world_label
 
 CHALLENGE, ACHIEVEMENT = "challenge", "achievement"
@@ -226,15 +226,20 @@ def _rewards():
     return out
 
 
+def english_texts():
+    """The texts a translation needs, in a fixed order."""
+    return list(dict.fromkeys(v[1] for table in (AWARDS, OBJECTIVES) for v in table.values()))
+
+
 def build(char, prof):
     """Every known goal: unfinished ones first, the nearest to its end on top."""
     have, account, rewards = progress_of(char), account_awards(prof), _rewards()
-    ru = get_lang() == "ru"
+    ru, own = get_lang() == "ru", lang_file().get("goals", {})
     by_id = {e["Id"]: e for e in db().entries if e.get("Type") in (CHALLENGE, ACHIEVEMENT)}
     out, used = [], set()
 
     def add(key, kind, title, target, en, text_ru, entries, items, got=False):
-        out.append(Goal(key, kind, title, text_ru if ru else en, en,
+        out.append(Goal(key, kind, title, text_ru if ru else own.get(en, en), en,
                         [Step(e, have.get(e["Id"], 0), target) for e in entries], items, got))
     awards_of = {}                              # an achievement can be an award too
     for a in db().entries:

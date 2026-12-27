@@ -22,6 +22,24 @@ for key, val in i18n.S.items():
     ru, en = val
     if placeholders(ru) != placeholders(en):
         bad.append("%s: placeholders %s vs %s" % (key, placeholders(ru), placeholders(en)))
+from r2save import challenges  # noqa: E402
+goals = challenges.english_texts()
+for code in i18n.LANGS:
+    if code in ("en", "ru"):
+        continue
+    i18n.set_lang(code, persist=False)
+    f = i18n.lang_file()
+    ui = f.get("ui", {})
+    for key in set(i18n.S) ^ set(ui):
+        bad.append("%s: %s is %s" % (code, key, "missing" if key in i18n.S else "unknown"))
+    for key in set(i18n.S) & set(ui):
+        if not ui[key].strip() or PH.findall(ui[key]) != PH.findall(i18n.S[key][1]):
+            bad.append("%s: %s: placeholders %s vs %s" % (code, key, PH.findall(ui[key]), PH.findall(i18n.S[key][1])))
+        if ui[key].count("\n") != i18n.S[key][1].count("\n"):
+            bad.append("%s: %s: line breaks" % (code, key))
+    if sorted(f.get("goals", {})) != sorted(goals) or not all(f["goals"].values()):
+        bad.append("%s: challenge texts" % code)
+i18n.set_lang("en", persist=False)
 for version, langs in whatsnew.NOTES.items():
     for lang in ("ru", "en"):
         if not whatsnew.notes(version, lang):

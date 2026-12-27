@@ -304,4 +304,4 @@ def notes(version, lang):
     pair = NOTES.get(version)
     if not pair:
         return []
-    return pair[1] if lang == "en" else pair[0]
+    return pair[0] if lang == "ru" else pair[1]

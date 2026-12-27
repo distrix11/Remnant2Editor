@@ -1,8 +1,15 @@
-"""UI strings (Russian / English) and the persisted language setting."""
+"""UI strings and the persisted language setting. Russian and English are here, every other language is a file
+data/lang/<code>.json ({"ui": {key: text}, "goals": {English text: text}}); what it lacks is shown in English."""
+import json
+import os
 
-LANGS = ("en", "ru")
-LANG_NAMES = {"en": "English", "ru": "Русский"}
+LANG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "lang")
+LANG_NAMES = {"en": "English", "de": "Deutsch", "es": "Español", "fr": "Français", "it": "Italiano", "hu": "Magyar",
+              "pl": "Polski", "pt": "Português (Brasil)", "tr": "Türkçe", "ru": "Русский", "uk": "Українська",
+              "zh": "简体中文", "ja": "日本語", "ko": "한국어"}
+LANGS = tuple(c for c in LANG_NAMES if c in ("en", "ru") or os.path.exists(os.path.join(LANG_DIR, c + ".json")))
 _lang = "en"
+_files = {}
 
 
 S = {
@@ -1119,11 +1126,25 @@ S = {
 }
 
 
+def lang_file(kind=""):
+    """The texts of the current language ("" or ".names" for the item names), {} for English and Russian."""
+    if _lang in ("en", "ru"):
+        return {}
+    name = _lang + kind + ".json"
+    if name not in _files:
+        try:
+            with open(os.path.join(LANG_DIR, name), encoding="utf-8") as f:
+                _files[name] = json.load(f)
+        except (OSError, ValueError):
+            _files[name] = {}
+    return _files[name]
+
+
 def t(key, *args):
     pair = S.get(key)
     if pair is None:
         return key
-    s = pair[1] if _lang == "en" else pair[0]
+    s = pair[0] if _lang == "ru" else lang_file().get("ui", {}).get(key) or pair[1]
     return s % args if args else s
 
 
