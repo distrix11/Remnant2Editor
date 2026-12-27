@@ -525,11 +525,13 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
 
     def switch_lang(self, lang):
         if lang != i18n.get_lang():
-            self._rebuild(lambda: i18n.set_lang(lang))
+            self.apply_theme(lambda: i18n.set_lang(lang))  # the fonts depend on the language
 
-    def apply_theme(self):
-        """Redraw everything in the current theme (the winter switch in the ? window)."""
+    def apply_theme(self, before=None):
+        """Redraw everything in the current theme (the winter switch in the ? window, a new language)."""
         def restyle():
+            if before:
+                before()
             theme.apply(self)
             theme.dark_titlebar(self)
         self._rebuild(restyle)

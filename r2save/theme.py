@@ -12,6 +12,7 @@ from tkinter import ttk
 from tkinter import font as tkfont
 
 from . import shapes
+from . import i18n
 from .i18n import t
 
 # --- palette -----------------------------------------------------------------
@@ -85,23 +86,39 @@ def register_fonts():
         pass
 
 
-def _resolve_fonts(root):
+# Montserrat has no Chinese, Japanese or Korean letters: these languages use the fonts of Windows
+CJK_FONTS = {
+    "zh": (("Microsoft YaHei UI", None), ("Microsoft YaHei", None), ("Noto Sans CJK SC", None)),
+    "ja": (("Yu Gothic UI", "Yu Gothic UI Semibold"), ("Meiryo UI", None), ("MS UI Gothic", None),
+           ("Noto Sans CJK JP", None)),
+    "ko": (("Malgun Gothic", None), ("Noto Sans CJK KR", None)),
+}
+
+
+def _set_fonts(name, medium, semi, size):
     global FONT, FONT_M, FONT_B, FONT_H, FONT_SUB, FONT_INFO, FONT_TAB
+    FONT = (name, size)
+    FONT_M = (medium or name, size)
+    FONT_B = FONT_TAB = (semi, size) if semi else (name, size, "bold")
+    FONT_H = (name, 16, "bold")
+    FONT_SUB = (name, size - 1)
+    FONT_INFO = (name, size + 1)
+
+
+def _resolve_fonts(root):
     try:
         fam = set(tkfont.families(root))
     except Exception:
         fam = set()
+    for name, semi in CJK_FONTS.get(i18n.get_lang(), ()):
+        if name in fam:
+            _set_fonts(name, None, semi if semi in fam else None, 9)
+            return True
     if "Montserrat" not in fam:
+        _set_fonts("Segoe UI", None, "Segoe UI Semibold", 10)
         return False
-    semi = "Montserrat SemiBold" if "Montserrat SemiBold" in fam else None
-    med = "Montserrat Medium" if "Montserrat Medium" in fam else None
-    FONT = ("Montserrat", 9)
-    FONT_M = (med, 9) if med else ("Montserrat", 9)
-    FONT_B = (semi, 9) if semi else ("Montserrat", 9, "bold")
-    FONT_TAB = (semi, 9) if semi else ("Montserrat", 9, "bold")
-    FONT_H = ("Montserrat", 16, "bold")
-    FONT_SUB = ("Montserrat", 8)
-    FONT_INFO = ("Montserrat", 10)
+    _set_fonts("Montserrat", "Montserrat Medium" if "Montserrat Medium" in fam else None,
+               "Montserrat SemiBold" if "Montserrat SemiBold" in fam else None, 9)
     return True
 
 

@@ -180,7 +180,11 @@ in exclusive fullscreen Windows does not draw other windows above it.
 - Do not save in the editor while the game is running (it refuses to).
 
 Interface language: the language button in the top-right corner (**EN ▾**) opens the list of languages (English by
-default, the choice is remembered). The window also remembers its size, the open tab and the world picked on the
+default, the choice is remembered): English, Deutsch, Español, Français, Italiano, Magyar, Polski, Português (Brasil),
+Türkçe, Русский, Українська, 简体中文, 日本語 and 한국어. Item names stay English in Hungarian, Polish, Turkish and
+Ukrainian. Found a wrong word? Please open an issue: most translations have not been checked by native speakers yet.
+
+The window also remembers its size, the open tab and the world picked on the
 Teleport and World analysis tabs (`settings.json`).
 
 ## Build a standalone .exe

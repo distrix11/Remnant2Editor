@@ -351,7 +351,16 @@ try:
     assert app.dirty and len(app.log) == 1
     # Test language rebuild preserving state
     app.switch_lang("en")
+    # Chinese, Japanese and Korean need fonts of Windows; the other languages get the old font back
+    from r2save import theme
+    from tkinter import font as tkfont
+    latin, families = theme.FONT, set(tkfont.families(app))
+    for lang, choices in theme.CJK_FONTS.items():
+        app.switch_lang(lang)
+        if any(name in families for name, _ in choices):
+            assert theme.FONT[0] in [name for name, _ in choices], (lang, theme.FONT)
     app.switch_lang("ru")
+    assert theme.FONT == latin
     app.update_idletasks()
 
     def settle(ms=350):

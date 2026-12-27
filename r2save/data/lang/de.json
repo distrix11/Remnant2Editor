@@ -126,7 +126,7 @@
 "col_value": "Wert",
 "raw_note": "Direktes Ändern jedes Zahlen-, Ja/Nein- oder Textfelds. Geht auch mit save_0.sav.\nWas die Werte bedeuten, musst du selbst wissen.",
 "matches": "%d Treffer",
-"matches_cut": " (die ersten %d, bitte den Filter eingrenzen)",
+"matches_cut": " (die ersten %d)",
 "tab_tp": "Teleport",
 "world": "Welt:",
 "active_mark": " (aktiv)",

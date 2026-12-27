@@ -191,8 +191,8 @@ S = {
                  "Ты сам отвечаешь за смысл значений.",
                  "Direct editing of any numeric/boolean/string field. Works for save_0.sav too.\n"
                  "You are responsible for what the values mean."),
-    "matches": ("%d совпадений", "%d matches"),
-    "matches_cut": (" (показаны первые %d — уточни фильтр)", " (showing first %d — narrow the filter)"),
+    "matches": ("всего %d", "%d matches"),
+    "matches_cut": (", видно %d", " (first %d)"),
     # teleport
     "tab_tp": ("Телепорт", "Teleport"),
     "world": ("Мир:", "World:"),

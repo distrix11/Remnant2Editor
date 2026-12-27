@@ -1,9 +1,9 @@
 """Turns a translation into r2save/data/lang/<code>.json.
 
-    python tools/import_lang.py <code> <goals.txt> <texts.txt> [more texts.txt]
+    python tools/import_lang.py <code> <texts.txt> [more texts.txt]
 
-texts: one "key=text" per line with \\n for a line break; goals: the translated challenge texts, one per line, in the
-order of challenges.english_texts(). tests/i18n_test.py checks that nothing is missing."""
+One "key=text" per line with \\n for a line break, then the challenge texts as "@text" lines in the order of
+challenges.english_texts(). tests/i18n_test.py checks that nothing is missing."""
 import json
 import os
 import sys
@@ -19,10 +19,10 @@ def lines(path):
 
 
 def main():
-    code, goals, texts = sys.argv[1], sys.argv[2], sys.argv[3:]
-    ui = dict(x.split("=", 1) for p in texts for x in lines(p))
+    code, every = sys.argv[1], [x for p in sys.argv[2:] for x in lines(p)]
+    ui = dict(x.split("=", 1) for x in every if x[0] != "@")
     ui = {k: ui[k].replace("\\n", "\n").replace('\\"', '"') for k in i18n.S if k in ui}
-    english, own = challenges.english_texts(), lines(goals)
+    english, own = challenges.english_texts(), [x[1:] for x in every if x[0] == "@"]
     if len(english) != len(own):
         raise SystemExit("goals: %d lines, %d expected" % (len(own), len(english)))
     with open(os.path.join(i18n.LANG_DIR, code + ".json"), "w", encoding="utf-8", newline="\n") as f:
