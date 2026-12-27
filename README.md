@@ -33,7 +33,8 @@ Pure Python · no dependencies · dark Remnant-style GUI + CLI · English / Ру
 | **Open world stones** | Activate a world stone (or all stones of a world) so it appears in the in-game travel menu without walking there |
 | **Blood Moon** | Make the game roll a Blood Moon on the next zone load, then reset the chance afterwards |
 | **World analysis** | Bosses, dungeons, events and item pickups of the current roll, their loot and what you already own; filters for the current zone, unfinished places and your wish list; jump straight to the zone, copy the missing items. **Follows the game while it runs**: updated whenever the game saves |
-| **In the game** | Press **F8** (or another key) and a small window above the game lists what is left in the current zone, in the whole world and on your wish list, with **how to get each item**; control it with the arrow keys or the mouse, choose its size. **Short messages** tell you what is left in a zone you enter, whether a new roll has anything from your wish list, and what you have found. See [In the game](#in-the-game) |
+| **In the game** | Press **F8** (or another key) and a small window above the game lists what is left in the current zone, in the whole world and on your wish list, with **how to get each item**, plus your **goals** (challenges); control it with the arrow keys, the mouse or a gamepad, choose its size. **Short messages** tell you what is left in a zone you enter, whether a new roll has anything from your wish list, what you have found and how far a pinned goal is. See [In the game](#in-the-game) |
+| **Challenges** | 98 challenges and achievements with your progress, their steps and what they unlock; pin the ones you are working on and follow them in the game |
 | **Wish list** | Mark the items you want with a star in the Collection, in the catalog, in World analysis or right in the game |
 | **Collection** | Everything collectable (784 items: weapons, mods, mutators, rings, amulets, relics, fragments, armor, traits, engrams) against what you own: overall percentage, progress per type or world, tiles or a list; where to get each item and whether the current roll has it; add it or teleport to its zone |
 | **All fields** | Raw editor for any number / bool / string in `profile.sav` and `save_N.sav` |
@@ -81,10 +82,12 @@ Pure Python · no dependencies · dark Remnant-style GUI + CLI · English / Ру
 <td align="center">Inventory: all items</td>
 </tr>
 <tr>
-<td colspan="2" align="center"><img src="docs/screenshots/winter.png" alt="Winter theme" width="50%"></td>
+<td><img src="docs/screenshots/challenges.png" alt="Challenges"></td>
+<td><img src="docs/screenshots/winter.png" alt="Winter theme"></td>
 </tr>
 <tr>
-<td colspan="2" align="center">Winter theme (December to February)</td>
+<td align="center">Challenges</td>
+<td align="center">Winter theme (December to February)</td>
 </tr>
 </table>
 
@@ -160,8 +163,8 @@ in exclusive fullscreen Windows does not draw other windows above it.
 |---|---|
 | **F8** | shows and hides the window. Another key, or none, can be picked on the World analysis tab |
 | **↑ ↓** | pick an item; *How to get it* is shown below the list |
-| **← →** | switch between *Zone*, *Whole world* and *Wish list* |
-| **End** | puts the item on the wish list or takes it off |
+| **← →** | switch between *Zone*, *Whole world*, *Wish list* and *Goals* |
+| **End** | puts the item on the wish list or takes it off; pins a goal |
 
 - The mouse works too whenever the game shows its cursor. Drag the window to move it.
 - The arrow keys and End go to the window only while it is open and the game is in front. If you play with the arrow
@@ -172,7 +175,8 @@ in exclusive fullscreen Windows does not draw other windows above it.
 - The messages can be switched off in the **?** window (*Pop-up messages in the game*).
 - **How it works:** the editor only reads the save files after the game has written them, so news arrive a few seconds
   after the game saves. It is an ordinary Windows window: nothing is injected into the game and its memory is not
-  touched. The keys are registered with Windows (`RegisterHotKey`), there is no keyboard hook.
+  touched. The keys are registered with Windows (`RegisterHotKey`), there is no keyboard hook. The gamepad
+  is only read, only when switched on and while the game is in front.
 - Do not save in the editor while the game is running (it refuses to).
 
 Interface language: the language button in the top-right corner (**EN ▾**) opens the list of languages (English by
@@ -290,8 +294,8 @@ python -m venv .venv
 | Upgrading a mutator that is on a weapon | ✅ *Kill Switch* went from +0 to +5 |
 | Adding (unlocking) a trait | ✅ Leech was added, showed up in the trait menu and stayed after the game saved (archetype traits not tried) |
 | The window in the game (F8) | ✅ in borderless mode: it stays above the game, also after minimising it, does not take the focus, and the zone changes as soon as you walk into another one |
-| The window with a gamepad | ✅ with a DualSense by cable: L3 + R3 opens the window and the right stick changes what it shows (Xbox pads, DualShock 4 and Bluetooth not tried) |
-| Messages in the game | ✅ the key hint at the start and the message about a zone; the ones about a new roll and a found item were checked on copies of real saves |
+| The window with a gamepad | ✅ with a DualSense by cable: opening, picking, changing lists and marking (Xbox pads, DualShock 4 and Bluetooth not tried) |
+| Messages in the game | ✅ the key hint at the start, the message about a zone and the progress of a pinned goal; the ones about a new roll and a found item were checked on copies of real saves |
 | One-click update of the .exe | ✅ a test build updated itself to the current release |
 | Deleting items | ✅ a ring, a melee weapon with a mutator in it (*Steel Sword*) and a mod (*Hot Shot*) were deleted; the game loaded and saved normally, and the mutator could be put into another weapon (other item types not tried) |
 
@@ -424,6 +428,18 @@ on Windows, zips it, builds the script package (`tools/make_script_package.py`, 
 with this changelog as notes.
 
 ## Changelog
+
+**1.12.0**
+- **Challenges tab:** 98 challenges and achievements with progress, steps and rewards, read from the character and the
+  account. Pinned ones come first.
+- **Goals in the window above the game** (F8): the unfinished challenges with their progress. A pinned goal gets a
+  message when it moves on. The game writes this progress only when it saves, so the list says how old it is.
+- **Gamepad control** of that window (off by default): hold L3 + R3 to show or hide it; with L3 held, the right stick
+  picks and changes lists, a short press of R3 marks. Xbox pads are read through XInput, DualSense and DualShock 4
+  straight from the device, read-only and only while the game is in front.
+- **Weapons and mods can be deleted** unless they are worn. A mod or mutator in a deleted weapon goes back to the
+  inventory; a deleted mod or mutator is taken out of its weapon first, and the question says so.
+- **Desktop shortcut** from the **?** window. Ctrl+0 opens the tenth tab.
 
 **1.11.1**
 - **Fixed:** *Genesis*, *Monorail* and *Redeemer* added by the editor (1.7.0 to 1.11.0) came without their built-in mod:

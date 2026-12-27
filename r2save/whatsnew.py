@@ -5,6 +5,28 @@ lists of lines.
 """
 
 NOTES = {
+    "1.12.0": (
+        [
+            "Новая вкладка «Испытания»: 98 испытаний и достижений, сколько уже сделано и какую награду они открывают.",
+            "Список «Цели» в окне поверх игры (F8). Закрепи цель звёздочкой, и сообщение в игре покажет, насколько ты к "
+            "ней продвинулся. Прогресс обновляется, когда игра сохраняется, например при переходе в другую зону.",
+            "Окном в игре можно управлять с геймпада Xbox или PlayStation. Включи галочку «Геймпад» на вкладке «Анализ "
+            "мира» и зажми в игре L3 + R3 на полсекунды.",
+            "Оружие и моды теперь можно удалять, если они не надеты. То, что стояло в удалённом оружии, вернётся в "
+            "инвентарь.",
+            "Ярлык на рабочий стол: кнопка в окне «?».",
+        ],
+        [
+            "New Challenges tab: 98 challenges and achievements, how far you are and what they unlock.",
+            "A Goals list in the window above the game (F8). Pin a goal with a star and a message in the game shows your "
+            "progress. It updates when the game saves, for example when you enter another zone.",
+            "The window in the game works with an Xbox or PlayStation gamepad. Tick \"Gamepad\" on the World analysis "
+            "tab, then hold L3 + R3 for half a second in the game.",
+            "Weapons and mods can now be deleted if they are not equipped. What was in a deleted weapon goes back to your "
+            "inventory.",
+            "Desktop shortcut: a button in the ? window.",
+        ],
+    ),
     "1.11.1": (
         [
             "Исправлено: Генезис, Monorail и Redeemer, добавленные редактором, были без встроенного мода, и слот в игре "
