@@ -510,13 +510,13 @@ class Character:
         items.items.append(entry)
         return Item(self, entry)
 
-    # Item kinds the editor lets you delete: plain equipment and stackables. Weapons, mods, relics,
-    # fragments, archetype items, currencies and quest items carry links the game expects, so they stay.
-    DELETABLE_TYPES = ("ring", "amulet", "armor", "mutator", "consumable", "concoction", "material")
+    # Item kinds the editor lets you delete: plain equipment, weapons, mods and stackables. Relics, fragments,
+    # archetype items, currencies and quest items carry links the game expects, so they stay.
+    DELETABLE_TYPES = ("weapon", "mod", "mutator", "ring", "amulet", "armor", "consumable", "concoction", "material")
 
     def delete_blockers(self, item):
         """Reasons the item must not be deleted, as (code, detail) pairs; empty list = safe to delete.
-        Codes: type, equipped, attached, mods, radial."""
+        Codes: type, equipped, radial."""
         from .itemdb import db
         out = []
         low = (item.path or "").lower()
@@ -527,35 +527,27 @@ class Character:
         slot = item.entry.get("EquipmentSlotIndex")
         if slot is not None and slot.value != -1:
             out.append(("equipped", slot.value))
-        att = item._iprop("EquippedModItemID")
-        if att is not None and att.value != -1:
-            host = next((it for it in self.items() if it.id == att.value), None)
-            out.append(("attached", host.name if host else "#%d" % att.value))
-        for other in self.items():
-            o = other.instance
-            if other.entry is item.entry or o is None or o.props is None or o.props.get("Mods") is None:
-                continue
-            if any(p.name.name == "ModItemID" and p.value == item.id for _, p, _b, _s in walk(o, sd=self.sd)):
-                out.append(("attached", other.name))
-        if item._iprop("Mods") is not None and any(
-                p.name.name == "ModItemID" and p.value != -1 for _, p, _b, _s in walk(item.instance, sd=self.sd)):
-            out.append(("mods", ""))
         rs = self.components.get("RadialShortcuts")
         if rs is not None and rs.props is not None:
             for _, p, _b, _s in _walk_bag(rs.props, "", self.sd):
                 if p.name.name == "ItemBP" and getattr(p.value, "path", None) == item.path:
                     out.append(("radial", ""))
                     break
-        # de-duplicate (a mod can be reported from both sides of the link)
-        seen, res = set(), []
-        for r in out:
-            if r not in seen:
-                seen.add(r)
-                res.append(r)
-        return res
+        return out
+
+    def delete_links(self, item):
+        """(the weapon it is attached to or None, [mods and mutators in it]): remove_item() takes them apart, so the
+        rest stays in the inventory."""
+        from .loadout import Loadout
+        lo = Loadout(self)
+        item = lo.by_id.get(item.id)
+        if item is None:
+            return None, []
+        hosts = [h for h in lo.items if any(i is not None and i.id == item.id for i in lo.attached(h))]
+        return (hosts[0] if hosts else lo.host_of(item)), [i for i in lo.attached(item) if i is not None]
 
     def remove_item(self, item, force=False):
-        """Remove one inventory entry. Raises ValueError when delete_blockers() objects (unless force).
+        """Remove one inventory entry, taking out of it what is attached. Raises ValueError when delete_blockers() objects (unless force).
         The entry's InstanceData object stays in the object table unreferenced: removing it would
         renumber every object reference in the save, and the game drops unreferenced objects on its
         next save anyway."""
@@ -564,6 +556,13 @@ class Character:
             if why:
                 raise ValueError("cannot delete %s: %s" % (item.name, ", ".join(c for c, _ in why)))
         items = self._inv["Items"].value.items
+        if any(e is item.entry for e in items):
+            host, inside = self.delete_links(item)
+            if host is not None or inside:
+                from .loadout import Loadout
+                lo = Loadout(self)
+                for part in inside + ([lo.by_id[item.id]] if host is not None else []):
+                    lo._detach(part)
         for i, e in enumerate(items):
             if e is item.entry:
                 del items[i]

@@ -96,6 +96,37 @@ end = state(c2)
 diff = [(k, start[n][k], end[n].get(k)) for n in (0, 1) for k in start[n] if start[n][k] != end[n].get(k)]
 assert all(c2._p(k) == names[k] for k in names), "archetype paths"
 assert not diff and end == start, "not the same after putting everything back: %s" % diff
+def kinds(ch, *types):
+    return [i for i in ch.items() if (entry_of(i) or {}).get("Type") in types]
+
+
+# deleting weapons, mods and mutators, whatever is attached to what
+ch3 = Profile(SaveFile.load(sys.argv[1])).active_character()
+taken = 0
+for _ in range(60):
+    free = [i for i in kinds(ch3, "weapon", "mod", "mutator") if not ch3.delete_blockers(i)]
+    if not free:
+        break
+    it = rnd.choice(free)
+    host, inside = ch3.delete_links(it)
+    ids = {i.id for i in ch3.items()}
+    ch3.remove_item(it)
+    taken += bool(host or inside)
+    lo3 = Loadout(ch3)
+    assert {i.id for i in ch3.items()} == ids - {it.id} and problems(ch3) == [], (it.name, problems(ch3))
+    assert all(lo3.host_of(lo3.by_id[p.id]) is None for p in inside), "what was in it is free again"
+    assert host is None or it.id not in [p.id for p in lo3.attached(lo3.by_id[host.id])]
+for it in kinds(ch3, "weapon"):
+    if it.entry["EquipmentSlotIndex"].value != -1:
+        try:
+            ch3.remove_item(it)
+            raise SystemExit("a worn weapon was deleted")
+        except ValueError:
+            pass
+buf = ch3.profile.sf.to_buffer()
+assert SaveFile.from_buffer(buf).to_buffer() == buf
+print("deleted weapons and mods, taken apart:", taken)
+
 from r2save.build import Build, Part, capture, parse  # noqa: E402
 from r2save.loadout import wear  # noqa: E402
 want = capture(c2)

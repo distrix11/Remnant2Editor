@@ -25,7 +25,7 @@ Pure Python · no dependencies · dark Remnant-style GUI + CLI · English / Ру
 | **Character** | Archetype level with a 0–10 slider (the editor sets the XP each level needs; exact XP still possible), "max level" for one archetype or all of them, overview of power level, trait rank and trait points |
 | **Loadout** | The character with every slot around it, laid out like the game's character screen. Click a slot to pick an owned item that fits: weapons, mods, mutators, armor, rings, amulet, relic, fragments, **archetypes and skills**. **Copy build code** turns the gear and traits into a short code to share; **Paste a code…** shows someone's build, what you are missing, and wears it in one click. **My builds…** keeps builds under your own names |
 | **Resources** | Scrap, Lumenite, Relic Dust, irons, Blood Moon Essence, DLC alloys… Creates missing resources; **Set all** gives every resource one quantity at once |
-| **Inventory** | Searchable list with categories; stack quantity and upgrade level of weapons, mutators and relic fragments — capped at the game's maximum (**+10 for special / boss weapons**, +20 for standard weapons, 10 for mutators, 31 = Mythic for relic fragments), shown as `+7 / 10`; **Upgrade to max…** for the selected items or the whole list at once; **delete** rings, amulets, armor, mutators, consumables and materials (refuses anything equipped, attached to a weapon or bound to the radial menu) |
+| **Inventory** | Searchable list with categories; stack quantity and upgrade level of weapons, mutators and relic fragments — capped at the game's maximum (**+10 for special / boss weapons**, +20 for standard weapons, 10 for mutators, 31 = Mythic for relic fragments), shown as `+7 / 10`; **Upgrade to max…** for the selected items or the whole list at once; **delete** weapons, mods, mutators, rings, amulets, armor, consumables and materials (refuses anything equipped or bound to the radial menu; what is in a deleted weapon goes back to the inventory) |
 | **Quest items** | List the quest items each world keeps in `save_N.sav` (keys, coins…); duplicate Crimson King Coins; add the **Override Pin** (N'Erud) to a world that lacks it |
 | **Traits** | Every trait as a card with an icon and ten dots (or as a list): change levels with − and +, **Reset all** gives the points back. Shows the free points of your archetype and keeps to the game's limits and your budget. **Add trait** unlocks traits you don't have yet (e.g. the co-op trait Leech), with where to get them in game |
 | **Add item** (Inventory → *All items*) | Catalog of ~880 weapons, mods, relic fragments, rings, amulets, armor, relics, engrams, mutators, consumables and materials by name, with "where to get it in game" |
@@ -289,7 +289,7 @@ python -m venv .venv
 | The window in the game (F8) | ✅ in borderless mode: it stays above the game, also after minimising it, does not take the focus, and the zone changes as soon as you walk into another one |
 | Messages in the game | ✅ the key hint at the start and the message about a zone; the ones about a new roll and a found item were checked on copies of real saves |
 | One-click update of the .exe | ✅ a test build updated itself to the current release |
-| Deleting items | ✅ a ring was deleted and the game loaded normally (other item types not tried) |
+| Deleting items | ✅ a ring was deleted and the game loaded normally (weapons, mods and other item types were only checked on save copies) |
 
 ### Known risks
 
@@ -301,7 +301,8 @@ python -m venv .venv
   weapons are recognised by the game's `Special` folder, their boss material or a short list checked against the
   Fextralife weapon list; the raw *All fields* editor is not limited.
 - **Traits:** exceeding available points may make the game reset the allocation (the editor warns you).
-- **Deleting items** removes the inventory entry; its small data object stays in the file unreferenced (removing it
+- **Deleting items** works for weapons, mods, mutators, rings, amulets, armor, consumables and materials that are not
+  worn. A mod or mutator in a deleted weapon goes back to the inventory. Deleting removes the inventory entry; its small data object stays in the file unreferenced (removing it
   would renumber every reference in the save) until the game rewrites the save. Undo works until you save; after
   that, re-add the item from the catalog or restore a backup.
 - **Teleport to an undiscovered world stone** may give a black screen on load: one tested case did, another didn't.

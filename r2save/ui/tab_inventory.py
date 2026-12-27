@@ -376,6 +376,16 @@ class InventoryTab:
             return self.delete_item(items[0])
         self.delete_items(items)
 
+    def _delete_notes(self, items):
+        """What else changes when these items are deleted: attached things are taken apart."""
+        gone, back, out_of = {i.id for i in items}, [], []
+        for it in items:
+            host, inside = self.char.delete_links(it)
+            back += [p.name for p in inside if p.id not in gone]
+            if host is not None and host.id not in gone:
+                out_of.append(t("del_out_of", it.name, host.name))
+        return ([t("del_back", ", ".join(back))] if back else []) + (["\n".join(out_of[:6])] if out_of else [])
+
     def delete_items(self, items):
         """Delete several inventory items in one undoable change, skipping any blocked items."""
         if not items or self.char is None:
@@ -388,12 +398,13 @@ class InventoryTab:
                 ok.append(it)
         if not ok:
             return messagebox.showerror(TITLE, t("del_many_none", len(blocked)))
-        lines = ["• " + it.name for it in ok[:15]]
+        lines = ["• " + it.name + (" +%d" % it.level if it.level else "") for it in ok[:15]]
         if len(ok) > 15:
             lines.append(t("max_more", len(ok) - 15))
         msg = t("del_many_confirm", len(ok)) + "\n\n" + "\n".join(lines)
         if blocked:
             msg += "\n\n" + t("del_many_skipped", len(blocked))
+        msg = "\n\n".join([msg] + self._delete_notes(ok))
         if not messagebox.askyesno(TITLE, msg, safe_default=True):
             return
 
@@ -434,12 +445,15 @@ class InventoryTab:
             return
         why = self.char.delete_blockers(it)
         if why:
-            lines = [t("del_why_" + code, detail) if code in ("type", "equipped", "attached") else t("del_why_" + code)
+            lines = [t("del_why_" + code, detail) if code in ("type", "equipped") else t("del_why_" + code)
                      for code, detail in why]
             return messagebox.showerror(TITLE, t("del_blocked", it.name) + "\n\n" +
                                         "\n".join("• " + x for x in lines))
         qty = it.quantity
         label = "%s ×%d" % (it.name, qty) if it.has_quantity_field and qty else it.name
-        if not messagebox.askyesno(TITLE, t("del_confirm", label), safe_default=True):
+        if it.level:
+            label += " +%d" % it.level
+        msg = "\n\n".join([t("del_confirm", label)] + self._delete_notes([it]))
+        if not messagebox.askyesno(TITLE, msg, safe_default=True):
             return
         self._edit(self.pd, t("del_change", label), lambda: self.char.remove_item(it))

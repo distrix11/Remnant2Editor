@@ -126,6 +126,11 @@ class Loadout:
                 out.append(i)
         return sorted(out, key=lambda i: db().item_name(entry_of(i)).lower())
 
+    def attached(self, host):
+        """The mods, mutators or fragments in a host (None for one that is not in the inventory). Not a built-in mod."""
+        ids = [_int(b["ModItemID"].value, -1) for b in self._mods(host) if b.get("ModItemID")]
+        return [self.by_id.get(i) for i in ids if i != -1]
+
     def host_of(self, item):
         """The item a mod, mutator or fragment is attached to, or None."""
         p = item._iprop("EquippedModItemID")

@@ -392,8 +392,8 @@ S = {
                     "undoes all of it"),
     "tip_level": ("Уровень улучшения оружия, мутатора или фрагмента (до игрового максимума)",
                   "Upgrade level of a weapon, mutator or fragment (up to the game's maximum)"),
-    "tip_del": ("Удалить предмет (Delete). Надетое, вставленное и назначенное в радиальное меню не удаляется.",
-                "Delete the item (Delete). Equipped, attached or radial-bound items are refused."),
+    "tip_del": ("Удалить предмет (Delete). Надетое и назначенное в радиальное меню не удаляется.",
+                "Delete the item (Delete). Equipped and radial-bound items are refused."),
     "tip_qi": ("Ключи, монеты и другие предметы, которые хранятся в сейве мира",
                "Keys, coins and other items stored in the world save"),
     "tip_trait_level": ("Уровень выбранного трейта (0–10)", "Level of the selected trait (0–10)"),
@@ -778,21 +778,20 @@ S = {
     "remove_selected": ("Удалить из инвентаря…", "Remove from inventory…"),
     "not_owned": ("«%s» нет в инвентаре, удалять нечего.", "You do not have \u201c%s\u201d, nothing to remove."),
     "del_btn": ("Удалить…", "Delete…"),
-    "del_confirm": ("Удалить «%s» из инвентаря?\n\nОтменить можно через «Отменить» до сохранения, а кольца, амулеты, "
-                    "броню, мутаторы, расходники и материалы — вернуть через вкладку «Добавить».",
-                    "Remove “%s” from the inventory?\n\nUntil you save, Undo brings it back; rings, amulets, armor, "
-                    "mutators, consumables and materials can also be re-added from the Add tab."),
+    "del_confirm": ("Удалить «%s» из инвентаря?\n\nДо сохранения это можно вернуть кнопкой «Отменить», а потом добавить "
+                    "предмет заново в «Инвентаре» (уже без уровня улучшения).",
+                    "Remove “%s” from the inventory?\n\nUntil you save, Undo brings it back. Later you can add the item "
+                    "again on the Inventory tab, without its upgrade level."),
+    "del_back": ("Вернётся в инвентарь: %s", "Goes back to the inventory: %s"),
+    "del_out_of": ("«%s» сейчас стоит в «%s», слот станет пустым.", "“%s” is in “%s” now, the slot becomes empty."),
     "del_change": ("Удалён: %s", "Deleted: %s"),
     "del_blocked": ("«%s» нельзя удалить:", "“%s” can't be deleted:"),
-    "del_why_type": ("этот вид предметов (%s) редактор не удаляет — оружие, моды, реликвии, фрагменты, предметы "
-                     "архетипов, валюты и квестовые предметы связаны с другими данными",
-                     "the editor doesn't delete this kind of item (%s) — weapons, mods, relics, fragments, archetype "
-                     "items, currencies and quest items are linked to other data"),
-    "del_why_equipped": ("он надет (слот %s) — сначала снимите его в игре",
-                         "it is equipped (slot %s) — unequip it in the game first"),
-    "del_why_attached": ("он вставлен в «%s» — сначала выньте его в игре",
-                         "it is attached to “%s” — detach it in the game first"),
-    "del_why_mods": ("в нём стоят моды/мутаторы", "it has mods or mutators attached"),
+    "del_why_type": ("этот вид предметов (%s) редактор не удаляет: реликвии, фрагменты, предметы архетипов, валюты и "
+                     "квестовые предметы связаны с другими данными",
+                     "the editor doesn't delete this kind of item (%s): relics, fragments, archetype items, currencies "
+                     "and quest items are linked to other data"),
+    "del_why_equipped": ("он надет (слот %s). Сначала надень другой на вкладке Loadout",
+                         "it is equipped (slot %s). Put on another one on the Loadout tab first"),
     "del_why_radial": ("он назначен в радиальном меню расходников — уберите его оттуда в игре",
                        "it is bound in the consumables radial menu — unbind it in the game first"),
     # quest items (world inventory)
