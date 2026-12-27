@@ -273,7 +273,7 @@ class MiniWindow(AboveGame):
         self._closed, self._app, self._from = closed, app, None
         self._state = state                     # {"view", "sel": {view: key}}: kept while the window is hidden
         self._title, self._sub, self._rows, self._foot, self._hint = "", "", {v: [] for v in VIEWS}, "", ""
-        self._top, self._hot = 0, []
+        self._top, self._hot, self._when = 0, [], ""
         self.c = tk.Canvas(self, bg=theme.BG, highlightthickness=0, bd=0, width=px(self.WIDTH), height=10)
         self.c.pack(padx=1, pady=1)
         self.c.bind("<Button-1>", self._press)
@@ -293,8 +293,10 @@ class MiniWindow(AboveGame):
 
     # --- contents ------------------------------------------------------------------------------------------------
 
-    def show(self, title, sub, rows, foot, hint):
+    def show(self, title, sub, rows, foot, hint, when=""):
+        """when: how old the progress in the Goals list is, as it only changes when the game saves."""
         self._title, self._sub, self._rows, self._foot, self._hint = title, sub, rows, foot, hint
+        self._when = when
         self._draw()
 
     @property
@@ -375,6 +377,8 @@ class MiniWindow(AboveGame):
                           fill=theme.RED_GLOW if on else theme.BORDER)
             self._hot.append((x, y - k(4), x + step, box[3] + k(6), lambda v=v: self.set_view(v)))
         y = box[3] + k(9)
+        if self.view == "goal" and self._when:
+            y = text(pad, y, self._when, theme.GOLD, width=w - 2 * pad)[3] + k(7)
 
         rows, sel = self._rows[self.view], self._index()
         n = min(lines, len(rows))

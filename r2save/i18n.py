@@ -481,6 +481,8 @@ S = {
                       "about its progress."),
     "mini_v_goal": ("Цели", "Goals"),
     "mini_none_goal": ("Все испытания выполнены", "All challenges are completed"),
+    "mini_goal_when": ("Прогресс на %s. Обновится, когда игра сохранится: перейди в другую зону или выйди в меню.",
+                       "Progress as of %s. It updates when the game saves: enter another zone or quit to the menu."),
     "mini_goal": ("Подробности", "Details"),
     "mini_goal_left": ("Осталось: %s", "Left: %s"),
     "mini_goal_gives": ("Открывает: %s", "Unlocks: %s"),

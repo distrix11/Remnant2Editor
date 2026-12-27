@@ -337,7 +337,7 @@ class LiveMixin:
         self._mini.show(*self._mini_data())
 
     def _mini_data(self):
-        """(title, line below, {view: rows}, what is new, keys) for the small window."""
+        """(title, line below, {view: rows}, what is new, keys, age of the progress) for the small window."""
         key = settings.get("mini_key")
         hint = [t("mini_keys")] if settings.get("mini_arrows") is not False else []
         if key in KEYS and self._hot_failed is None:
@@ -346,8 +346,10 @@ class LiveMixin:
             if self._live_gain else ""
         w = self.ws.active_world() if self.ws is not None else None
         goals = goal_rows(self._goals(), chl.followed())
+        at = self.pd.stamp if self.pd is not None else None
+        when = t("mini_goal_when", time.strftime("%H:%M:%S", time.localtime(at[0] / 1e9))) if at else ""
         if w is None:
-            return t("mini_title"), t("mini_no_world"), dict({v: [] for v in VIEWS}, goal=goals), foot, " · ".join(hint)
+            return t("mini_title"), t("mini_no_world"), dict({v: [] for v in VIEWS}, goal=goals), foot, " · ".join(hint), when
         zone, owned, wishes = self._zone_of(w), self._owned_paths(), wishlist.paths()
         rows = build_rows(analyze(w, owned), zone, wishes)
         rows["goal"] = goals
@@ -355,4 +357,4 @@ class LiveMixin:
         sub = self._world_name(w)
         if self._live_time:
             sub += " · " + t("an_updated", time.strftime("%H:%M:%S", time.localtime(self._live_time)))
-        return self._zl(zone.label) if zone is not None else t("mini_title"), sub, rows, foot, " · ".join(hint)
+        return self._zl(zone.label) if zone is not None else t("mini_title"), sub, rows, foot, " · ".join(hint), when
