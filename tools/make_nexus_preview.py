@@ -4,7 +4,8 @@ Needs Pillow:  pip install pillow   ->   python tools/make_nexus_preview.py [out
 Writes (default folder: dist/, not committed):
   nexus_header.png   1300x372  mod page header
   nexus_preview.png  1920x1080 main image / thumbnail (16:9)
-and docs/header.png (the same header, for the GitHub README). No version number on the images.
+docs/header.png (the same header, for the GitHub README) and docs/nexus/*.png (section banners of the mod page, which
+loads them from GitHub). No version number on the images.
 """
 import math
 import os
@@ -162,6 +163,27 @@ def preview(out):
     save(img, (W, H), out)
 
 
+BANNERS = {"game": "SEE WHAT YOU ARE MISSING", "loadout": "LOADOUT AND BUILDS", "collection": "COLLECTION AND CHALLENGES",
+           "edit": "EVERYTHING YOU CAN EDIT", "safe": "SAFE TO USE", "new": "WHAT'S NEW", "install": "INSTALLATION",
+           "faq": "QUESTIONS AND HELP", "credits": "CREDITS"}
+
+
+def banner(text, out):
+    """1000x80: a heading of the mod page, the text centred between two lines."""
+    W, H = 1000, 80
+    w, h = W * SS, H * SS
+    img, d = background(w, h, w // 2, h // 2, 300 * SS)
+    f = font("Bold", 29)
+    tw, cy = spaced_width(d, text, f, 4), h // 2 + 2 * SS
+    x = (w - tw) / 2
+    box = d.textbbox((0, 0), text, font=f)
+    spaced(d, x, cy - (box[1] + box[3]) / 2, text, f, TEXT, 4)
+    for a, b, tip in ((50 * SS, x - 34 * SS, 1), (x + tw + 34 * SS, w - 50 * SS, 0)):
+        d.rectangle([a, cy - SS, b, cy + SS], fill=RED)
+        d.polygon(diamond(b if tip else a, cy, 7 * SS, 0), fill=RED_GLOW)
+    save(img, (W, H), out)
+
+
 def save(img, size, out):
     img = img.resize(size, Image.LANCZOS)
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
@@ -174,6 +196,8 @@ def main():
     header(os.path.join(folder, "nexus_header.png"))
     header(os.path.join(ROOT, "docs", "header.png"))
     preview(os.path.join(folder, "nexus_preview.png"))
+    for name, text in BANNERS.items():
+        banner(text, os.path.join(ROOT, "docs", "nexus", name + ".png"))
 
 
 if __name__ == "__main__":
