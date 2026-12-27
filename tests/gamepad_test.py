@@ -5,6 +5,7 @@ import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from r2save.gamepad import Moves, PadKeys, Pads  # noqa: E402
+from r2save.hidpad import decode, sony_id  # noqa: E402
 
 
 def play(*parts):
@@ -42,6 +43,28 @@ class Fake:
         down = time.monotonic() - self.at > .1
         return [(down, False, 0, 0), (down, down, 0, 0)]
 
+    def close(self):
+        pass
+
+
+def report(size, first, **at):
+    r = bytearray(size)
+    r[0] = first
+    for k, v in at.items():
+        r[int(k[1:])] = v
+    return bytes(r)
+
+
+assert sony_id(r"\\?\hid#vid_054c&pid_0ce6&mi_03#a&2df380b2&0&0000#{x}") == 0x0CE6
+assert sony_id("hid#{00001124-0000-1000-8000-00805f9b34fb}_vid&0002054c_pid&09cc#x") == 0x09CC
+assert sony_id("hid#vid_045e&pid_028e&ig_00#x") is None and sony_id("hid#vid_054c&pid_0268#x") is None
+for pid, r in ((0x0CE6, report(64, 1, _1=9, _3=255, _4=0, _9=0xC0)), (0x0CE6, report(78, 1, _3=255, _4=0, _6=0xC0)),
+               (0x0CE6, report(78, 0x31, _4=255, _5=0, _10=0xC0)), (0x09CC, report(64, 1, _3=255, _4=0, _6=0xC0)),
+               (0x09CC, report(547, 0x11, _5=255, _6=0, _8=0xC0))):
+    assert decode(pid, r) == (True, True, 1.0, -1.0), (hex(pid), len(r), decode(pid, r))
+assert decode(0x0CE6, report(64, 1, _3=128, _4=127, _9=0x40))[:2] == (True, False)
+assert decode(0x0CE6, report(64, 5)) is None and decode(0x0CE6, b"\x01") is None
+
 
 if sys.platform == "win32":
     k = PadKeys(Fake)
@@ -53,6 +76,8 @@ if sys.platform == "win32":
     assert got == ["toggle"], got
     k.stop()
     assert not k.running and k.take() == []
-    for l3, r3, x, y in Pads().read():          # whatever is connected here, or nothing
+    pads = Pads()
+    for l3, r3, x, y in pads.read():            # whatever is connected here, or nothing
         assert isinstance(l3, bool) and abs(x) <= 1.01 and abs(y) <= 1.01
+    pads.close()
 print("gamepad OK")

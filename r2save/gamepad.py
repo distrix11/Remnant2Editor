@@ -1,15 +1,16 @@
-"""Reading a gamepad while the game is in front (Windows): Xbox pads through XInput, PlayStation pads through the
-joystick functions of Windows. It only looks: nothing is sent to the pad or the game, and the game sees every press too.
+"""Reading a gamepad while the game is in front (Windows): Xbox pads through XInput, PlayStation pads straight
+from the device (hidpad.py). It only looks: nothing is sent to the pad or the game, and the game sees every press too.
 That is why each command starts with holding the left stick down (L3), which does no harm in the game."""
 import sys
 import threading
 import time
 
+from . import hidpad
+
 HOLD = 0.5                      # seconds L3 + R3 have to be held to open or close the window
 FIRST, NEXT = 0.35, 0.12        # holding the stick up or down scrolls
 ON, OFF = 0.6, 0.4              # how far the stick has to be tilted, and to come back
 SCAN = 3                        # seconds between looking for a new pad
-SONY = 0x054C
 
 
 class Moves:
@@ -56,46 +57,36 @@ class Moves:
 
 
 class Pads:
-    """read() -> [(L3, R3, right stick x, y)] of the connected pads."""
+    """read() -> [(L3, R3, right stick x, y)] of the connected pads. close() when done."""
 
     def __init__(self):
         import ctypes
         from ctypes import wintypes as w
         self._c = ctypes
 
-        class Pos(ctypes.Structure):
-            _fields_ = [(n, w.DWORD) for n in ("size", "flags", "x", "y", "z", "r", "u", "v", "buttons", "number",
-                                               "pov", "res1", "res2")]
-
         class XState(ctypes.Structure):
             _fields_ = [("packet", w.DWORD), ("buttons", w.WORD), ("lt", ctypes.c_ubyte), ("rt", ctypes.c_ubyte),
                         ("lx", ctypes.c_short), ("ly", ctypes.c_short), ("rx", ctypes.c_short), ("ry", ctypes.c_short)]
-        self._Pos, self._XState = Pos, XState
-        self._mm, self._xi = ctypes.WinDLL("winmm"), None
+        self._XState, self._xi = XState, None
         for name in ("xinput1_4", "xinput9_1_0"):
             try:
                 self._xi = ctypes.WinDLL(name)
                 break
             except OSError:
                 pass
-        self._joy, self._x, self._next = [], [], 0
+        self._sony, self._x, self._next = [], [], 0
 
     def _scan(self):
-        c = self._c
         if self._xi is not None:
             s = self._XState()
-            self._x = [i for i in range(4) if self._xi.XInputGetState(i, c.byref(s)) == 0]
-        if not self._joy:
-            caps = (c.c_ushort * 364)()                         # JOYCAPSW: the first two words are maker and product
-            for i in range(self._mm.joyGetNumDevs()):
-                if self._mm.joyGetDevCapsW(i, caps, c.sizeof(caps)) == 0 and caps[0] == SONY and self._sony(i):
-                    self._joy.append(i)
-
-    def _sony(self, i):
-        s = self._Pos(self._c.sizeof(self._Pos), 0xFF)
-        if self._mm.joyGetPosEx(i, self._c.byref(s)) != 0:
-            return None
-        return bool(s.buttons & 0x400), bool(s.buttons & 0x800), s.z / 32767.5 - 1, s.r / 32767.5 - 1
+            self._x = [i for i in range(4) if self._xi.XInputGetState(i, self._c.byref(s)) == 0]
+        have = {p.path for p in self._sony}
+        for path, pid in hidpad.find():
+            if path not in have:
+                try:
+                    self._sony.append(hidpad.HidPad(path, pid))
+                except OSError:                                 # another program keeps it to itself
+                    pass
 
     def _xbox(self, i):
         s = self._XState()
@@ -104,25 +95,41 @@ class Pads:
         return bool(s.buttons & 0x40), bool(s.buttons & 0x80), s.rx / 32768, -s.ry / 32768
 
     def read(self):
-        now = time.monotonic()
-        if now >= self._next:
+        if time.monotonic() >= self._next:
             self._scan()
             self._next = time.monotonic() + SCAN
         out = []
-        for ids, get in ((self._joy, self._sony), (self._x, self._xbox)):
-            for i in list(ids):
-                got = get(i)
-                if got is None:
-                    ids.remove(i)                               # unplugged
-                else:
-                    out.append(got)
+        for p in list(self._sony):
+            got = p.read()
+            if got is None:                                     # unplugged
+                p.close()
+                self._sony.remove(p)
+            else:
+                out.append(got)
+        for i in list(self._x):
+            got = self._xbox(i)
+            if got is None:
+                self._x.remove(i)
+            else:
+                out.append(got)
         return out
+
+    def close(self):
+        for p in self._sony:
+            p.close()
+        self._sony = []
 
 
 def connected():
     """Is there a pad we can read right now?"""
     try:
-        return sys.platform == "win32" and bool(Pads().read())
+        if sys.platform != "win32":
+            return False
+        pads = Pads()
+        try:
+            return bool(pads.read())
+        finally:
+            pads.close()
     except (OSError, AttributeError):
         return False
 
@@ -145,6 +152,7 @@ class PadKeys:
         self._thread.start()
 
     def _run(self, stop):
+        pads = None
         try:
             pads, moves = self._pads(), Moves()
             while not stop.wait(0.016):
@@ -158,6 +166,9 @@ class PadKeys:
                         self._got += got
         except (OSError, AttributeError):                       # no such function in this Windows
             pass
+        finally:
+            if pads is not None:
+                pads.close()
 
     def stop(self):
         if self.running:
