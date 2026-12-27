@@ -5,6 +5,27 @@ lists of lines.
 """
 
 NOTES = {
+    "1.13.0": (
+        [
+            "14 языков интерфейса. Новые: немецкий, испанский, французский, итальянский, португальский (Бразилия), "
+            "украинский, польский, венгерский, турецкий, китайский, японский и корейский. Язык меняется кнопкой справа "
+            "вверху.",
+            "Носители языков переводы пока не проверяли. Заметишь ошибку, напиши на странице мода или на GitHub.",
+            "Кнопка «Очки трейтов…» на вкладке «Трейты»: сколько очков есть у персонажа. Можно и больше 85, которые даёт "
+            "игра, но долго это не проверялось.",
+            "Предупреждение на вкладке «Телепорт» больше не обрезается в маленьком окне.",
+        ],
+        [
+            "14 interface languages. New: German, Spanish, French, Italian, Portuguese (Brazil), Ukrainian, Polish, "
+            "Hungarian, Turkish, Chinese, Japanese and Korean. Change the language with the button in the top right "
+            "corner.",
+            "The translations have not been checked by native speakers yet. If you spot a mistake, please tell us on the "
+            "mod page or on GitHub.",
+            "\"Trait points…\" button on the Traits tab: how many points the character has. It can be more than the 85 the "
+            "game gives, but this has not been tested over a long time.",
+            "The warning on the Teleport tab is no longer cut off in a small window.",
+        ],
+    ),
     "1.12.0": (
         [
             "Новая вкладка «Испытания»: 98 испытаний и достижений, сколько уже сделано и какую награду они открывают.",

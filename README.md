@@ -4,7 +4,7 @@
 
 **Analyze and edit Remnant 2 saves: resources, items, archetypes, teleport, Blood Moon, world loot.**
 
-Pure Python · no dependencies · dark Remnant-style GUI + CLI · English / Русский
+Pure Python · no dependencies · dark Remnant-style GUI + CLI · 14 languages
 
 **Download:** [GitHub Releases](https://github.com/distrix11/Remnant2Editor/releases/latest) · [Nexus Mods](https://www.nexusmods.com/remnant2/mods/254)
 
@@ -401,7 +401,7 @@ r2save/ui/dialogs.py     changes, backups, about, what's new   r2save/ui/common.
 r2save/ui/anim.py        startup splash, tab transitions (can be switched off)
 r2save/ui/tp_map.py      schematic zone map of the Teleport tab   r2save/ui/trait_board.py   the trait cards
 r2save/theme.py          theme, fonts, icons, dialogs   r2save/gui.py         compatibility entry point
-r2save/i18n.py           RU / EN strings      r2save/settings.py  settings.json (language, window, backups to keep)
+r2save/i18n.py           interface strings    r2save/settings.py  settings.json (language, window, backups to keep)
 r2save/whatsnew.py       "What's new" notes shown once after an update (add an entry for every release)
 r2save/cli.py            command line         r2save/__init__.py  version
 r2save/data/             db.json, names.json (+ their licenses)
@@ -433,6 +433,16 @@ on Windows, zips it, builds the script package (`tools/make_script_package.py`, 
 with this changelog as notes.
 
 ## Changelog
+
+**1.13.0**
+- **14 interface languages.** New: German, Spanish, French, Italian, Portuguese (Brazil), Ukrainian, Polish, Hungarian,
+  Turkish, Simplified Chinese, Japanese and Korean. Item names are translated where RemnantOverseer has them (not in
+  Hungarian, Polish, Turkish and Ukrainian). "How to get it" hints, some achievements and What's New stay English.
+  Corrections from native speakers are welcome.
+- Chinese, Japanese and Korean use the fonts of Windows.
+- **Trait points…** on the Traits tab sets how many trait points the character has, also above the game's 85. The game
+  accepted 100 points in our test; longer play is untested.
+- Fixed: the warning on the Teleport tab was cut off in a small window.
 
 **1.12.0**
 - **Challenges tab:** 98 challenges and achievements with progress, steps and rewards, read from the character and the
