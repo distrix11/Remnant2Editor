@@ -289,7 +289,7 @@ python -m venv .venv
 | The window in the game (F8) | ✅ in borderless mode: it stays above the game, also after minimising it, does not take the focus, and the zone changes as soon as you walk into another one |
 | Messages in the game | ✅ the key hint at the start and the message about a zone; the ones about a new roll and a found item were checked on copies of real saves |
 | One-click update of the .exe | ✅ a test build updated itself to the current release |
-| Deleting items | ✅ a ring was deleted and the game loaded normally (weapons, mods and other item types were only checked on save copies) |
+| Deleting items | ✅ a ring, a melee weapon with a mutator in it (*Steel Sword*) and a mod (*Hot Shot*) were deleted; the game loaded and saved normally, and the mutator could be put into another weapon (other item types not tried) |
 
 ### Known risks
 
