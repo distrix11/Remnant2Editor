@@ -646,6 +646,11 @@ S = {
     "mini_pad": ("Геймпад", "Gamepad"),
     "mini_pad_keys": ("Держи L3: правый стик — выбор и список, R3 — отметить, L3 + R3 — спрятать",
                       "Hold L3: right stick to pick and change list, R3: mark, L3 + R3 to hide"),
+    "mini_pad_found": ("Геймпад найден. В игре зажми L3 + R3 на полсекунды.",
+                       "Gamepad found. In the game, hold L3 + R3 for half a second."),
+    "mini_pad_none": ("Геймпад включён, но сейчас не найден: подключи его (Xbox или PlayStation).",
+                      "Gamepad control is on, but none is found now: connect one (Xbox or PlayStation)."),
+    "mini_pad_off": ("Управление с геймпада выключено.", "Gamepad control is off."),
     "tip_mini_pad": ("Управление окном с геймпада Xbox или PlayStation, пока игра на переднем плане.\n\n"
                      "Зажми оба стика (L3 + R3) на полсекунды: окно откроется или спрячется.\nПока зажат L3: правый стик "
                      "вверх и вниз — выбор, влево и вправо — другой список, короткое нажатие R3 — отметить.\n\n"

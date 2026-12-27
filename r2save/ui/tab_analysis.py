@@ -1,6 +1,6 @@
 """World analysis tab."""
 from .common import *  # noqa: F401,F403
-from .. import wishlist
+from .. import gamepad, wishlist
 from ..hotkey import KEYS
 from .mini import SIZES
 from .common import _ask_int, _fmt_local, _INT_TYPES, _ask_int as ask_int  # noqa: F401
@@ -80,6 +80,8 @@ class AnalysisTab:
         def on_pad():
             settings.set("mini_pad", bool(pad.get()))
             self._mini_fill()
+            self.set_status(t(("mini_pad_found" if gamepad.connected() else "mini_pad_none") if pad.get()
+                              else "mini_pad_off"), dirty=self.dirty)
         pad_cb = ttk.Checkbutton(b, text=t("mini_pad"), variable=pad, command=on_pad)
         pad_cb.pack(side="left", padx=(8, 0))
         set_tooltip(pad_cb, t("tip_mini_pad"))

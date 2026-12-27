@@ -119,6 +119,14 @@ class Pads:
         return out
 
 
+def connected():
+    """Is there a pad we can read right now?"""
+    try:
+        return sys.platform == "win32" and bool(Pads().read())
+    except (OSError, AttributeError):
+        return False
+
+
 class PadKeys:
     """start(), stop(), take() -> the commands since the last call."""
 
