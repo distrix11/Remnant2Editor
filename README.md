@@ -295,6 +295,7 @@ python -m venv .venv
 | Changing archetypes and skills | ✅ *Hunter* → *Challenger* (level 8): the game accepted it and added the right perks itself. Archetypes at **level 0** have to be started in the game first |
 | Wearing a build from a code | ✅ the earlier gear was put back by its code |
 | Wearing a build from *My builds* | ✅ weapons, armor, rings, the amulet and all trait levels came back as saved |
+| The prism of a build | ⏳ checked on copies of a real save, not in the game yet |
 | Trait levels | ✅ changed on the cards and in the list; *Reset all* gave all 85 points back; the limits matched for Gunslinger and Medic (the free points of the other archetypes come from the wiki) |
 | More than 85 trait points | ✅ 100 points were set and spent; they stayed after saving, restarting and changing an archetype (not tried over a longer time or in co-op) |
 | Upgrading a mutator that is on a weapon | ✅ *Kill Switch* went from +0 to +5 |

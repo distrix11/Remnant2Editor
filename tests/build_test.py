@@ -83,4 +83,17 @@ got = {r.part.id: r.state for r in compare(b, Ch)}
 assert got == {"Weapon_AssaultRifle": "lower", "Mod_Firestorm": "ok", "MetaGem_PressurePoint": "missing",
                "Ring_StoneOfExpanse": "missing", "Relic_Consumable_ResonatingHeart": "missing",
                "RelicFragment_CriticalDamage": "missing", "Trait_Vigor": "ok"}, got
+
+# the prism travels in a key of its own, which editors before 1.14 skip
+FIVE = [("ArmorFlat", 10), ("MovementSpeedEvadeSpeed", 10), ("HealthPercent", 10), ("CastSpeed", 10), ("ModDamage", 10)]
+withp = Build(b.items, b.traits, b.name, FIVE + [("Outlaw", 1)])
+again = parse(withp.code())
+assert again == withp and again.rolls[-1] == ("Outlaw", 1) and again != b and "p" not in b._data() and parse(code).rolls == []
+assert len(withp.code()) < 560, len(withp.code())
+for bad in (5, {}, [["ArmorFlat"]], [["ArmorFlat", -1]], [["ArmorFlat", 1.5]], [["ArmorFlat", True]], [["../x", 1]],
+            [[5, 1]], [["ArmorFlat", 10 ** 9]], [["ArmorFlat", 1]] * 41):
+    refused(forge(dict(good, p=bad)))
+rolls = [r for r in compare(parse(forge(dict(good, i=[[10, "Relic_Consumable_ResonatingHeart", -1]],
+                                              p=[["ArmorFlat", 5], ["FromAMod", 3]]))), None) if r.roll]
+assert [(r.part.id, r.state, r.entry) for r in rolls] == [("ArmorFlat", "ok", None), ("FromAMod", "unknown", None)]
 print("build OK")

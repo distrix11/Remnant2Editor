@@ -9,11 +9,13 @@ import json
 import re
 import zlib
 
+from . import prism
 from .itemdb import db
 
 PREFIX = "R2BUILD"
 VERSION = 1
 MAX_CODE, MAX_JSON, MAX_NAME = 6000, 40000, 60
+MAX_ROLLS, MAX_ROLL = 40, 100000000                     # other tools write more than the game: read, never worn
 # "+" and "-" as the last two base64 characters: "/" and "_" get eaten by links and Discord formatting
 _CODE = re.compile(r"R2BUILD(\d{1,3}):\s*([A-Za-z0-9+\-][A-Za-z0-9+\-\s]{7,%d})\.\s*([0-9a-f]{8})" % (MAX_CODE * 2 - 1))
 _ID = re.compile(r"^[A-Za-z0-9_\-]{1,80}$")
@@ -50,10 +52,11 @@ class Part:
 
 
 class Build:
-    def __init__(self, items=None, traits=None, name=""):
+    def __init__(self, items=None, traits=None, name="", rolls=()):
         self.items = dict(items or {})      # slot number -> Part
         self.traits = list(traits or [])    # Part, highest level first
         self.name = clean_name(name)
+        self.rolls = [tuple(r) for r in rolls]      # bonuses of the prism in the relic: (id, level); [] = not in it
 
     def __eq__(self, other):
         return isinstance(other, Build) and self._data() == other._data()
@@ -63,8 +66,11 @@ class Build:
     def _data(self):
         def pack(p):
             return [p.id, -1 if p.level is None else p.level] + ([[pack(x) for x in p.parts]] if p.parts else [])
-        return {"n": self.name, "i": [[s] + pack(self.items[s]) for s, _ in SLOTS if s in self.items],
-                "t": [[p.id, p.level or 0] for p in self.traits]}
+        out = {"n": self.name, "i": [[s] + pack(self.items[s]) for s, _ in SLOTS if s in self.items],
+               "t": [[p.id, p.level or 0] for p in self.traits]}
+        if self.rolls:                              # editors before 1.14 skip this key and read the rest
+            out["p"] = [list(r) for r in self.rolls]
+        return out
 
     def code(self):
         raw = json.dumps(self._data(), separators=(",", ":"), ensure_ascii=False).encode("utf-8")
@@ -80,6 +86,21 @@ def clean_name(name):
 
 def _type(id_):
     return (db().by_id_ci(id_) or {}).get("Type")
+
+
+def worn_prism(char):
+    """The prism in the relic the character wears, or None."""
+    its = char.items()
+    relic = next((i.id for i in its if i.entry["EquipmentSlotIndex"].value == 10), None)
+    for i in its:
+        host = i._iprop("EquippedModItemID") if relic is not None and prism.is_prism(i) else None
+        if host is not None and host.value == relic:
+            return prism.Prism(i)
+    return None
+
+
+def _good_rolls(rolls):
+    return len(rolls) <= MAX_ROLLS and all(_ID.match(i) and 0 <= level <= MAX_ROLL for i, level in rolls)
 
 
 def capture(char, name=""):
@@ -118,7 +139,9 @@ def capture(char, name=""):
         if tr.level and tr.kind in char.SPENDABLE_KINDS and e is not None and e["Type"] == "trait":
             traits.append(Part(e["Id"], tr.level))
     traits.sort(key=lambda p: (-p.level, p.id))
-    return Build(items, traits, name)
+    pr = worn_prism(char)
+    rolls = pr.bonuses if pr is not None else []
+    return Build(items, traits, name, rolls if _good_rolls(rolls) else [])
 
 
 def find_code(text):
@@ -186,7 +209,14 @@ def _unpack(data):
         traits.append(Part(p.id, number(p.level, 1, 10)))
     if len({p.id for p in traits}) != len(traits) or not (items or traits):
         raise ValueError
-    return Build(items, traits, data.get("n", ""))
+    rolls = data.get("p", [])
+    if type(rolls) is not list or len(rolls) > MAX_ROLLS:
+        raise ValueError
+    for r in rolls:
+        if type(r) is not list or len(r) != 2 or type(r[0]) is not str or not _ID.match(r[0]):
+            raise ValueError
+        number(r[1], 0, MAX_ROLL)
+    return Build(items, traits, data.get("n", ""), rolls)
 
 
 OK, LOWER, MISSING, UNKNOWN = "ok", "lower", "missing", "unknown"
@@ -194,9 +224,10 @@ OK, LOWER, MISSING, UNKNOWN = "ok", "lower", "missing", "unknown"
 
 class Row:
     """One line of a comparison: the wanted item and what the character has of it."""
-    __slots__ = ("slot", "sub", "part", "entry", "have", "state")
+    __slots__ = ("slot", "sub", "part", "entry", "have", "state", "roll")
 
-    def __init__(self, slot, sub, part, have, state):
+    def __init__(self, slot, sub, part, have, state, roll=False):
+        self.roll = roll                                      # a bonus of the prism, not an item
         self.slot, self.sub, self.part = slot, sub, part      # slot: key from SLOTS or "trait"; sub: attached to it
         self.entry, self.have, self.state = part.entry, have, state
 
@@ -229,4 +260,11 @@ def compare(build, char):
         if p is not None:
             out.append(row(key, False, p))
             out += [row(key, True, x) for x in p.parts]
+        if slot == 10 and build.rolls:
+            pr = worn_prism(char) if char is not None else None
+            now = dict(pr.bonuses) if pr is not None else {}
+            for i, level in build.rolls:
+                state = (UNKNOWN if prism.kind_of(i) is None else OK if char is None or now.get(i, -1) >= level else
+                         LOWER if i in now else MISSING)
+                out.append(Row(key, True, Part(i, level), now.get(i), state, True))
     return out + [row("trait", False, p) for p in build.traits]

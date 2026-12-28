@@ -156,4 +156,25 @@ for _ in range(12):                                           # mix the gear up,
 odd = Build({12: Part("Ring_FromTheFuture"), 13: Part(want.items[12].id), 14: Part(want.items[12].id)})
 n, left = wear(odd, c2)                                        # unknown ring, and one ring asked for twice
 assert [(p.id, w) for p, w in left] == [("Ring_FromTheFuture", "missing")] and problems(c2) == []
+
+# the prism of a build: only on demand, whole or not at all, and the save stays sound
+from r2save.build import worn_prism  # noqa: E402
+from r2save.loadout import set_prism  # noqa: E402
+FIVE = [("ArmorFlat", 10), ("MovementSpeedEvadeSpeed", 10), ("HealthPercent", 10), ("CastSpeed", 10), ("ModDamage", 10)]
+pr = worn_prism(c2)
+if pr is not None:
+    was, xp = pr.bonuses, pr.xp
+    assert capture(c2).rolls == was
+    full = parse(Build(want.items, want.traits, "", FIVE + [("Outlaw", 1)]).code())
+    wear(full, c2)
+    assert worn_prism(c2).bonuses == was, "wearing a build alone leaves the prism alone"
+    assert set_prism(full, c2) == (1, []) and set_prism(full, c2) == (0, []) and problems(c2) == []
+    assert worn_prism(c2).bonuses == full.rolls and worn_prism(c2).xp == xp
+    for rolls in (FIVE[:4] + [("ModDamage", 1000)], FIVE + [("SwapSpeed", 1)], [("Outlaw", 1)], [("FromAMod", 1)],
+                  [("ArmorFlat", 0)], [("ArmorFlat", 5)] * 2):
+        n, left = set_prism(Build(want.items, [], "", rolls), c2)
+        assert n == 0 and [w for _p, w in left] == ["prism"] and worn_prism(c2).bonuses == full.rolls, rolls
+    assert set_prism(Build(want.items), c2) == (0, [])
+    buf = again.sf.to_buffer()
+    assert SaveFile.from_buffer(buf).to_buffer() == buf
 print("loadout OK")

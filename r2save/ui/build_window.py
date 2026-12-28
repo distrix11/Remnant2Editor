@@ -1,7 +1,7 @@
 """Sharing builds by code: copying is one click, "Paste a build" shows the code, what is in it, and wears it.
 "My builds" keeps builds under names of their own."""
 from .common import *  # noqa: F401,F403
-from .. import build, loadout, mybuilds
+from .. import build, loadout, mybuilds, prism
 
 
 class BuildMixin:
@@ -53,7 +53,7 @@ class BuildMixin:
             """Items the editor can add: skills come with the archetype's level, not from the catalog."""
             out = {}
             for r in now["rows"]:
-                if r.state == build.MISSING and r.entry["Type"] in ADD_RULES and not r.entry.get("Disabled"):
+                if r.state == build.MISSING and not r.roll and r.entry["Type"] in ADD_RULES and not r.entry.get("Disabled"):
                     out[r.entry["Id"]] = r.entry
             return list(out.values())
 
@@ -73,15 +73,18 @@ class BuildMixin:
             add_box.state(["!disabled" if n else "disabled"])
             if not n:
                 add_var.set(False)
+            prism_var.set(False)                                # a stranger's prism goes on only when asked for
+            prism_box.state(["disabled"])
             keep_btn.state(["disabled" if bad else "!disabled"])
             if bad:
                 note.config(text=t("build_" + bad) if text else t("build_waiting"),
                             style="Warn.TLabel" if text else "Muted.TLabel")
                 return wear_btn.state(["disabled"])
             arch = self._build_archs(b)
-            have = sum(r.state in (build.OK, build.LOWER) for r in now["rows"])
+            have, total = self._build_owned(now["rows"])
+            prism_box.state(["!disabled" if b.rolls else "disabled"])
             same = self._is_worn(b)
-            note.config(style="Muted.TLabel", text=now["from"] + t("build_good", b.name or arch, have, len(now["rows"]))
+            note.config(style="Muted.TLabel", text=now["from"] + t("build_good", b.name or arch, have, total)
                         + (" " + t("build_wear_same") if same else ""))
             wear_btn.state(["!disabled" if b.items and not same else "disabled"])
 
@@ -118,7 +121,8 @@ class BuildMixin:
             return None
 
         def wear():
-            n = self._wear_build(now["build"], win, missing() if add_var.get() else [])
+            n = self._wear_build(now["build"], win, missing() if add_var.get() else [],
+                                 rolls=prism_var.get())
             if n:
                 win.destroy()
             elif n == 0:
@@ -132,8 +136,13 @@ class BuildMixin:
         paste_btn.config(command=paste)
         wear_btn = ttk.Button(bar, text=t("build_wear"), style="Accent.TButton", command=wear)
         wear_btn.pack(side="left")
-        add_box = ttk.Checkbutton(bar, text="", variable=add_var)
-        add_box.pack(side="left", padx=(12, 0))
+        opts = ttk.Frame(win.body)
+        opts.pack(side="bottom", fill="x", pady=(10, 0))
+        add_box = ttk.Checkbutton(opts, text="", variable=add_var)
+        add_box.pack(side="left")
+        prism_var = tk.BooleanVar(value=False)
+        prism_box = ttk.Checkbutton(opts, text=t("build_prism"), variable=prism_var)
+        prism_box.pack(side="left", padx=(18, 0))
         ttk.Button(bar, text=t("close"), command=win.destroy).pack(side="right")
         keep_btn = ttk.Button(bar, text=t("mb_keep"), command=lambda: self._keep_build(now["build"], win))
         keep_btn.pack(side="right", padx=(0, 8))
@@ -148,27 +157,34 @@ class BuildMixin:
         except build.BuildError:
             read()
         field.focus_set()
-        self._build_win, self._build_field = win, field
+        self._build_win, self._build_field, self._build_prism, self._build_do = win, field, prism_var, wear
         return win
 
-    def _wear_build(self, b, win, extra=(), traits=False):
-        """Put a build on as one change; `extra`: items to add first, `traits`: spend the points as in the build too.
-        Says what was left out. Returns the number of changes, None if nothing could be edited."""
+    def _wear_build(self, b, win, extra=(), traits=False, rolls=False):
+        """Put a build on as one change; `extra`: items to add first, `traits`: spend the points as in the build too,
+        `rolls`: give the prism its bonuses too. Says what was left out. Returns the number of changes, None if nothing could be edited."""
         def change():
             for e in extra:
                 inst, has_qty = ADD_RULES[e["Type"]]
                 self.char.add_item(e["ProfileId"], 1 if has_qty else None, inst)
             n, left = loadout.wear(b, self.char)
             m, less = loadout.spread_traits(b, self.char) if traits else (0, [])    # after the archetypes: the limits
-            return n + m, left + less                                               # of the traits depend on them
+            k, odd = loadout.set_prism(b, self.char) if rolls else (0, [])          # of the traits depend on them
+            if k:                                               # its bonuses are in: which prism it is does not matter
+                left = [x for x in left if (x[0].entry or {}).get("Type") != "prism"]
+            return n + m + k, left + less + odd, k
         res = self._edit(self.pd, t("build_worn"), change)
         if res is None:
             return None
-        n, left = res
+        n, left, k = res
         if not n and not extra:
             self.undo_last()                                    # nothing changed: leave no entry behind
         text = t("mb_wear_done" if traits else "build_wear_done") if n else t("build_wear_none" if left else
                                                                                "build_wear_same")
+        if k:
+            text += "\n\n" + t("build_prism_done")
+        elif not n and not left and not rolls and b.rolls and not self._is_worn(b):
+            text = t("build_prism_only")
         if left:
             text += "\n\n" + t("build_wear_left") + "\n" + "\n".join("• %s: %s" % (
                 db().item_name(p.entry) if p.entry else p.id, t("build_left_" + why)) for p, why in left[:14])
@@ -181,11 +197,20 @@ class BuildMixin:
         return n
 
     def _is_worn(self, b):
-        """The character wears exactly the items of this build (traits aside)."""
+        """The character wears exactly the items of this build, with the same prism (traits aside)."""
         def ids(p):
             return p.id, sorted(x.id for x in p.parts)
-        worn = build.capture(self.char).items
+        now = build.capture(self.char)
+        worn = now.items
+        if b.rolls and sorted(b.rolls) != sorted(now.rolls):
+            return False
         return bool(b.items) and set(b.items) == set(worn) and all(ids(b.items[s]) == ids(worn[s]) for s in worn)
+
+    @staticmethod
+    def _build_owned(rows):
+        """(items of the build the character has, all of them); the bonuses of a prism are no items."""
+        its = [r for r in rows if not r.roll]
+        return sum(r.state in (build.OK, build.LOWER) for r in its), len(its)
 
     @staticmethod
     def _build_archs(b):
@@ -215,7 +240,7 @@ class BuildMixin:
             return None
         if i is not None and not messagebox.askyesno(TITLE, t("mb_replace", saved[i].name), parent=win):
             return None
-        new = mybuilds.Saved(name, build.Build(b.items, b.traits, name))
+        new = mybuilds.Saved(name, build.Build(b.items, b.traits, name, b.rolls))
         if i is None:
             saved.append(new)
         else:
@@ -243,6 +268,7 @@ class BuildMixin:
         lst.pack(fill="both", expand=True, pady=(0, 8))
         tbl = self._build_table(win.body)
         spread = tk.BooleanVar(value=settings.get("build_traits") is not False)
+        rolls = tk.BooleanVar(value=settings.get("build_prism") is True)
 
         def fill(pick=None):
             """Read the file again and show it; `pick`: the name to select."""
@@ -250,8 +276,8 @@ class BuildMixin:
             lst.clear()
             for i, s in enumerate(saved):
                 cmp_ = build.compare(s.build, self.char)
-                have = sum(r.state in (build.OK, build.LOWER) for r in cmp_)
-                lst.add(i, (s.name, self._build_archs(s.build), t("mb_have", have, len(cmp_)),
+                have, total = self._build_owned(cmp_)
+                lst.add(i, (s.name, self._build_archs(s.build), t("mb_have", have, total),
                             t("mb_on") if self._is_worn(s.build) else ""))
             if not saved:
                 lst.add("none", (t("mb_none"), "", "", ""), tags=("muted",))
@@ -284,7 +310,8 @@ class BuildMixin:
             if s is None:
                 return
             settings.set("build_traits", bool(spread.get()))
-            if self._wear_build(s.build, win, traits=spread.get()):
+            settings.set("build_prism", bool(rolls.get()))
+            if self._wear_build(s.build, win, traits=spread.get(), rolls=rolls.get()):
                 win.destroy()
 
         def rename():
@@ -312,11 +339,14 @@ class BuildMixin:
         def copy():
             s = current()
             if s is not None:
-                self.copy_text(build.Build(s.build.items, s.build.traits, s.name).code())
+                self.copy_text(build.Build(s.build.items, s.build.traits, s.name, s.build.rolls).code())
                 self.set_status(t("mb_copied", s.name), dirty=self.dirty)
         wear_btn = ttk.Button(bar, text=t("build_wear"), style="Accent.TButton", command=wear)
         wear_btn.pack(side="left")
-        ttk.Checkbutton(bar, text=t("mb_spread"), variable=spread).pack(side="left", padx=(12, 0))
+        opts = ttk.Frame(win.body)
+        opts.pack(side="bottom", fill="x", pady=(10, 0), before=lst)
+        ttk.Checkbutton(opts, text=t("mb_spread"), variable=spread).pack(side="left")
+        ttk.Checkbutton(opts, text=t("build_prism"), variable=rolls).pack(side="left", padx=(18, 0))
         ttk.Button(bar, text=t("close"), command=win.destroy).pack(side="right")
         del_btn = ttk.Button(bar, text=t("mb_delete"), command=delete, width=-1)
         ren_btn = ttk.Button(bar, text=t("mb_rename"), command=rename, width=-1)
@@ -329,7 +359,7 @@ class BuildMixin:
         lst.on_menu(lambda: [] if current() is None else [
             (t("build_wear"), wear), (t("mb_copy"), copy), (t("mb_rename"), rename), None, (t("mb_delete"), delete)])
         fill()
-        self._mb_win, self._mb_list, self._mb_spread = win, lst, spread
+        self._mb_win, self._mb_list, self._mb_spread, self._mb_prism = win, lst, spread, rolls
         self._mb_do = {"keep": keep, "wear": wear, "rename": rename, "delete": delete, "copy": copy}
         return win
 
@@ -355,10 +385,10 @@ class BuildMixin:
         d = db()
         for i, r in enumerate(rows):
             e = r.entry
-            name = d.item_name(e) if e is not None else r.part.id
+            name = prism.bonus_name(r.part.id) if r.roll else d.item_name(e) if e is not None else r.part.id
             state = t("build_" + r.state, self._build_level(e, r.have)) if r.state == build.LOWER else t(
                 "build_" + r.state)
-            vals = ["" if r.sub else t("build_slot_" + r.slot), ("      " if r.sub else "") + name,
+            vals = ["" if r.sub else t("build_slot_" + r.slot), ("            " if r.roll else "      " if r.sub else "") + name,
                     self._build_level(e, r.part.level), state]
             tags = ("muted",) if r.state == build.OK else ("miss",) if r.state != build.UNKNOWN else ()
             tbl.add(i, vals, tags=tags)

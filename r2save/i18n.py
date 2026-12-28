@@ -593,6 +593,11 @@ S = {
     "build_wear_same": ("Эта сборка уже надета.", "This build is already on."),
     "build_wear_none": ("Надеть из этой сборки нечего.", "There is nothing in this build to put on."),
     "build_wear_left": ("Не надето:", "Left out:"),
+    # prism in builds
+    "build_prism": ("Поставить и призму", "Set the prism too"),
+    "build_prism_done": ("Бонусы призмы заменены бонусами из сборки.", "The bonuses of the prism were replaced with those of the build."),
+    "build_prism_only": ("Всё из этой сборки уже надето, отличается только призма. Чтобы сменить и её, поставь галочку «Поставить и призму».", "Everything in this build is on already, only the prism differs. To change it as well, tick “Set the prism too”."),
+    "build_left_prism": ("призма не изменена: игра такую не создаёт", "prism not changed: the game never makes one like this"),
     "build_left_missing": ("нет в инвентаре", "not owned"),
     "build_left_arch": ("архетип ещё не прокачан в игре", "archetype not started in the game yet"),
     "build_left_place": ("нет подходящего места", "no place for it"),

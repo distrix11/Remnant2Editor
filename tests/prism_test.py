@@ -84,7 +84,8 @@ if len(sys.argv) > 1:
         p.set_xp(xp)
         assert sf.to_buffer() == start
         if had:
-            p.set_bonuses([(i, 1 if prism.kind_of(i) != "fusion" else 2) for i, _l in had])
+            full = any(prism.kind_of(i) == "legendary" for i, _l in had)       # that one needs the others at +10
+            p.set_bonuses(had[::-1] if full else [(i, 1 if prism.kind_of(i) != "fusion" else 2) for i, _l in had])
             assert sf.to_buffer() != start
             p.set_bonuses(had)
             assert sf.to_buffer() == start, had

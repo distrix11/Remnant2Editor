@@ -368,7 +368,7 @@ def restore_own_mods(char):
     return todo
 
 
-MISSING, NOT_USED, NO_PLACE, NOT_OPEN, LESS = "missing", "arch", "place", "closed", "less"
+MISSING, NOT_USED, NO_PLACE, NOT_OPEN, LESS, NOT_MADE = "missing", "arch", "place", "closed", "less", "prism"
 
 
 def wear(build, char):
@@ -434,6 +434,27 @@ def wear(build, char):
                 lo.attach(place, sub_item)
                 n += 1
     return n, left
+
+
+def set_prism(build, char):
+    """Give the prism in the worn relic the bonuses of the build. Its experience stays. A build without a prism changes
+    nothing. Returns (0 or 1, [(Part, why not)])."""
+    from .build import Part, worn_prism
+    from .prism import PrismError
+    if not build.rolls:
+        return 0, []
+    relic = build.items.get(10)
+    part = next((p for p in relic.parts if (p.entry or {}).get("Type") == "prism"), None) if relic else None
+    part, pr = part or Part("Prism"), worn_prism(char)
+    if pr is None:
+        return 0, [(part, NO_PLACE)]
+    if sorted(pr.bonuses) == sorted(build.rolls):
+        return 0, []
+    try:
+        pr.set_bonuses(build.rolls)
+    except PrismError:                                      # nothing was changed yet
+        return 0, [(part, NOT_MADE)]
+    return 1, []
 
 
 def spread_traits(build, char):
