@@ -71,7 +71,8 @@ def shown_level(bonuses):
 
 
 def raw_level(bonuses):
-    return sum(level + (10 if kind_of(i) == "fusion" else 0) for i, level in bonuses)
+    """What the save calls Level, one byte. The game copes with other values, too: it only counts the rolls."""
+    return min(255, sum(level + (10 if kind_of(i) == "fusion" else 0) for i, level in bonuses))
 
 
 def xp_needed(level):
@@ -79,24 +80,32 @@ def xp_needed(level):
     return None if level >= FULL else 50000 if level == FULL - 1 else 5000 + 300 * level
 
 
-def check(bonuses, known=()):
-    """Raise PrismError unless the game itself could have made this prism. Unknown ids pass only when in known."""
-    ids = [i for i, _level in bonuses]
+def _problems(bonuses):
+    """What the game itself would never make: {(reason, detail)}."""
+    ids, out = [i for i, _level in bonuses], set()
     legendary = [i for i in ids if kind_of(i) == "legendary"]
     usual = [(i, level) for i, level in bonuses if i not in legendary]
-    if any(kind_of(i) is None and i not in known for i in ids):
-        raise PrismError("unknown")
-    if len(set(ids)) != len(ids):
-        raise PrismError("twice")
-    if len(usual) > MAX_BONUSES or len(legendary) > 1:
-        raise PrismError("many")
-    if any(not 1 <= level <= MAX_LEVEL for _i, level in usual) or any(
-            level != 1 for i, level in bonuses if i in legendary):
-        raise PrismError("level")
-    if any(p in ids for i in ids for p in parts_of(i)):
-        raise PrismError("parts")
+    out |= {("unknown", i) for i in ids if kind_of(i) is None}
+    out |= {("twice", i) for i in ids if ids.count(i) > 1}
+    out |= {("many", n) for n in range(MAX_BONUSES + 1, len(usual) + 1)}
+    out |= {("many legendary", n) for n in range(2, len(legendary) + 1)}
+    out |= {("level", i) for i, level in bonuses if not 1 <= level <= (1 if i in legendary else MAX_LEVEL)}
+    out |= {("parts", (i, p)) for i in ids for p in parts_of(i) if p in ids}
     if legendary and (len(usual) < MAX_BONUSES or any(level < MAX_LEVEL for _i, level in usual)):
-        raise PrismError("legendary")
+        out.add(("legendary", None))
+    return out
+
+
+def check(bonuses, now=()):
+    """Raise PrismError unless the game itself could have made this prism. What is odd already in `now` may stay: other
+    tools write levels above 10 and more than six bonuses, and mods add bonuses of their own. It must not grow, though."""
+    had = {}
+    for i, level in now:
+        had[i] = max(level, had.get(i, 0))
+    new = _problems(bonuses) - _problems(now)
+    new |= {("level", i) for i, level in bonuses if level > max(had.get(i, 0), MAX_LEVEL) or level < 0}
+    if new:
+        raise PrismError(sorted(new, key=str)[0][0].split()[0])
 
 
 class Prism:
@@ -149,25 +158,35 @@ class Prism:
         elif value:
             self._set(Property(sd.fname("PendingExperience"), sd.fname("FloatProperty"), float(value), size=4,
                                index=0, pg=b"\0"))
+        self._sync()
 
     def set_bonuses(self, bonuses):
         """bonuses: [(id, level)] in the order the game lists them."""
         bonuses = [(str(i), int(level)) for i, level in bonuses]
         now = self.bonuses
-        check(bonuses, known=[i for i, _level in now])
+        check(bonuses, now)
         if bonuses == now:
-            return
+            return self._sync()
         p = self._prop("CurrentSegments")
         if p is None:
             p = self._new_array()
             self._set(p)
-        old = {b["RowName"].value.name: b for b in p.value.items}
-        p.value.items = [self._row(old.get(i), i, level) for i, level in bonuses]
+        old = {}
+        for b in p.value.items:
+            old.setdefault(b["RowName"].value.name, []).append(b)
+        p.value.items = [self._row(old[i].pop(0) if old.get(i) else None, i, level) for i, level in bonuses]
         lvl = self._prop("Level")
         if lvl is not None:
             lvl.value.value = raw_level(bonuses)
         else:
             self._set(self.char.make_byte("Level", raw_level(bonuses)))
+        self._sync()
+
+    def _sync(self):
+        """The relic the prism sits in keeps a copy of its level, as it does for the fragments."""
+        lvl = self._prop("Level")
+        if lvl is not None:
+            self.item._sync_host_mod_level(lvl.value.value)
 
     def _row(self, bag, row_id, level):
         if bag is not None:                              # keep whatever else the game wrote there

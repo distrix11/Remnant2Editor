@@ -308,8 +308,9 @@ class PrismTab:
     def _pr_parts(pr):
         """(usual bonuses, the legendary one or None)"""
         bonuses = pr.bonuses if pr is not None else []
-        return ([b for b in bonuses if prism.kind_of(b[0]) != "legendary"],
-                next((i for i, _l in bonuses if prism.kind_of(i) == "legendary"), None))
+        n = next((n for n, b in enumerate(bonuses) if prism.kind_of(b[0]) == "legendary"), None)
+        # a second legendary one, as other tools can write it, is listed with the usual ones and so not lost
+        return [b for m, b in enumerate(bonuses) if m != n], None if n is None else bonuses[n][0]
 
     @staticmethod
     def _pr_name(item):
@@ -333,7 +334,7 @@ class PrismTab:
                 cells.append(Cell(n, None, i, None, prism.bonus_name(i) if i else t("pr_empty"),
                                   prism.describe(i) if i else "", True, "slot"))
                 if i:
-                    for what, on in (("-", level > 1), ("+", level < prism.MAX_LEVEL), ("x", True)):
+                    for what, on in (("-", level > 1), ("+", level < (prism.MAX_LEVEL if prism.kind_of(i) != "legendary" else 1)), ("x", True)):
                         cells.append(Cell((n, what), None, level, what, None, "", on, "btn"))
             cells.append(Cell("legend", None, legend, None, prism.bonus_name(legend) if legend else t("pr_legend"),
                               prism.describe(legend) if legend else t("pr_legend_lock"), True, "legend"))
@@ -363,7 +364,8 @@ class PrismTab:
         self.pr_xp_lbl.config(text="" if pr is None else "%s   %s" % (self._pr_name(pr.item), "%s: %s %s" % (
             t("pr_xp"), big(pr.xp), t("pr_xp_of", big(need))) if need else t("pr_xp_full")))
         on = pr is not None and not self.pd.read_only
-        self.pr_max_btn.state(["!disabled" if on and any(lv < prism.MAX_LEVEL for _i, lv in usual) else "disabled"])
+        self.pr_max_btn.state(["!disabled" if on and any(
+            lv < prism.MAX_LEVEL and prism.kind_of(i) != "legendary" for i, lv in usual) else "disabled"])
         self.pr_fill_btn.state(["!disabled" if on and need and pr.xp < need else "disabled"])
         self.pr_xp_btn.state(["!disabled" if on else "disabled"])
 
@@ -372,19 +374,17 @@ class PrismTab:
     def _pr_write(self, usual, legend, text):
         """Write the bonuses of the prism looked at; `text` tells what changed."""
         pr = self._pr_now()
-        new = list(usual) + ([(legend, 1)] if legend else [])
+        new = list(usual) + ([(legend, dict(pr.bonuses).get(legend, 1))] if legend else [])
         try:
-            prism.check(new, [i for i, _l in pr.bonuses])
+            prism.check(new, pr.bonuses)
         except prism.PrismError as e:
-            if e.reason == "legendary":
-                return self.set_status(t("pr_leg_first"))
-            raise
+            return self.set_status(t("pr_leg_first") if e.reason == "legendary" else t("pr_full"))
         self._pr_id = pr.item.id
         self._edit(self.pd, "%s: %s" % (self._pr_name(pr.item), text), lambda: pr.set_bonuses(new))
 
     def _pr_level(self, n, level):
         usual, legend = self._pr_parts(self._pr_now())
-        level = max(1, min(prism.MAX_LEVEL, level))
+        level = max(1, min(max(prism.MAX_LEVEL, usual[n][1]), level))
         if usual[n][1] != level:
             usual[n] = (usual[n][0], level)
             self._pr_write(usual, legend, "%s +%d" % (prism.bonus_name(usual[n][0]), level))
@@ -409,7 +409,7 @@ class PrismTab:
 
     def _pr_all_max(self):
         usual, legend = self._pr_parts(self._pr_now())
-        self._pr_write([(i, prism.MAX_LEVEL) for i, _l in usual], legend, t("pr_max"))
+        self._pr_write([(i, max(level, prism.MAX_LEVEL) if prism.kind_of(i) != "legendary" else level) for i, level in usual], legend, t("pr_max"))
 
     def _pr_xp(self, value):
         pr = self._pr_now()
