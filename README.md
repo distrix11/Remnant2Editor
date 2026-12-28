@@ -291,7 +291,7 @@ python -m venv .venv
 | Adding weapon mods | ✅ a mod was added, put on a weapon and used in game |
 | Adding relic fragments | ✅ *Critical Damage* was added, showed as Regal at level 21 and as Mythic (+10%) at level 31, and was socketed |
 | Changing gear on the Loadout tab | ✅ weapons in all three slots, a mod (*Soulbinder*) and a mutator (*Kill Switch*), an amulet, rings, relic fragments and the relic itself (*Tormented Heart*, the fragments and the prism moved over) were changed, worked and were kept by the game |
-| The Prism tab (bonuses, levels, experience) | ⏳ checked on copies of a real save, not in the game yet |
+| The Prism tab | ✅ experience filled up for a level (the game let the prism level up and took exactly that much) and the level of a bonus (*Mod Damage* +2 → +10); swapping a bonus and the legendary ones are not tried in the game yet |
 | Changing archetypes and skills | ✅ *Hunter* → *Challenger* (level 8): the game accepted it and added the right perks itself. Archetypes at **level 0** have to be started in the game first |
 | Wearing a build from a code | ✅ the earlier gear was put back by its code |
 | Wearing a build from *My builds* | ✅ weapons, armor, rings, the amulet and all trait levels came back as saved |
