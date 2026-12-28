@@ -21,7 +21,6 @@ LEFT_OUT = ("selfupdate.py",)
 README = """Remnant 2 Save Editor {v}, script package (no .exe inside)
 =================================================================
 
-ENGLISH
 1. Install Python 3.8 or newer from https://www.python.org/downloads/ (once). Keep the default options:
    they include Tkinter (the window toolkit) and the Python launcher that opens .pyw files.
 2. Extract this whole archive anywhere, for example into Documents.
@@ -34,16 +33,6 @@ https://github.com/distrix11/Remnant2Editor/releases/latest
 
 The editor backs up every file before saving. Settings are kept in settings.json next to this file,
 the log in %APPDATA%\\Remnant2SaveEditor\\editor.log (attach it to bug reports).
-
-РУССКИЙ
-1. Один раз установи Python 3.8 или новее с https://www.python.org/downloads/ (настройки по умолчанию:
-   в них есть Tkinter и запускалка для .pyw).
-2. Распакуй архив целиком в любую папку.
-3. Полностью закрой Remnant 2.
-4. Дважды щёлкни Remnant2SaveEditor.pyw.
-   Если он открылся в блокноте: правый клик > Открыть с помощью > Python.
-
-Не хочешь ставить Python? Готовая сборка с .exe: https://github.com/distrix11/Remnant2Editor/releases/latest
 """
 
 

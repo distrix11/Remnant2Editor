@@ -756,38 +756,3 @@ requirements, made the design decisions and tested every feature on his own save
 
 Remnant and Remnant II are trademarks of their respective owners. This project is not affiliated with or endorsed
 by Gunfire Games or Gearbox Publishing, and contains no game assets.
-
----
-
-<details>
-<summary><b>На русском</b></summary>
-
-**Remnant 2 Save Editor** — неофициальный редактор сохранений Remnant 2: ресурсы, предметы, XP архетипов,
-телепорт по камням мира и чекпоинтам, вызов Blood Moon, анализ лута в текущем ролле. Интерфейс на английском
-и русском (кнопка языка справа сверху открывает список языков).
-
-**Проще всего (без Python):** на странице [Releases](https://github.com/distrix11/Remnant2Editor/releases/latest)
-скачай `Remnant2SaveEditor-vX.Y.Z-win64.zip`, распакуй целиком и запусти `Remnant2SaveEditor\Remnant2SaveEditor.exe`
-(не вынимай его из папки — рядом должна лежать `_internal`).
-
-**С Nexus Mods (без .exe):** там лежит `Remnant2SaveEditor-vX.Y.Z-scripts.zip`, тот же редактор в виде Python-файлов.
-Один раз установи [Python 3.8+](https://www.python.org/downloads/windows/) с настройками по умолчанию, распакуй архив
-и дважды щёлкни `Remnant2SaveEditor.pyw` (если открылся блокнот: правый клик → «Открыть с помощью» → Python).
-
-**Из исходников:** установи [Python 3.8+](https://www.python.org/downloads/windows/) (галочка **Add python.exe to PATH**),
-скачай архив (**Code → Download ZIP**), распакуй и запусти `Start Editor.bat`.
-
-**Собрать .exe самому:** дважды кликни `build.bat` — появится папка `dist\Remnant2SaveEditor\` с `.exe`
-(`build.bat onefile` — один файл, но на него чаще ругаются антивирусы). Настройки и лог `.exe` лежат
-в `%APPDATA%\Remnant2SaveEditor`.
-
-**Первый запуск:** Windows может показать «Система Windows защитила ваш компьютер» (SmartScreen, «Неизвестный издатель»).
-Это не детект антивируса: программа новая и без цифровой подписи. Нажми «Подробнее» → «Выполнить в любом случае».
-
-**Порядок работы:** **полностью закрой игру**, внеси изменения, нажми **Save** и запусти игру.
-
-Перед каждым сохранением делается бэкап (`_editor_backups` рядом с сейвом), откатить можно кнопкой **Backups…**.
-Редактор не даст сохранить, пока запущена игра или если игра успела перезаписать файл. Используй на свой страх и
-риск, лучше в соло.
-
-</details>

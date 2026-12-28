@@ -45,9 +45,6 @@ def main():
         "2. Run `Remnant2SaveEditor\\Remnant2SaveEditor.exe` — keep it inside its folder, next to `_internal`.",
         "3. **Close Remnant 2 completely before saving.** Backups are made automatically.",
         "",
-        "Распакуй архив целиком и запусти `Remnant2SaveEditor\\Remnant2SaveEditor.exe` из папки. "
-        "Перед сохранением полностью закрой игру.",
-        "",
         "Built by GitHub Actions from this tag (see the *Release* workflow run). "
         "Unsigned; in testing Windows Defender did not flag the folder build.",
         "",
