@@ -29,7 +29,7 @@ RED_GLOW = (224, 71, 59)
 RED_DK = (62, 13, 10)
 CORE = (255, 214, 200)
 
-FEATURES = ["Loadout", "Traits", "Items", "Resources", "Teleport", "Collection", "In-game window"]
+FEATURES = ["Loadout", "Prism", "Traits", "Items", "Resources", "Teleport", "Collection", "In-game window"]
 # no version number on the images: they must not go stale with every release
 SUB = "Free & open source   ·   14 languages"
 
@@ -164,7 +164,7 @@ def preview(out):
 
 
 BANNERS = {"game": "SEE WHAT YOU ARE MISSING", "loadout": "LOADOUT AND BUILDS", "collection": "COLLECTION AND CHALLENGES",
-           "edit": "EVERYTHING YOU CAN EDIT", "languages": "14 LANGUAGES",
+           "prism": "PRISM EDITOR", "edit": "EVERYTHING YOU CAN EDIT", "languages": "14 LANGUAGES",
            "safe": "SAFE TO USE", "new": "WHAT'S NEW", "install": "INSTALLATION",
            "faq": "QUESTIONS AND HELP", "credits": "CREDITS"}
 

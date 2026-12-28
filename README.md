@@ -23,7 +23,8 @@ Pure Python · no dependencies · dark Remnant-style GUI + CLI · 14 languages
 | | |
 |---|---|
 | **Character** | Archetype level with a 0–10 slider (the editor sets the XP each level needs; exact XP still possible), "max level" for one archetype or all of them, overview of power level, trait rank and trait points |
-| **Loadout** | The character with every slot around it, laid out like the game's character screen. Click a slot to pick an owned item that fits: weapons, mods, mutators, armor, rings, amulet, relic, fragments, **archetypes and skills**. **Copy build code** turns the gear and traits into a short code to share; **Paste a code…** shows someone's build, what you are missing, and wears it in one click. **My builds…** keeps builds under your own names |
+| **Loadout** | The character with every slot around it, laid out like the game's character screen. Click a slot to pick an owned item that fits: weapons, mods, mutators, armor, rings, amulet, relic, fragments, **archetypes and skills**. **Copy build code** turns the gear and traits into a short code to share; **Paste a code…** shows someone's build, what you are missing, and wears it in one click. **My builds…** keeps builds under your own names. Builds carry the bonuses of the prism as well (*Set the prism too*) |
+| **Prism** | Laid out like the prism screen of the game: change the bonuses and their levels, choose **fused and legendary** ones, set the experience. Only prisms the game itself could make: up to five bonuses of +10, a legendary one next to five at +10 |
 | **Resources** | Scrap, Lumenite, Relic Dust, irons, Blood Moon Essence, DLC alloys… Creates missing resources; **Set all** gives every resource one quantity at once |
 | **Inventory** | Searchable list with categories; stack quantity and upgrade level of weapons, mutators and relic fragments — capped at the game's maximum (**+10 for special / boss weapons**, +20 for standard weapons, 10 for mutators, 31 = Mythic for relic fragments), shown as `+7 / 10`; **Upgrade to max…** for the selected items or the whole list at once; **delete** weapons, mods, mutators, rings, amulets, armor, consumables and materials (refuses anything equipped or bound to the radial menu; what is in a deleted weapon goes back to the inventory) |
 | **Quest items** | List the quest items each world keeps in `save_N.sav` (keys, coins…); duplicate Crimson King Coins; add the **Override Pin** (N'Erud) to a world that lacks it |
@@ -37,6 +38,7 @@ Pure Python · no dependencies · dark Remnant-style GUI + CLI · 14 languages
 | **Challenges** | 98 challenges and achievements with your progress, their steps and what they unlock; pin the ones you are working on and follow them in the game |
 | **Wish list** | Mark the items you want with a star in the Collection, in the catalog, in World analysis or right in the game |
 | **Collection** | Everything collectable (784 items: weapons, mods, mutators, rings, amulets, relics, fragments, armor, traits, engrams) against what you own: overall percentage, progress per type or world, tiles or a list; where to get each item and whether the current roll has it; add it or teleport to its zone |
+| **Themes** | Winter, dark and light, in the settings (the gear). The first start follows the light theme of Windows |
 | **All fields** | Raw editor for any number / bool / string in `profile.sav` and `save_N.sav` |
 | **Safety** | Every file is checked on load: if writing it back unchanged would not give the same bytes (e.g. a game update changed the format) it opens **read-only**. Automatic backups (the newest 20 per file are kept — configurable), a backup browser that shows what is inside each backup and restores it, undo and redo (Ctrl+Z / Ctrl+Y), change list, protection against overwriting progress the game saved in the meantime |
 
@@ -51,11 +53,11 @@ Pure Python · no dependencies · dark Remnant-style GUI + CLI · 14 languages
 </tr>
 <tr>
 <td><img src="docs/screenshots/loadout.png" alt="Loadout"></td>
-<td><img src="docs/screenshots/build_code.png" alt="Build code"></td>
+<td><img src="docs/screenshots/prism.png" alt="Prism"></td>
 </tr>
 <tr>
 <td align="center">Loadout</td>
-<td align="center">Wearing a build from a code</td>
+<td align="center">Prism</td>
 </tr>
 <tr>
 <td><img src="docs/screenshots/traits.png" alt="Traits"></td>
@@ -83,11 +85,19 @@ Pure Python · no dependencies · dark Remnant-style GUI + CLI · 14 languages
 </tr>
 <tr>
 <td><img src="docs/screenshots/challenges.png" alt="Challenges"></td>
-<td><img src="docs/screenshots/winter.png" alt="Winter theme"></td>
+<td><img src="docs/screenshots/build_code.png" alt="Build code"></td>
 </tr>
 <tr>
 <td align="center">Challenges</td>
-<td align="center">Winter theme (December to February)</td>
+<td align="center">Wearing a build from a code</td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/light.png" alt="Light theme"></td>
+<td><img src="docs/screenshots/winter.png" alt="Winter theme"></td>
+</tr>
+<tr>
+<td align="center">Light theme</td>
+<td align="center">Winter theme</td>
 </tr>
 </table>
 
@@ -310,7 +320,10 @@ python -m venv .venv
 
 - **Skills can't be added**; the catalog does not offer them. An archetype without an unlocked skill, or at level 0, can't be
   put on in the editor either: start it in the game first.
-- **Build codes** do not carry prism bonuses, and wearing a build never changes item levels. Traits change only from *My builds*, with
+- **Prisms:** new bonuses replace the old ones for good (*Undo* or a backup brings them back). Prisms made by other tools
+  or mods, for example with levels above 10, can be opened and are not damaged, but such values cannot be set.
+- **Build codes** carry the bonuses of the prism only from 1.14.0 on (older editors read the rest of the code). They go on
+  only with *Set the prism too* ticked, and wearing a build never changes item levels. Traits change only from *My builds*, with
   *Set the traits too* ticked.
 - **Upgrade level above the maximum** is refused (+20 standard, +10 special / boss weapons and mutators). Special
   weapons are recognised by the game's `Special` folder, their boss material or a short list checked against the
@@ -435,6 +448,17 @@ on Windows, zips it, builds the script package (`tools/make_script_package.py`, 
 with this changelog as notes.
 
 ## Changelog
+
+**1.14.0**
+- **Prism tab**, arranged like the prism screen of the game: 45 bonuses, 23 fused and 42 legendary ones, their levels and
+  the experience of the prism. It keeps to what the game can make. Tested in the game with a prism of +51, a fused and
+  a legendary bonus.
+- **Builds carry the prism:** build codes and *My builds* keep its bonuses, *Set the prism too* puts them on. The format
+  of the code is the same, older versions skip the prism.
+- **Themes:** winter, dark and light. The first start is light if Windows is; otherwise winter from December to February
+  and dark the rest of the year, until you choose one.
+- **Settings** (the gear) replace the **?** window.
+- Fixed: the relic keeps the level of its prism in step, as the game does.
 
 **1.13.0**
 - **14 interface languages.** New: German, Spanish, French, Italian, Portuguese (Brazil), Ukrainian, Polish, Hungarian,

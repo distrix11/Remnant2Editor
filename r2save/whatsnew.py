@@ -1,10 +1,34 @@
-"""What changed in each version, shown once after an update ("What's new" window) and from the ? window.
+"""What changed in each version, shown once after an update ("What's new" window) and from the settings window.
 
 Keep it short and player-facing; the full changelog is in README.md. Each entry: version -> (Russian, English)
 lists of lines.
 """
 
 NOTES = {
+    "1.14.0": (
+        [
+            "Новая вкладка «Призма», похожая на экран призмы в игре: меняй бонусы и их уровни, ставь слитые и легендарные "
+            "бонусы, добавляй опыт.",
+            "Редактор ставит только такие призмы, какие может создать сама игра: до пяти бонусов +10, а легендарный можно "
+            "добавить, только когда все пять +10.",
+            "Сборки запоминают и призму. Галочка «Поставить и призму» есть в «Мои сборки» и при вставке кода. Сборки, "
+            "сохранённые раньше, нужно сохранить заново.",
+            "Три темы: зимняя, тёмная и светлая. Если в Windows включена светлая тема, при первом запуске редактор тоже "
+            "будет светлым.",
+            "Вместо кнопки «?» теперь шестерёнка: там тема, сообщения в игре, проверка обновлений и ярлык.",
+        ],
+        [
+            "New Prism tab that looks like the prism screen of the game: change the bonuses and their levels, choose fused "
+            "and legendary bonuses, add experience.",
+            "The editor only makes prisms the game itself could make: up to five bonuses of +10, and a legendary one only "
+            "next to five bonuses of +10.",
+            "Builds remember the prism too. Tick \"Set the prism too\" in My builds or when you paste a code. Builds saved "
+            "earlier have to be saved again.",
+            "Three themes: winter, dark and light. If Windows uses its light theme, the editor starts light the first "
+            "time.",
+            "A gear replaces the ? button: theme, messages in the game, update check and desktop shortcut are there.",
+        ],
+    ),
     "1.13.0": (
         [
             "14 языков интерфейса. Новые: немецкий, испанский, французский, итальянский, португальский (Бразилия), "
