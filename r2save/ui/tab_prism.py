@@ -209,6 +209,10 @@ class PrismView(LoadoutView):
         if n is not None and n < len(self.cells):
             self.c.delete("cell%d" % n)
             self._draw_cell(n)
+            if self.cells[n].kind in ("slot", "legend"):           # its buttons and level lie on top of the row
+                for m, cell in enumerate(self.cells):
+                    if cell.kind == "btn" and cell.slot[0] == self.cells[n].slot:
+                        self.c.tag_raise("cell%d" % m)
 
     def _draw_cell(self, n):
         c, k, cell, tag = self.c, self.k, self.cells[n], "cell%d" % n
