@@ -1,5 +1,5 @@
-"""The theme: winter months, the switch, and that every rounded element can be built (twice: the winter switch and
-the language menu rebuild the window) on the Tk version at hand."""
+"""The themes: which one is used when, that their texts can be read, and that every rounded element can be built (more
+than once: another theme or language rebuilds the window) on the Tk version at hand."""
 import datetime
 import os
 import sys
@@ -16,18 +16,53 @@ from r2save import theme  # noqa: E402
 
 # Tk 8.6.9 (Python 3.8 and 3.9) knows no user4 to user6: the whole program would not start there
 assert len(theme.FLASH) == 6 and {s.lstrip("!") for f in theme.FLASH for s in f} == {"user1", "user2", "user3"}
-months = [m for m in range(1, 13) if theme.is_winter(datetime.date(2027, m, 15))]
-assert months == [1, 2, 12], months
+def day(month):
+    return datetime.date(2027, month, 15)
+
+
+assert [m for m in range(1, 13) if theme.chosen(day(m)) == "winter"] == [1, 2, 12], "nothing picked: by the date"
 settings.set("winter", False)
-assert not theme.is_winter(datetime.date(2027, 1, 15)), "the switch must win over the date"
+assert theme.chosen(day(1)) == "dark", "the switch of the older versions still counts"
+settings.set("winter", True)
+real = theme.windows_is_light
+assert real() in (True, False)
+theme.windows_is_light = lambda: False
+theme.first_start()
+assert settings.get("theme") == "" and theme.chosen(day(7)) == "dark"
+theme.windows_is_light = lambda: True
+theme.first_start()
+assert theme.chosen(day(1)) == theme.chosen(day(7)) == "light"
+for name in theme.PALETTES:                 # the player's own pick wins over Windows and the date
+    settings.set("theme", name)
+    assert theme.chosen(day(1)) == theme.chosen(day(7)) == name
+settings.set("theme", "no such theme")
+assert theme.chosen(day(7)) == "dark"
+theme.windows_is_light = real
+
+
+def contrast(a, b):
+    def lum(c):
+        v = [int(c[i:i + 2], 16) / 255.0 for i in (1, 3, 5)]
+        v = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in v]
+        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
+    x, y = sorted((lum(a), lum(b)), reverse=True)
+    return (x + 0.05) / (y + 0.05)
+
+
+for name, p in theme.PALETTES.items():
+    assert set(p) == set(theme.PALETTES["dark"])
+    for fg, bg in (("TEXT", "BG"), ("TEXT", "PANEL"), ("TEXT", "PANEL2"), ("BRIGHT", "SEL"), ("BRIGHT", "RED_DK"),
+                   ("MUTED", "BG"), ("MUTED", "PANEL"), ("RED_GLOW", "BG"), ("GOLD", "PANEL"), ("OK_GREEN", "PANEL")):
+        assert contrast(p[fg], p[bg]) >= 4.5, (name, fg, bg, round(contrast(p[fg], p[bg]), 2))
+    assert contrast(theme.ON_RED, p["RED"]) >= 4.5, name
 
 root = tk.Tk()
 root.withdraw()
-real = theme.is_winter
 seen = []
-for winter in (False, True, False):
-    theme.is_winter = lambda day=None, w=winter: w
+for name in ("dark", "winter", "light", "dark"):
+    settings.set("theme", name)
     theme.apply(root)
+    assert theme.NAME == name and theme.Night().BG == theme.PALETTES["winter" if name == "winter" else "dark"]["BG"]
     seen.append(theme.BG)
     f = ttk.Frame(root)
     for w in (ttk.Button(f, text="a"), ttk.Button(f, text="a", style="Accent.TButton"),
@@ -45,8 +80,7 @@ for winter in (False, True, False):
         assert not any(w.instate(f2) for f2 in theme.FLASH)
     root.update_idletasks()
     f.destroy()
-theme.is_winter = real
-assert seen[0] == seen[2] != seen[1], seen
+assert seen[0] == seen[3] and len(set(seen)) == 3, seen
 root.destroy()
 os.remove(settings.PATH)
 os.rmdir(tmp)

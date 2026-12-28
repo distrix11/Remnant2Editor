@@ -18,7 +18,7 @@ DEFAULTS = {
     "mini_size": "normal",   # how large that window and the messages are: normal, large, huge
     "popups": True,          # short messages in the game: which key to press, zone, new roll, found item
     "goals": [],             # challenges the player follows (keys of challenges.Goal)
-    "winter": True,          # winter look with snow from December to February
+    "theme": "",             # winter, dark or light; "" = not chosen yet, see theme.chosen()
     "skipped_version": "",   # a release the user already declined, so we do not ask again
 }
 

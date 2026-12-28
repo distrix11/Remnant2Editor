@@ -7,6 +7,8 @@ from . import anim
 from .. import icons, settings, wishlist
 from ..hotkey import DOWN, END, LEFT, RIGHT, UP
 
+theme = theme.Night()                           # noqa: F405 - above the game it stays dark
+
 VIEWS = ("zone", "world", "wish", "goal")
 ARROWS = (LEFT, UP, RIGHT, DOWN, END)
 
@@ -218,7 +220,7 @@ class NewsToast(Toast):
         if m.icon is None:
             x = self._emblem(c, x, h)
         else:
-            c.create_image(x, h // 2, image=icons.photo(c, m.icon, k(32)), anchor="w")
+            c.create_image(x, h // 2, image=icons.photo(c, m.icon, k(32), light=False), anchor="w")
             x += k(32 + 14)
         return self._texts(c, x, h, m.title, m.sub, theme.GOLD if m.gold else theme.BRIGHT)
 
@@ -390,7 +392,7 @@ class MiniWindow(AboveGame):
             if i == sel:
                 c.create_rectangle(k(5), y, w - k(5), y + high, fill=theme.PANEL, outline="")
                 c.create_rectangle(k(5), y, k(7), y + high, fill=theme.RED_GLOW, outline="")
-            c.create_image(pad + k(13), y + high // 2, image=icons.photo(c, r.icon, k(22)))
+            c.create_image(pad + k(13), y + high // 2, image=icons.photo(c, r.icon, k(22), light=False))
             left, right = pad + k(34), w - pad
             kind = text(right, y + k(5), r.right or t("itype_" + r.type), anchor="ne")
             self._line(left, y + k(3), ("★ " if r.star else "") + r.name, theme.GOLD if r.star else theme.TEXT,

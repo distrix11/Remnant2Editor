@@ -71,11 +71,12 @@ class PrismView(LoadoutView):
             base = theme.mix(base, theme.BRIGHT, 0.3)
         pts = [(x * d / 100.0, y * d / 100.0) for x, y in SHAPES[form]]
         mid = (d * 0.46, d * 0.44)
-        layers = [(pts, theme.mix(base, theme.BG, 0.5), 1)]
+        layers = [(pts, theme.mix(base, "#0f1012", 0.25 if theme.LIGHT else 0.5), 1)]
         inner = [(x * 0.86 + mid[0] * 0.14, y * 0.86 + mid[1] * 0.14) for x, y in pts]
+        dark = 0.6 if theme.LIGHT else 1.0
         for n, (a, b) in enumerate(zip(inner, inner[1:] + inner[:1])):
-            layers.append(([a, b, mid], theme.mix(base, theme.BRIGHT if n in (0, 5) else theme.BG,
-                                                  (0.22, 0.06, 0.3, 0.36, 0.2, 0.06, 0.12)[n]), 1))
+            layers.append(([a, b, mid], theme.mix(base, "#fffaf4" if n in (0, 5) else "#0f1012",
+                                                  (0.22, 0.06, 0.3, 0.36, 0.2, 0.06, 0.12)[n] * dark), 1))
         return self._photo(("stone", tint, state, form), d, d, layers)
 
     def _mark(self, tints):
@@ -97,8 +98,8 @@ class PrismView(LoadoutView):
         h = max(24, int(h) // 6 * 6)
         s = h / 150.0
         return self._photo(("crystal", lit), int(100 * s) + 1, h, [
-            ([(x * s, y * s) for x, y in pts], theme.mix(theme.BG, "#dfe6ea", 0.08 + shade * 0.8 * lit), 1)
-            for pts, shade in CRYSTAL])
+            ([(x * s, y * s) for x, y in pts], theme.mix(theme.BG, "#3d4b57", (1 - shade) * 0.8 * lit + 0.06)
+             if theme.LIGHT else theme.mix(theme.BG, "#dfe6ea", 0.08 + shade * 0.8 * lit), 1) for pts, shade in CRYSTAL])
 
     # --- layout --------------------------------------------------------------------------------------------------
 

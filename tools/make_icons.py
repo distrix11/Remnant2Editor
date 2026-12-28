@@ -12,6 +12,7 @@ S = 8          # supersampling factor
 BASE = 20      # tab icon size
 MUTED = (141, 129, 120, 255)
 BONE = (221, 210, 195, 255)
+INK = (43, 37, 34, 255)      # the selected tab of the light theme
 RED = (184, 38, 29, 255)
 GLOW = (224, 71, 59, 255)
 
@@ -166,7 +167,7 @@ def emblem(size):
 def main():
     os.makedirs(OUT, exist_ok=True)
     for name, fn in TABS.items():
-        for suffix, col in (("", MUTED), ("_on", BONE)):
+        for suffix, col in (("", MUTED), ("_on", BONE), ("_ink", INK)):
             img, d = canvas(BASE)
             fn(d, col)
             finish(img, BASE, "tab_%s%s.png" % (name, suffix))

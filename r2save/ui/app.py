@@ -17,6 +17,7 @@ from .tab_prism import PrismTab
 from .build_window import BuildMixin
 from .live import LiveMixin
 from . import anim
+from .. import icons, shapes
 from .header import Header
 
 
@@ -74,6 +75,8 @@ class App(CharacterTab, LoadoutTab, PrismTab, ResourcesTab, InventoryTab, Traits
         self._lang_popup = None
         self._pending_zoomed = False
         self._last_focus_check = 0.0
+        if self._fresh_install:
+            theme.first_start()
         theme.apply(self)
         emblem = theme.image("emblem_64")
         if emblem is not None:
@@ -479,7 +482,12 @@ class App(CharacterTab, LoadoutTab, PrismTab, ResourcesTab, InventoryTab, Traits
     def _header_buttons(self, master):
         """Language and ? buttons at the right end of the header."""
         langs = ttk.Frame(master)
-        ttk.Button(langs, text="?", width=3, command=self.show_about).pack(side="right", padx=(10, 0))
+        size = theme.px(19)
+        self._gear = tk.PhotoImage(master=self, data=shapes.strokes(size, [
+            [(x * size / 24.0, y * size / 24.0) for x, y in ln] for ln in icons.GEAR], theme.TEXT, 1.7 * size / 24.0))
+        gear = ttk.Button(langs, image=self._gear, command=self.show_settings)
+        gear.pack(side="right", padx=(10, 0), fill="y")
+        set_tooltip(gear, t("set_title"))
         # one button with the current language; a click opens the list of languages
         self.lang_btn = ttk.Button(langs, text=i18n.get_lang().upper() + "  ▾", width=6,
                                    command=self._lang_menu)
@@ -530,7 +538,7 @@ class App(CharacterTab, LoadoutTab, PrismTab, ResourcesTab, InventoryTab, Traits
             self.apply_theme(lambda: i18n.set_lang(lang))  # the fonts depend on the language
 
     def apply_theme(self, before=None):
-        """Redraw everything in the current theme (the winter switch in the ? window, a new language)."""
+        """Redraw everything in the current theme (another one was picked, a new language)."""
         def restyle():
             if before:
                 before()

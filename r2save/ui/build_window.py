@@ -35,7 +35,7 @@ class BuildMixin:
         top = ttk.Frame(win.body)
         top.pack(fill="x")
         field = tk.Text(top, height=4, width=10, wrap="char", undo=True, bg=theme.FIELD, fg=theme.TEXT,
-                        insertbackground=theme.TEXT, selectbackground=theme.RED, selectforeground=theme.BRIGHT,
+                        insertbackground=theme.TEXT, selectbackground=theme.RED, selectforeground=theme.ON_RED,
                         relief="flat", highlightthickness=1, highlightbackground=theme.BORDER,
                         highlightcolor=theme.RED_HI, padx=theme.px(8), pady=theme.px(6), font=("Consolas", 10))
         paste_btn = ttk.Button(top, text=t("build_paste"))

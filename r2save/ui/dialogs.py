@@ -205,10 +205,11 @@ class DialogsMixin:
         ttk.Label(bar, text=t("bk_keep")).pack(side="right")
         ttk.Label(win.body, text=t("bk_note"), style="Muted.TLabel", wraplength=860).pack(anchor="w", pady=(8, 0))
 
-    def show_about(self):
+    def show_settings(self):
+        """Settings on top, below them version, author and credits."""
         import platform
         import webbrowser
-        win = DarkWindow(self, t("about_title"), "720x540")
+        win = DarkWindow(self, t("set_title"), "720x540")
         bar = ttk.Frame(win.body)
         bar.pack(fill="x", side="bottom", pady=(10, 0))
         ttk.Button(bar, text="GitHub", command=lambda: webbrowser.open(REPO_URL)).pack(side="left")
@@ -223,28 +224,6 @@ class DialogsMixin:
             b.pack(side="left", padx=(8, 0))
             set_tooltip(b, t("tip_sc"))
         ttk.Button(bar, text=t("close"), style="Accent.TButton", command=win.destroy).pack(side="right", padx=(8, 0))
-        anim_var = tk.BooleanVar(value=settings.get("animations") is not False)
-        ttk.Checkbutton(win.body, text=t("anim_box"), variable=anim_var,
-                        command=lambda: settings.set("animations", bool(anim_var.get()))).pack(
-                            side="bottom", anchor="w", pady=(4, 0))
-        pop_var = tk.BooleanVar(value=settings.get("popups") is not False)
-        ttk.Checkbutton(win.body, text=t("popups_box"), variable=pop_var,
-                        command=lambda: self.set_popups(bool(pop_var.get()))).pack(
-                            side="bottom", anchor="w", pady=(4, 0))
-        win_var = tk.BooleanVar(value=settings.get("winter") is not False)
-
-        def on_winter():
-            settings.set("winter", bool(win_var.get()))
-            if theme.is_winter() != theme.WINTER:       # nothing to redraw outside the winter months
-                win.destroy()
-                self.apply_theme()
-                self.show_about()
-        ttk.Checkbutton(win.body, text=t("winter_box"), variable=win_var, command=on_winter).pack(
-            side="bottom", anchor="w", pady=(4, 0))
-        upd_var = tk.BooleanVar(value=updates.enabled())
-        ttk.Checkbutton(win.body, text=t("upd_check_box"), variable=upd_var,
-                        command=lambda: settings.set("check_updates", bool(upd_var.get()))).pack(
-                            side="bottom", anchor="w", pady=(10, 0))
         top = ttk.Frame(win.body)
         top.pack(fill="x")
         em = theme.image("emblem_64")
@@ -256,6 +235,30 @@ class DialogsMixin:
         ttk.Label(head, text=t("about_version", __version__), style="Section.TLabel").pack(anchor="w")
         ttk.Label(head, text=t("about_tagline"), style="Muted.TLabel").pack(anchor="w", pady=(2, 0))
 
+        theme.section(win.body, t("set_head")).pack(fill="x", pady=(16, 6))
+        row = ttk.Frame(win.body)
+        row.pack(anchor="w", pady=(0, 4))
+        ttk.Label(row, text=t("set_theme")).pack(side="left", padx=(0, 10))
+        look = tk.StringVar(value=theme.NAME)
+
+        def on_theme():
+            settings.set("theme", look.get())
+            if look.get() != theme.NAME:
+                win.destroy()
+                self.apply_theme()
+                self.show_settings()
+        for name in theme.PALETTES:
+            ttk.Radiobutton(row, text=t("theme_" + name), value=name, variable=look, style="Seg.TRadiobutton",
+                            command=on_theme).pack(side="left", padx=(0, 6))
+        for key, on, change in (
+                ("popups_box", settings.get("popups") is not False, self.set_popups),
+                ("anim_box", settings.get("animations") is not False, lambda v: settings.set("animations", v)),
+                ("upd_check_box", updates.enabled(), lambda v: settings.set("check_updates", v))):
+            var = tk.BooleanVar(value=on)
+            box = ttk.Checkbutton(win.body, text=t(key), variable=var, command=lambda v=var, c=change: c(bool(v.get())))
+            box.var = var                                    # Tk forgets a variable nobody holds
+            box.pack(anchor="w")
+
         def link(parent, text, url):
             lbl = tk.Label(parent, text=text, fg=theme.RED_GLOW, bg=theme.BG, cursor="hand2", font=theme.FONT)
             lbl.bind("<Button-1>", lambda e: webbrowser.open(url))
@@ -263,13 +266,13 @@ class DialogsMixin:
             lbl.bind("<Leave>", lambda e: lbl.config(fg=theme.RED_GLOW))
             return lbl
 
-        theme.section(win.body, t("about_author")).pack(fill="x", pady=(16, 4))
+        theme.section(win.body, t("about_author")).pack(fill="x", pady=(12, 4))
         row = ttk.Frame(win.body)
         row.pack(anchor="w")
         ttk.Label(row, text="%s · MIT  —  " % AUTHOR).pack(side="left")
         link(row, REPO_URL.replace("https://", ""), REPO_URL).pack(side="left")
 
-        theme.section(win.body, t("about_credits")).pack(fill="x", pady=(14, 4))
+        theme.section(win.body, t("about_credits")).pack(fill="x", pady=(10, 2))
         for name, who, lic, url in (
                 ("lib.remnant2.saves", "Andrew Savinykh", "MIT", "https://github.com/AndrewSav/lib.remnant2.saves"),
                 ("lib.remnant2.analyzer", "Andrew Savinykh", "MIT", "https://github.com/AndrewSav/lib.remnant2.analyzer"),
@@ -278,20 +281,20 @@ class DialogsMixin:
                 ("RemnantOverseer", "Angelore", "MIT", "https://github.com/Angelore/remnant-two-overseer"),
                 ("Montserrat", "The Montserrat Project Authors", "SIL OFL 1.1", "https://github.com/JulietaUla/Montserrat")):
             r = ttk.Frame(win.body)
-            r.pack(anchor="w", pady=1)
+            r.pack(anchor="w")
             link(r, name, url).pack(side="left")
             ttk.Label(r, text="  %s · %s" % (who, lic), style="Muted.TLabel").pack(side="left")
 
-        theme.section(win.body, t("about_files")).pack(fill="x", pady=(14, 4))
+        theme.section(win.body, t("about_files")).pack(fill="x", pady=(10, 2))
         frozen = getattr(sys, "frozen", False)
         info = [t("about_settings", settings.PATH)]
         # the .exe and the .pyw (no console) both log here; a console run prints to the terminal instead
         info.append(t("about_log", os.path.join(_log_dir(), "editor.log")))
         info.append("Python %s · Tk %s · %s" % (platform.python_version(), self.tk.call("info", "patchlevel"),
                                                 "exe" if frozen else "source"))
-        ttk.Label(win.body, text="\n".join(info), style="Muted.TLabel", justify="left", wraplength=600).pack(anchor="w")
-        ttk.Label(win.body, text=t("about_disclaimer"), style="Muted.TLabel", wraplength=600,
-                  justify="left").pack(anchor="w", pady=(14, 0))
+        ttk.Label(win.body, text="\n".join(info), style="Muted.TLabel", justify="left", wraplength=theme.px(700)).pack(anchor="w")
+        ttk.Label(win.body, text=t("about_disclaimer"), style="Muted.TLabel", wraplength=theme.px(700),
+                  justify="left").pack(anchor="w", pady=(8, 0))
         # the window grows to fit the content (Windows display scaling makes the text taller than 500 px)
         win.update_idletasks()
         need_w, need_h = win.winfo_reqwidth(), win.winfo_reqheight()

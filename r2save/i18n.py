@@ -436,7 +436,6 @@ S = {
     "ov_traits": ("Очки трейтов", "Trait points"),
     "ov_xp": ("Опыт персонажа", "Character XP"),
     "ov_coll": ("Коллекция", "Collection"),
-    "winter_box": ("Зимняя тема со снегом (с декабря по февраль)", "Winter theme with snow (December to February)"),
     # right-click menus
     "menu_max": ("Улучшить до максимума", "Upgrade to max"),
     "menu_max_n": ("Улучшить до максимума (%d)", "Upgrade to max (%d)"),
@@ -927,7 +926,13 @@ S = {
                     "locked until you buy it — that is how the game treats DLC items received in co-op, so it should "
                     "not break the save (not tested without the DLC).\n\nAdd it? (Asked once per session.)"),
     # about
-    "about_title": ("О программе", "About"),
+    # settings
+    "set_title": ("Настройки", "Settings"),
+    "set_head": ("НАСТРОЙКИ", "SETTINGS"),
+    "set_theme": ("Тема:", "Theme:"),
+    "theme_winter": ("Зимняя", "Winter"),
+    "theme_dark": ("Тёмная", "Dark"),
+    "theme_light": ("Светлая", "Light"),
     "about_version": ("Версия %s", "Version %s"),
     "about_tagline": ("Неофициальный редактор сохранений Remnant 2", "Unofficial save editor for Remnant 2"),
     "about_author": ("АВТОР И ЛИЦЕНЗИЯ", "AUTHOR & LICENSE"),

@@ -172,7 +172,7 @@ in exclusive fullscreen Windows does not draw other windows above it.
 - **Gamepad** (off by default, Xbox and PlayStation pads): tick *Gamepad* on the World analysis tab. Hold both sticks
   down (L3 + R3) for half a second to show or hide the window. While L3 is held, the right stick picks a line and
   changes the list, and a short press of R3 marks the item. The game sees these presses too.
-- The messages can be switched off in the **?** window (*Pop-up messages in the game*).
+- The messages can be switched off in the settings window (the gear) (*Pop-up messages in the game*).
 - **How it works:** the editor only reads the save files after the game has written them, so news arrive a few seconds
   after the game saves. It is an ordinary Windows window: nothing is injected into the game and its memory is not
   touched. The keys are registered with Windows (`RegisterHotKey`), there is no keyboard hook. The gamepad
@@ -222,13 +222,13 @@ python -m venv .venv
   whole `Remnant2SaveEditor` folder, or make a desktop shortcut to the exe.
 - **Update check:** once a day at startup the editor makes one HTTPS request to the GitHub releases API
   (`api.github.com`) and tells you if a newer release exists. It sends nothing but a normal request (your IP address
-  and the user agent `Remnant2SaveEditor/<version>`), and nothing is downloaded unless you ask for it. Turn it off in the **?** window (*Check for updates at startup*) or with `"check_updates": false` in
+  and the user agent `Remnant2SaveEditor/<version>`), and nothing is downloaded unless you ask for it. Turn it off in the settings window (the gear) (*Check for updates at startup*) or with `"check_updates": false` in
   `settings.json` (in 1.5.1 only the file works: the checkbox is cut off at some display scalings; fixed in 1.5.2). Everything else in the editor works offline.
 - **One-click update** (only the .exe folder build, from 1.11.0 on): **Update now** downloads the new archive from this
   repository's releases, checks its SHA-256 against the one GitHub lists, swaps the program files and restarts. If
   anything goes wrong, the old version stays. Your saves, settings and backups are not touched. The script package never
   updates itself.
-- **Rebuild after updating the source**, if you build the .exe yourself. The version is shown in the **?** (About)
+- **Rebuild after updating the source**, if you build the .exe yourself. The version is shown in the settings
   window and in the exe's *Properties → Details*; both come from `__version__` in `r2save/__init__.py`.
 - **"Windows protected your PC" on first launch** (SmartScreen, *Unknown publisher*): this is not an antivirus
   detection. SmartScreen judges reputation: the exe is new, downloaded from the internet and not code-signed.

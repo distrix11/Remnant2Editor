@@ -1,4 +1,4 @@
-"""Dark Remnant-style theme for ttk + dark replacements for messagebox/simpledialog.
+"""Remnant-style themes for ttk (dark, winter, light) + matching replacements for messagebox/simpledialog.
 
 The dialog functions keep the tkinter API (showinfo/showerror/askyesno/askstring/askfloat),
 so the GUI can use them as drop-in replacements.
@@ -27,13 +27,15 @@ HOVER = "#282220"     # table row under the mouse
 FIELD = "#171413"     # entries
 BORDER = "#372f2c"
 TEXT = "#e6ddd1"      # bone
-BRIGHT = "#fff6ee"    # text on red
+BRIGHT = "#fff6ee"    # text that stands out
+ON_RED = "#fff6ee"    # text on red, the same in every theme
 MUTED = "#a4988d"
 DIM = "#7e736b"
 RED = "#a3281f"       # blood red
 RED_HI = "#c73a2e"
 RED_GLOW = "#ec6655"
 RED_DK = "#482019"
+RED_PRESS = "#482019" # the red button held down
 SEL = "#482019"       # selected rows
 GOLD = "#dcb16c"
 OK_GREEN = "#7fc48c"
@@ -41,20 +43,60 @@ OK_GREEN = "#7fc48c"
 RADIUS = 6            # corner radius at 100 % display scaling
 SCALE = 1.0           # display scaling, set by apply()
 
+_DARK = {n: globals()[n] for n in (
+    "BG", "PANEL", "ROW_ALT", "PANEL2", "RAISED", "HOVER", "FIELD", "BORDER", "TEXT", "BRIGHT", "MUTED", "DIM", "RED",
+    "RED_HI", "RED_GLOW", "RED_DK", "RED_PRESS", "SEL", "GOLD", "OK_GREEN")}
 # In winter the greys turn cold and selections icy; red and gold stay.
-_NORMAL = {n: globals()[n] for n in ("BG", "PANEL", "ROW_ALT", "PANEL2", "RAISED", "HOVER", "FIELD", "BORDER", "TEXT",
-                                     "MUTED", "DIM", "SEL")}
 _WINTER = {"BG": "#0f1419", "PANEL": "#161d24", "ROW_ALT": "#192129", "PANEL2": "#212b35", "RAISED": "#2d3a47",
            "HOVER": "#1f2933", "FIELD": "#121920", "BORDER": "#32404d", "TEXT": "#e1e8ed", "MUTED": "#98a8b5",
            "DIM": "#738594", "SEL": "#26475f"}
-WINTER = False        # the winter look is on, set by apply()
+# Paper instead of stone: the accents get darker, so that they can still be read as text.
+_LIGHT = {"BG": "#f3efe9", "PANEL": "#fcfaf7", "ROW_ALT": "#f5f1eb", "PANEL2": "#e7e0d7", "RAISED": "#dad1c6",
+          "HOVER": "#ece5dc", "FIELD": "#ffffff", "BORDER": "#c9bfb3", "TEXT": "#2b2522", "BRIGHT": "#120d0b",
+          "MUTED": "#665c54", "DIM": "#93887e", "RED": "#b02e24", "RED_HI": "#c73a2e", "RED_GLOW": "#b5342a",
+          "RED_DK": "#efc6c0", "RED_PRESS": "#852018", "SEL": "#f0ccc6", "GOLD": "#8a5f10", "OK_GREEN": "#2c7a41"}
+PALETTES = {"winter": dict(_DARK, **_WINTER), "dark": _DARK, "light": dict(_DARK, **_LIGHT)}
+NAME = "dark"         # the theme in use, set by apply()
+WINTER = LIGHT = False
 
 
-def is_winter(day=None):
-    """December to February by the system clock, unless switched off in the ? window."""
+def chosen(day=None):
+    """The theme the player picked. Before the first pick: winter from December to February, else dark."""
     from . import settings
-    day = day or datetime.date.today()
-    return day.month in (12, 1, 2) and settings.get("winter") is not False
+    name = settings.get("theme")
+    if name in PALETTES:
+        return name
+    day = day or datetime.date.today()              # "winter" is the switch of the versions before the themes
+    return "winter" if day.month in (12, 1, 2) and settings.get("winter") is not False else "dark"
+
+
+def windows_is_light():
+    """Whether Windows shows apps in light colours."""
+    if sys.platform != "win32":
+        return False
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as k:
+            return winreg.QueryValueEx(k, "AppsUseLightTheme")[0] == 1
+    except (OSError, ImportError):
+        return False
+
+
+def first_start():
+    """A fresh install follows Windows once; from then on only the player's own choice counts."""
+    from . import settings
+    if windows_is_light():
+        settings.set("theme", "light")
+
+
+class Night:
+    """The theme for what lies above the game: always dark, a bright window would dazzle there."""
+
+    def __getattr__(self, name):
+        if name in _DARK:
+            return PALETTES["winter" if WINTER else "dark"][name]
+        return globals()[name]
 
 
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
@@ -138,8 +180,8 @@ def image(name):
 
 
 def tab_image(name):
-    """Image spec for a notebook tab: muted icon, bone-coloured when selected."""
-    a, b = image("tab_" + name), image("tab_%s_on" % name)
+    """Image spec for a notebook tab: muted icon, standing out when selected."""
+    a, b = image("tab_" + name), image("tab_%s_%s" % (name, "ink" if LIGHT else "on"))
     if a is None:
         return None
     return (a, "selected", b) if b is not None else a
@@ -181,7 +223,7 @@ def rounded(canvas, x0, y0, x1, y1, r=None, **kw):
 
 def menu(parent):
     """Empty context menu in the colours of the theme."""
-    return tk.Menu(parent, tearoff=0, bg=PANEL2, fg=TEXT, activebackground=RED, activeforeground=BRIGHT,
+    return tk.Menu(parent, tearoff=0, bg=PANEL2, fg=TEXT, activebackground=RED, activeforeground=ON_RED,
                    disabledforeground=DIM, bd=0, activeborderwidth=0, relief="flat", font=FONT_M)
 
 
@@ -232,8 +274,8 @@ def _rounded_elements(root, s):
                 ("active", box(*hover)), ("focus", box(*focus)), border=r + 1, sticky="nswe")
     button(pre + "button", (PANEL2, BORDER), (RAISED, DIM), (RED_DK, RED), (PANEL, PANEL2), (PANEL2, RED_HI),
            (RED, RED_GLOW))
-    button(pre + "accent", (RED, RED_HI), (RED_HI, RED_GLOW), (RED_DK, RED), (PANEL, PANEL2), (RED, RED_GLOW),
-           (RED_GLOW, mix(RED_GLOW, BRIGHT, 0.6)))
+    button(pre + "accent", (RED, RED_HI), (RED_HI, RED_GLOW), (RED_PRESS, RED), (PANEL, PANEL2), (RED, RED_GLOW),
+           (RED_GLOW, mix(RED_GLOW, ON_RED, 0.6)))
     for style, el in (("TButton", pre + "button"), ("Accent.TButton", pre + "accent")):
         s.layout(style, [(el, {"sticky": "nswe", "children": [
             ("Button.padding", {"sticky": "nswe", "children": [("Button.label", {"sticky": "nswe"})]})]})])
@@ -283,10 +325,10 @@ def _rounded_elements(root, s):
 
     def check(fill, border, on=0):
         return img(n, n, px(4), fill, border, max(1.0, SCALE), stroke=part(on) if on else None,
-                   stroke_color=BRIGHT, stroke_width=1.8 * m, gap=px(7))
+                   stroke_color=ON_RED, stroke_width=1.8 * m, gap=px(7))
 
     def radio(fill, border, on=0):
-        return img(n, n, n / 2.0, fill, border, max(1.0, SCALE), dot=(n * 0.2 * on, BRIGHT) if on else None,
+        return img(n, n, n / 2.0, fill, border, max(1.0, SCALE), dot=(n * 0.2 * on, ON_RED) if on else None,
                    gap=px(7))
     grow = {"Checkbutton": (0.2, 0.4, 0.6, 0.8, 1, 1), "Radiobutton": (0.3, 0.8, 1.2, 1.45, 1.3, 1.1)}
     for kind, make in (("Checkbutton", check), ("Radiobutton", radio)):
@@ -324,9 +366,10 @@ def _rounded_elements(root, s):
 
 
 def apply(root):
-    global SCALE, WINTER
-    WINTER = is_winter()
-    globals().update(_WINTER if WINTER else _NORMAL)
+    global SCALE, NAME, WINTER, LIGHT
+    NAME = chosen()
+    WINTER, LIGHT = NAME == "winter", NAME == "light"
+    globals().update(PALETTES[NAME])
     root.__dict__.pop("_item_icons", None)
     SCALE = max(1.0, root.winfo_fpixels("1i") / 96.0)
     _resolve_fonts(root)
@@ -363,7 +406,7 @@ def apply(root):
     s.configure("TButton", background=BG, foreground=TEXT, padding=(px(13), px(6)), font=FONT_M, anchor="center")
     s.map("TButton", background=[], foreground=[("disabled", DIM), ("active", BRIGHT)],
           padding=[("pressed", (px(13), px(6) + 1, px(13), px(6) - 1))])      # the label gives way by a pixel
-    s.configure("Accent.TButton", foreground=BRIGHT, font=FONT_B)
+    s.configure("Accent.TButton", foreground=ON_RED, font=FONT_B)
     s.map("Accent.TButton", background=[], foreground=[("disabled", DIM)])
     s.configure("Panel.TButton", background=PANEL)
     s.configure("Panel.Accent.TButton", background=PANEL)
@@ -423,7 +466,7 @@ def apply(root):
 
 
 def dark_titlebar(win):
-    """Windows 10 20H1+/11: dark title bar, Win11: blood-red window border."""
+    """Windows 10 20H1+/11: title bar in the colours of the theme, Win11: blood-red window border."""
     if sys.platform != "win32":
         return
     try:
@@ -431,7 +474,7 @@ def dark_titlebar(win):
         win.update_idletasks()
         hwnd = ctypes.windll.user32.GetParent(win.winfo_id())
         dwm = ctypes.windll.dwmapi
-        on = ctypes.c_int(1)
+        on = ctypes.c_int(0 if LIGHT else 1)
         if dwm.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(on), ctypes.sizeof(on)) != 0:
             dwm.DwmSetWindowAttribute(hwnd, 19, ctypes.byref(on), ctypes.sizeof(on))
 

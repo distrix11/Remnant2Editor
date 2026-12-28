@@ -66,6 +66,7 @@ def _rays(r0, r1, n, turn=0):
 
 
 # one emblem per archetype, drawn for this editor: (colour, lines)
+GEAR = [_gear(), _arc(12, 12, 3)]                          # the settings button
 ARCHETYPES = {
     "hunter": ("#e08a6d", [_arc(12, 12, 7), _arc(12, 12, 1.2, n=8)] + _rays(4.5, 10.3, 4)),
     "medic": ("#8fd19e", [[(9, 3), (15, 3), (15, 9), (21, 9), (21, 15), (15, 15), (15, 21), (9, 21), (9, 15), (3, 15),
@@ -268,14 +269,17 @@ def _mix(a, b, p):
     return "#%02x%02x%02x" % tuple(int(round(x + (y - x) * p)) for x, y in zip(a, b))
 
 
-def photo(widget, kind, size, dim=None, fade=0.55):
-    """PhotoImage of an icon, rendered once per size. `dim`: a background colour to fade it into (owned items)."""
+def photo(widget, kind, size, dim=None, fade=0.55, light=None):
+    """PhotoImage of an icon, rendered once per size, darker on a light theme (`light`: say which it is). `dim`: a background colour to fade it into (owned items)."""
     import tkinter as tk
     root = widget.winfo_toplevel() if widget.master is None else widget._root()
     cache = root.__dict__.setdefault("_item_icons", {})
-    key = (kind, size, dim, fade)
+    from . import theme
+    light = theme.LIGHT if light is None else light
+    key = (kind, size, dim, fade, light)
     if key not in cache:
-        color = COLORS[kind] if dim is None else _mix(COLORS[kind], dim, fade)
+        color = _mix(COLORS[kind], "#2b1a10", 0.42) if light else COLORS[kind]
+        color = color if dim is None else _mix(color, dim, fade)
         lines = [[(x * size / 24.0, y * size / 24.0) for x, y in ln] for ln in ICONS[kind]]
         cache[key] = tk.PhotoImage(master=root, data=shapes.strokes(size, lines, color, 1.5 * size / 24.0))
     return cache[key]

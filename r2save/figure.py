@@ -330,11 +330,15 @@ FIGURES = {
 def _palette(name):
     accent = icons.ARCHETYPES[name][0] if name in icons.ARCHETYPES else theme.RED_HI
     mix, grey = theme.mix, theme.mix(theme.RAISED, theme.PANEL2, 0.3)
+    dark = theme.PANEL2
+    if theme.LIGHT:                                 # cloth as pale as the window would hardly be seen
+        grey, dark = "#8c8178", "#574d46"
     cloth = mix(grey, accent, 0.3)
-    return {"cloth": cloth, "dark": mix(theme.PANEL2, accent, 0.1), "light": mix(cloth, theme.TEXT, 0.25),
+    return {"cloth": cloth, "dark": mix(dark, accent, 0.1), "light": mix(cloth, "#e6ddd1", 0.25),
             "acc": mix(accent, theme.BG, 0.18), "metal": mix(grey, "#b9c4cf", 0.42), "leather": mix(grey,
                 "#a06c42", 0.5),
-            "bone": mix("#cfc3ae", theme.BG, 0.25), "skin": mix("#a98468", theme.BG, 0.3), "void": theme.BG,
+            "bone": mix("#cfc3ae", theme.BG, 0.25), "skin": mix("#a98468", theme.BG, 0.3),
+            "void": "#2b2522" if theme.LIGHT else theme.BG,
             "back": mix(theme.BG, theme.PANEL2, 0.6)}
 
 
