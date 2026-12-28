@@ -1,7 +1,7 @@
 """Inventory tab: the character's items (quantity, upgrade level, delete) and, behind a switch, the catalog of all
 items to add from (tab_add.py). Both share the search box."""
 from .common import *  # noqa: F401,F403
-from .. import collection as coll
+from .. import collection as coll, prism
 from .common import _ask_int, _fmt_local, _INT_TYPES, _ask_int as ask_int  # noqa: F401
 
 
@@ -165,7 +165,8 @@ class InventoryTab:
                 None, (t("del_btn"), self.inv_delete)]
         it = items[0]
         note = (db().by_path.get((it.path or "").lower()) or {}).get("Note") or ""
-        return [(t("qty_btn"), self.inv_qty, it.instance is not None and it.stackable),
+        first = [(t("pr_menu"), lambda: self.show_prism(it)), None] if prism.is_prism(it) else []
+        return first + [(t("qty_btn"), self.inv_qty, it.instance is not None and it.stackable),
                 (t("level_btn"), self.inv_level, it.levelable),
                 (t("menu_max"), lambda: self.inv_max_levels(up), bool(up)), None,
                 (t("menu_where"), lambda: self.show_where(it.name, note), bool(note)),
@@ -207,7 +208,7 @@ class InventoryTab:
             if q and q not in ("%s %s %s" % (it.name, self._english(it.path), it.path)).lower():
                 continue
             qty = it.quantity
-            lvl = it.level
+            lvl = prism.Prism(it).level if prism.is_prism(it) else it.level
             mx = it.max_level if it.levelable else None
             if lvl is None:
                 lvl_s = ""
@@ -276,7 +277,9 @@ class InventoryTab:
         if len(items) > 1:
             return self.inv_level()
         it = items[0]
-        if it.levelable and not it.has_quantity_field:
+        if prism.is_prism(it):
+            self.show_prism(it)
+        elif it.levelable and not it.has_quantity_field:
             self.inv_level()
         elif it.stackable:
             self.inv_qty()
@@ -307,7 +310,7 @@ class InventoryTab:
         if not items:
             return
         if len(items) == 1:
-            return self.ask_level(items[0])
+            return self.show_prism(items[0]) if prism.is_prism(items[0]) else self.ask_level(items[0])
         lvl_items = [it for it in items if it.levelable]
         if not lvl_items:
             return messagebox.showinfo(TITLE, t("max_none"))

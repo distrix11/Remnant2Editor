@@ -44,6 +44,7 @@ jobs:
           python tests/selfupdate_test.py
           python tests/mybuilds_test.py
           python tests/wishlist_test.py
+          python tests/prism_test.py
           python tests/challenges_test.py
           python tests/shortcut_test.py
           python tests/gamepad_test.py

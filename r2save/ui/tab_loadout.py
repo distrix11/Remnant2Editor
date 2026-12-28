@@ -1,6 +1,6 @@
 """Loadout tab: the character in the middle, everything worn around it. A click on a slot picks another owned item."""
 from .common import *  # noqa: F401,F403
-from .. import figure, icons, shapes
+from .. import figure, icons, prism, shapes
 from ..loadout import EDITABLE, REMOVABLE, Loadout, arch_of, entry_of
 from .tiles import Tile, TileGrid
 
@@ -402,7 +402,9 @@ class LoadoutTab:
             return d.item_name(e) if e is not None else item.name if item is not None else None
 
         def level(item, e):
-            if item is None or e is None or e["Type"] in ("prism", "mod", "skill") or not item.levelable:
+            if prism.is_prism(item):
+                return "+%d" % prism.Prism(item).level
+            if item is None or e is None or e["Type"] in ("mod", "skill") or not item.levelable:
                 return ""
             if e["Type"] == "fragment":
                 return fragment_rank(item.level or 1).replace("Ordinary ", "")
@@ -426,7 +428,7 @@ class LoadoutTab:
             for s in lo.subs(item) if item is not None else ():
                 cells.append(Cell(slot, s, s.item, SUB_ICONS.get(s.type, s.type), named(s.entry, s.item),
                                   t("lo_built_in") if s.type == "mod" and s.fixed else level(s.item, s.entry)
-                                  if s.entry else t("itype_" + s.type), not s.fixed, "small"))
+                                  if s.entry else t("itype_" + s.type), not s.fixed or prism.is_prism(s.item), "small"))
         spent, avail = char.trait_budget()
         traits = [tr for tr in char.traits() if tr.level and tr.kind in char.SPENDABLE_KINDS]
         traits.sort(key=lambda tr: (-tr.level - char.trait_gift(tr)[0], tr.name))
@@ -445,7 +447,9 @@ class LoadoutTab:
 
     def _lo_menu(self, cell):
         out = []
-        if cell.edit:
+        if prism.is_prism(cell.item):
+            out.append((t("pr_menu"), lambda: self.show_prism(cell.item)))
+        elif cell.edit:
             out.append((t("lo_change"), lambda: self._lo_open(cell)))
             if cell.item is not None and (cell.sub or cell.slot in REMOVABLE):
                 out.append((t("lo_take_off"), lambda: self._lo_set(cell, None)))
@@ -473,6 +477,8 @@ class LoadoutTab:
         """Owned items for a slot, to pick one."""
         if cell == "traits":
             return self.nb.select(TAB_TRAITS)
+        if prism.is_prism(cell.item):
+            return self.show_prism(cell.item)
         if not cell.edit:
             return self.set_status(t("lo_fixed_" + (cell.sub.type if cell.sub else "arch")))
         if self.pd is not None and self.pd.read_only:

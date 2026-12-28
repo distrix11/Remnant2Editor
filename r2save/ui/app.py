@@ -14,6 +14,7 @@ from .tab_challenges import ChallengesTab
 from .dialogs import DialogsMixin
 from .tab_loadout import LoadoutTab
 from .build_window import BuildMixin
+from .prism_window import PrismMixin
 from .live import LiveMixin
 from . import anim
 from .header import Header
@@ -40,7 +41,7 @@ def _geometry_on_screen(geo):
 
 
 class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, TeleportTab, AnalysisTab, CollectionTab, ChallengesTab,
-          RawTab, DialogsMixin, BuildMixin, LiveMixin, tk.Tk):
+          RawTab, DialogsMixin, BuildMixin, PrismMixin, LiveMixin, tk.Tk):
     def __init__(self, path=None, splash=False):
         theme.register_fonts()
         # no settings.json yet = a fresh install (no "What's new" then); read before anything writes the file

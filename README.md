@@ -291,6 +291,7 @@ python -m venv .venv
 | Adding weapon mods | ✅ a mod was added, put on a weapon and used in game |
 | Adding relic fragments | ✅ *Critical Damage* was added, showed as Regal at level 21 and as Mythic (+10%) at level 31, and was socketed |
 | Changing gear on the Loadout tab | ✅ weapons in all three slots, a mod (*Soulbinder*) and a mutator (*Kill Switch*), an amulet, rings, relic fragments and the relic itself (*Tormented Heart*, the fragments and the prism moved over) were changed, worked and were kept by the game |
+| Changing a prism (bonuses, levels, experience) | ⏳ checked on copies of a real save, not in the game yet |
 | Changing archetypes and skills | ✅ *Hunter* → *Challenger* (level 8): the game accepted it and added the right perks itself. Archetypes at **level 0** have to be started in the game first |
 | Wearing a build from a code | ✅ the earlier gear was put back by its code |
 | Wearing a build from *My builds* | ✅ weapons, armor, rings, the amulet and all trait levels came back as saved |
@@ -715,6 +716,7 @@ with this changelog as notes.
 
 - [**lib.remnant2.saves**](https://github.com/AndrewSav/lib.remnant2.saves) by Andrew Savinykh: the save format; `r2save/core.py` is a Python port (MIT).
 - [**lib.remnant2.analyzer**](https://github.com/AndrewSav/lib.remnant2.analyzer) by Andrew Savinykh: item and loot database (MIT).
+- [**Remnant 2 Prism Planner**](https://github.com/AndrewSav/remnant-two-prism-planner) by Andrew Savinykh: names of the prism bonuses (MIT).
 - [**RemnantOverseer**](https://github.com/Angelore/remnant-two-overseer) by Angelore: item names in all languages but Hungarian, Polish, Turkish and Ukrainian (MIT).
 - [**Montserrat**](https://github.com/JulietaUla/Montserrat): UI font (SIL OFL 1.1).
 

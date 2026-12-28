@@ -7,6 +7,7 @@ Remnant 2 Save Editor is MIT-licensed (see [LICENSE](LICENSE)). It builds on the
 | [lib.remnant2.saves](https://github.com/AndrewSav/lib.remnant2.saves) | `r2save/core.py` is a Python port of this library's save format reader/writer | Andrew Savinykh | MIT |
 | [lib.remnant2.analyzer](https://github.com/AndrewSav/lib.remnant2.analyzer) | `r2save/data/db.json` (items, events, loot sources) | Andrew Savinykh | MIT, see [`r2save/data/LICENSE-lib.remnant2.analyzer`](r2save/data/LICENSE-lib.remnant2.analyzer) |
 | [RemnantOverseer](https://github.com/Angelore/remnant-two-overseer) | `r2save/data/names.json` (English / Russian names, from `GameStrings*.resx`) | Angelore | MIT, see [`r2save/data/LICENSE-RemnantOverseer`](r2save/data/LICENSE-RemnantOverseer) |
+| [Remnant 2 Prism Planner](https://github.com/AndrewSav/remnant-two-prism-planner) | `r2save/data/prisms.json` (names of the prism bonuses, from `GameStrings*.resx`; the list itself comes from lib.remnant2.analyzer) | Andrew Savinykh | MIT, see [`r2save/data/LICENSE-remnant-two-prism-planner`](r2save/data/LICENSE-remnant-two-prism-planner) |
 | [Montserrat](https://github.com/JulietaUla/Montserrat) | `r2save/assets/fonts/*.ttf` (UI font) | The Montserrat Project Authors | SIL Open Font License 1.1, see [`r2save/assets/fonts/OFL.txt`](r2save/assets/fonts/OFL.txt) |
 
 ## lib.remnant2.saves — MIT License

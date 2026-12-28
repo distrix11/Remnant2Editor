@@ -273,6 +273,8 @@ class DialogsMixin:
         for name, who, lic, url in (
                 ("lib.remnant2.saves", "Andrew Savinykh", "MIT", "https://github.com/AndrewSav/lib.remnant2.saves"),
                 ("lib.remnant2.analyzer", "Andrew Savinykh", "MIT", "https://github.com/AndrewSav/lib.remnant2.analyzer"),
+                ("Remnant 2 Prism Planner", "Andrew Savinykh", "MIT",
+                 "https://github.com/AndrewSav/remnant-two-prism-planner"),
                 ("RemnantOverseer", "Angelore", "MIT", "https://github.com/Angelore/remnant-two-overseer"),
                 ("Montserrat", "The Montserrat Project Authors", "SIL OFL 1.1", "https://github.com/JulietaUla/Montserrat")):
             r = ttk.Frame(win.body)
