@@ -43,7 +43,7 @@ for e in entries.values():                      # the targets agree with the cou
         g = next(g for g in none if any(s.e is e for s in g.steps))
         assert g.target == int(e["ChallengeCount"]), (g.key, g.target)
 for lang in i18n.LANGS:
-    i18n.set_lang(lang)
+    i18n.set_lang(lang, persist=False)   # never the settings of the copy the tests run from
     for g in ch.build(*fake({})):
         assert g.text and g.english and g.target > 0 and all(s.name for s in g.steps), g.key
 
