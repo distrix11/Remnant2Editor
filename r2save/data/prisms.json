@@ -2,183 +2,228 @@
 "rows": [
 {
 "id": "CriticalDamage",
-"kind": "single"
+"kind": "single",
+"color": "Red"
 },
 {
 "id": "WeakspotDamage",
-"kind": "single"
+"kind": "single",
+"color": "Red"
 },
 {
 "id": "RangedDamage",
-"kind": "single"
+"kind": "single",
+"color": "Red"
 },
 {
 "id": "MeleeDamage",
-"kind": "single"
+"kind": "single",
+"color": "Red"
 },
 {
 "id": "ModDamage",
-"kind": "single"
+"kind": "single",
+"color": "Red"
 },
 {
 "id": "SkillDamage",
-"kind": "single"
+"kind": "single",
+"color": "Red"
 },
 {
 "id": "ExplosiveDamage",
-"kind": "single"
+"kind": "single",
+"color": "Red"
 },
 {
 "id": "StatusDamage",
-"kind": "single"
+"kind": "single",
+"color": "Red"
 },
 {
 "id": "RangedCriticalChance",
-"kind": "single"
+"kind": "single",
+"color": "Red"
 },
 {
 "id": "MeleeCriticalChance",
-"kind": "single"
+"kind": "single",
+"color": "Red"
 },
 {
 "id": "ModCriticalChance",
-"kind": "single"
+"kind": "single",
+"color": "Red"
 },
 {
 "id": "SkillCriticalChance",
-"kind": "single"
+"kind": "single",
+"color": "Red"
 },
 {
 "id": "RangedFireRate",
-"kind": "single"
+"kind": "single",
+"color": "Red"
 },
 {
 "id": "FirearmChargeSpeed",
-"kind": "single"
+"kind": "single",
+"color": "Red"
 },
 {
 "id": "MeleeAttackSpeed",
-"kind": "single"
+"kind": "single",
+"color": "Red"
 },
 {
 "id": "HealthPercent",
-"kind": "single"
+"kind": "single",
+"color": "Blue"
 },
 {
 "id": "HealthFlat",
-"kind": "single"
+"kind": "single",
+"color": "Blue"
 },
 {
 "id": "HealthRegen",
-"kind": "single"
+"kind": "single",
+"color": "Blue"
 },
 {
 "id": "HealingEfficacy",
-"kind": "single"
+"kind": "single",
+"color": "Blue"
 },
 {
 "id": "GreyHealthRate",
-"kind": "single"
+"kind": "single",
+"color": "Blue"
 },
 {
 "id": "StaminaPercent",
-"kind": "single"
+"kind": "single",
+"color": "Blue"
 },
 {
 "id": "StaminaFlat",
-"kind": "single"
+"kind": "single",
+"color": "Blue"
 },
 {
 "id": "DamageReduction",
-"kind": "single"
+"kind": "single",
+"color": "Blue"
 },
 {
 "id": "ArmorPercent",
-"kind": "single"
+"kind": "single",
+"color": "Blue"
 },
 {
 "id": "ArmorFlat",
-"kind": "single"
+"kind": "single",
+"color": "Blue"
 },
 {
 "id": "ShieldPercent",
-"kind": "single"
+"kind": "single",
+"color": "Blue"
 },
 {
 "id": "ShieldDuration",
-"kind": "single"
+"kind": "single",
+"color": "Blue"
 },
 {
 "id": "EvadeSpeed",
-"kind": "single"
+"kind": "single",
+"color": "Blue"
 },
 {
 "id": "EvadeDistance",
-"kind": "single"
+"kind": "single",
+"color": "Blue"
 },
 {
 "id": "ReviveSpeed",
-"kind": "single"
+"kind": "single",
+"color": "Blue"
 },
 {
 "id": "MovementSpeed",
-"kind": "single"
+"kind": "single",
+"color": "Yellow"
 },
 {
 "id": "WeaponSpread",
-"kind": "single"
+"kind": "single",
+"color": "Yellow"
 },
 {
 "id": "IdealRange",
-"kind": "single"
+"kind": "single",
+"color": "Yellow"
 },
 {
 "id": "ReloadSpeed",
-"kind": "single"
+"kind": "single",
+"color": "Yellow"
 },
 {
 "id": "SwapSpeed",
-"kind": "single"
+"kind": "single",
+"color": "Yellow"
 },
 {
 "id": "AmmoReserves",
-"kind": "single"
+"kind": "single",
+"color": "Yellow"
 },
 {
 "id": "ProjectileSpeed",
-"kind": "single"
+"kind": "single",
+"color": "Yellow"
 },
 {
 "id": "HeatReduction",
-"kind": "single"
+"kind": "single",
+"color": "Yellow"
 },
 {
 "id": "CastSpeed",
-"kind": "single"
+"kind": "single",
+"color": "Yellow"
 },
 {
 "id": "ModGeneration",
-"kind": "single"
+"kind": "single",
+"color": "Yellow"
 },
 {
 "id": "ModDuration",
-"kind": "single"
+"kind": "single",
+"color": "Yellow"
 },
 {
 "id": "SkillCooldown",
-"kind": "single"
+"kind": "single",
+"color": "Yellow"
 },
 {
 "id": "SkillDuration",
-"kind": "single"
+"kind": "single",
+"color": "Yellow"
 },
 {
 "id": "ConsumableSpeed",
-"kind": "single"
+"kind": "single",
+"color": "Yellow"
 },
 {
 "id": "ConsumableDuration",
-"kind": "single"
+"kind": "single",
+"color": "Yellow"
 },
 {
 "id": "WeakspotDamageCriticalDamage",

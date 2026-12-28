@@ -377,7 +377,7 @@ def apply(root):
     # notebook: flat tabs, the selected one is marked by the underline of ui/anim.py TabMotion
     s.configure("TNotebook", background=BG, borderwidth=0, tabmargins=(0, 2, 0, 0), bordercolor=BG, lightcolor=BG,
                 darkcolor=BG)
-    tab_pad = (px(10), px(8), px(10), px(9))
+    tab_pad = (px(7), px(8), px(7), px(9))
     s.configure("TNotebook.Tab", background=BG, foreground=MUTED, padding=tab_pad, bordercolor=BG,
                 lightcolor=BG, darkcolor=BG, font=FONT_TAB)
     s.map("TNotebook.Tab",

@@ -532,6 +532,14 @@ S = {
     "lo_fixed_mod": ("Этот мод встроен в оружие", "This mod is part of the weapon"),
     "lo_fixed_prism": ("Призма меняется в игре", "The prism is changed in the game"),
     # the prism window
+    # the Prism tab
+    "tab_prism": ("Призма", "Prism"),
+    "pr_bonuses": ("Бонусы призмы", "Prism bonuses"),
+    "pr_rolls": ("Шансы выпадения", "Roll chances"),
+    "pr_none": ("Призмы ещё нет: она появится здесь, когда ты получишь её в игре", "No prism yet: it shows up here once you get one in the game"),
+    "pr_leg_first": ("Сначала сними легендарный бонус: ему нужны все пять бонусов +10", "Take the legendary bonus off first: it needs all five bonuses at +10"),
+    "pr_full": ("Все пять мест заняты: сначала сними один из бонусов", "All five places are taken: take one of the bonuses off first"),
+    "pr_set_xp": ("Изменить опыт…", "Change experience…"),
     "pr_menu": ("Изменить призму…", "Change the prism…"),
     "pr_empty": ("Выбрать бонус…", "Choose a bonus…"),
     "pr_legend": ("Легендарный бонус…", "Legendary bonus…"),
@@ -541,7 +549,6 @@ S = {
     "pr_xp_of": ("из %s до следующего уровня", "of %s for the next level"),
     "pr_xp_next": ("Хватит на уровень", "Fill for a level"),
     "pr_xp_full": ("Это наибольший уровень", "This is the highest level"),
-    "pr_apply": ("Применить", "Apply"),
     "pr_pick": ("Выбор бонуса", "Choose a bonus"),
     "pr_choose": ("Выбрать", "Choose"),
     "pr_col_bonus": ("Бонус", "Bonus"),

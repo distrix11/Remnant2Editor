@@ -31,6 +31,8 @@ def main(db_path, folder):
         row = {"id": e["Id"].split("_", 1)[1], "kind": KINDS[e["Type"]]}
         if e["Type"] == "fusion":
             row["parts"] = [by_fragment[e["Fragment1"]], by_fragment[e["Fragment2"]]]
+        elif e["Type"] == "prismslot":
+            row["color"] = e["Color"]
         rows.append(row)
     names, notes = {}, {}
     for culture, lang in CULTURES.items():

@@ -13,8 +13,8 @@ from .tab_collection import CollectionTab
 from .tab_challenges import ChallengesTab
 from .dialogs import DialogsMixin
 from .tab_loadout import LoadoutTab
+from .tab_prism import PrismTab
 from .build_window import BuildMixin
-from .prism_window import PrismMixin
 from .live import LiveMixin
 from . import anim
 from .header import Header
@@ -40,8 +40,8 @@ def _geometry_on_screen(geo):
     return left <= x + 60 and x + w - 60 <= left + width and top <= y and y + 40 <= top + height
 
 
-class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, TeleportTab, AnalysisTab, CollectionTab, ChallengesTab,
-          RawTab, DialogsMixin, BuildMixin, PrismMixin, LiveMixin, tk.Tk):
+class App(CharacterTab, LoadoutTab, PrismTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, TeleportTab, AnalysisTab, CollectionTab, ChallengesTab,
+          RawTab, DialogsMixin, BuildMixin, LiveMixin, tk.Tk):
     def __init__(self, path=None, splash=False):
         theme.register_fonts()
         # no settings.json yet = a fresh install (no "What's new" then); read before anything writes the file
@@ -455,6 +455,7 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
         self.nb.bind("<<NotebookTabChanged>>", self._on_tab)
         self._tab_overview()
         self._tab_loadout()
+        self._tab_prism()
         self._tab_currency()
         self._tab_inventory()
         self._tab_traits()
@@ -802,7 +803,9 @@ class App(CharacterTab, LoadoutTab, ResourcesTab, InventoryTab, TraitsTab, AddIt
             self.fill_overview()
         elif tab == TAB_LOAD and self.char is not None:
             self.fill_loadout()
-        elif tab == 2 and self.char is not None:
+        elif tab == TAB_PRISM and self.char is not None:
+            self.fill_prism()
+        elif tab == TAB_RES and self.char is not None:
             self.fill_currency()
         elif tab == TAB_INV and self.char is not None:
             cats = sorted({it.category for it in self.char.items()}, key=lambda c: cat_label(c).lower())

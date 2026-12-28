@@ -49,6 +49,12 @@ def ic_character(d, c):
     line(d, [(15.8, 16.8), (15.8, 17.6)], c)
 
 
+def ic_prism(d, c):
+    line(d, [(8.6, 1.8), (13.2, 5.4), (15.4, 10.8), (10.6, 18.2), (5.4, 14.4), (4.6, 7.2)], c, 1.5, closed=True)
+    line(d, [(8.6, 1.8), (9.4, 8.4), (15.4, 10.8)], c, 1.1)
+    line(d, [(9.4, 8.4), (10.6, 18.2)], c, 1.1)
+
+
 def ic_resources(d, c):
     top, mid, bot = (10, 2.2), 7.0, (10, 17.8)
     hexa = [top, (15, mid), (15, 13), bot, (5, 13), (5, mid)]
@@ -137,7 +143,7 @@ TABS = {
     "challenges": ic_challenges,
     "loadout": ic_loadout,
     "character": ic_character, "resources": ic_resources, "inventory": ic_inventory, "traits": ic_traits,
-    "add": ic_add, "teleport": ic_teleport, "analysis": ic_analysis, "raw": ic_raw, "collection": ic_collection,
+    "prism": ic_prism, "add": ic_add, "teleport": ic_teleport, "analysis": ic_analysis, "raw": ic_raw, "collection": ic_collection,
 }
 
 

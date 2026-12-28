@@ -31,16 +31,18 @@ TITLE = "Remnant 2 Save Editor"
 LOG_HINT = r"%APPDATA%\Remnant2SaveEditor\editor.log"
 RAW_LIMIT = 3000
 TAB_LOAD = 1
-TAB_INV = 3
-TAB_TRAITS = 4
-TAB_TP = 5
-TAB_AN = 6
-TAB_COL = 7
-TAB_CH = 8
-TAB_RAW = 9
-TAB_IDS = ("character", "loadout", "resources", "inventory", "traits", "teleport", "analysis", "collection",
+TAB_PRISM = 2
+TAB_RES = 3
+TAB_INV = 4
+TAB_TRAITS = 5
+TAB_TP = 6
+TAB_AN = 7
+TAB_COL = 8
+TAB_CH = 9
+TAB_RAW = 10
+TAB_IDS = ("character", "loadout", "prism", "resources", "inventory", "traits", "teleport", "analysis", "collection",
            "challenges", "raw")
-PROFILE_TABS = (0, TAB_LOAD, 2, TAB_INV, TAB_TRAITS, TAB_COL, TAB_CH)
+PROFILE_TABS = (0, TAB_LOAD, TAB_PRISM, TAB_RES, TAB_INV, TAB_TRAITS, TAB_COL, TAB_CH)
 ALL = "__all__"
 
 _INT_TYPES = {
