@@ -113,6 +113,10 @@ def fragment_rank(level):
     return FRAGMENT_RANKS[tier] + (" +%d" % plus if plus else "")
 
 
+def is_fragment(path):
+    return (db().by_path.get((path or "").lower()) or {}).get("Type") == "fragment"
+
+
 LOOT_TYPES = {"ring", "amulet", "armor", "relic", "engram", "consumable", "concoction", "material",
               "mutator", "weapon", "mod", "fragment", "trait", "armorspecial", "specialmod", "prism", "dream"}
 

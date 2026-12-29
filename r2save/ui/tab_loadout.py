@@ -460,7 +460,7 @@ class LoadoutTab:
                 if arch is not None:
                     out.append((t("set_xp"), lambda a=arch: self.arch_set_xp(arch=a)))
             elif cell.item.levelable:
-                out.append((t("level_btn"), lambda it=cell.item: self.ask_level(it)))
+                out.append((self._level_text([cell.item]), lambda it=cell.item: self.ask_level(it)))
             path = cell.item.path
             note = (db().by_path.get((path or "").lower()) or {}).get("Note") or ""
             out.append(None)

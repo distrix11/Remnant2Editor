@@ -20,7 +20,7 @@ from ..profile import (Profile, CURRENCIES, ARCHETYPE_MAX_XP, ARCHETYPE_LEVEL_XP
 from ..storage import default_save_dirs, game_running, launch_game, list_backups, restore, save_dir_of
 from ..world import WorldSave, is_world_save, point_hint, quest_id_of
 from ..doc import Doc, StaleFileError, UnknownFormatError
-from ..itemdb import MAX_LEVEL_FRAGMENT, fragment_rank, db, ADD_RULES, world_label, localized, archetype_label
+from ..itemdb import FRAGMENT_RANKS, MAX_LEVEL_FRAGMENT, fragment_rank, is_fragment, db, ADD_RULES, world_label, localized, archetype_label
 from ..analyzer import analyze
 from . import anim
 

@@ -367,12 +367,14 @@ S = {
                      "уровень лучшего фрагмента персонажа. Навыки отсюда не добавляются.",
                      "Weapons are added at +0, boss weapons with their built-in mod. Relic fragments get the level of "
                      "the character's best fragment. Skills can't be added here."),
-    "level_prompt_fragment": ("Уровень фрагмента: от него зависит редкость.\n"
-                              "1 Cracked, 6 Ordinary, 11 Solid, 16 Polished, 21 Regal, 26 Flawless, 31 Mythic.\n"
-                              "Лучший фрагмент этого персонажа: %d (%s).",
-                              "Fragment level: it decides the rarity.\n"
-                              "1 Cracked, 6 Ordinary, 11 Solid, 16 Polished, 21 Regal, 26 Flawless, 31 Mythic.\n"
-                              "This character's best fragment: %d (%s)."),
+    # fragment rarity
+    "rank_btn": ("Редкость фрагмента…", "Fragment rarity…"),
+    "rank_n": ("Редкость фрагментов (%d)…", "Fragment rarity (%d)…"),
+    "rank_pick": ("Редкость:", "Rarity:"),
+    "rank_step": ("Улучшение:", "Upgrade:"),
+    "rank_now": ("Сейчас: %s", "Now: %s"),
+    "rank_best": ("Лучший фрагмент этого персонажа: %s", "This character's best fragment: %s"),
+    "rank_set": ("Поставить %s", "Set to %s"),
     "itype_ring": ("Кольцо", "Ring"), "itype_amulet": ("Амулет", "Amulet"), "itype_armor": ("Броня", "Armor"),
     "itype_relic": ("Реликвия", "Relic"), "itype_engram": ("Энграмма", "Engram"),
     "itype_consumable": ("Расходник", "Consumable"), "itype_concoction": ("Настойка", "Concoction"),

@@ -429,7 +429,7 @@ class PrismTab:
     def _pr_open(self, cell):
         """A click on the picture."""
         if cell.kind == "frag":
-            return self.nb.select(TAB_LOAD)
+            return self.ask_level(cell.item)
         if not cell.edit:
             return None
         if cell.kind == "prism":

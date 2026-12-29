@@ -46,6 +46,8 @@ class AddItemTab:
         self.cat_add_btn = ttk.Button(r, text=t("add_selected"), style="Accent.TButton",
                                       command=self.add_from_catalog)
         self.cat_add_btn.pack(side="left", padx=(8, 0))
+        self.cat_lvl_btn = ttk.Button(r, text=t("level_btn"), command=self.level_from_catalog)      # of owned items
+        self.cat_lvl_btn.pack(side="left", padx=(8, 0))
         self.cat_set_btn = ttk.Button(r, text=t("add_set"), command=self.add_set_from_catalog)   # shown for armor only
         self.cat_rem_btn = ttk.Button(r, text=t("remove_selected"), command=self.remove_from_catalog)
         self.cat_rem_btn.pack(side="left", padx=(18, 0))
@@ -199,6 +201,17 @@ class AddItemTab:
                       (t("menu_copy_path"), lambda: self.copy_text(path)), None,
                       (t("remove_selected"), self.remove_from_catalog, not new)]
 
+    def _cat_levelable(self):
+        """The character's items among the selected ones that can be upgraded."""
+        want = {e["ProfileId"].lower() for e in self._cat_selected()}
+        return [it for it in self.char.items() if (it.path or "").lower() in want and it.levelable and (
+            it.max_level or is_fragment(it.path))] if want and self.char is not None else []
+
+    def level_from_catalog(self):
+        items = self._cat_levelable()
+        if items:
+            self.ask_level(items[0]) if len(items) == 1 else self.ask_levels(items)
+
     def _cat_sel(self, _e=None):
         rows = self._cat_selected()
         owned = self._owned_paths() if self.char is not None else set()
@@ -207,6 +220,11 @@ class AddItemTab:
         has_qty = any(ADD_RULES.get(e["Type"], (None, False))[1] for e in rows) if rows else False
         if hasattr(self, "cat_qty_entry"):
             self.cat_qty_entry.state(["!disabled" if has_qty else "disabled"])
+        if hasattr(self, "cat_lvl_btn"):
+            up = self._cat_levelable()
+            self._show_level_btn(self.cat_lvl_btn, up)
+            if n_new:
+                self.cat_lvl_btn.config(style="TButton")        # adding comes first
         if hasattr(self, "cat_rem_btn"):
             self.cat_rem_btn.state(["!disabled" if n_have else "disabled"])
         self.cat_add_btn.config(text=t("add_selected_n", n_new) if len(rows) > 1 else t("add_selected"))

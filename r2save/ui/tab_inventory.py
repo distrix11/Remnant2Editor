@@ -53,10 +53,12 @@ class InventoryTab:
                                         command=lambda: self.show_catalog())
         b = ttk.Frame(f)
         b.pack(anchor="w", pady=(6, 0))
-        ttk.Button(b, text=t("tab_add"), style="Accent.TButton", command=lambda: self.show_catalog()).pack(side="left")
-        ttk.Button(b, text=t("qty_btn"), command=self.inv_qty).pack(side="left", padx=(18, 0))
-        ttk.Button(b, text=t("level_btn"), command=self.inv_level).pack(side="left", padx=6)
+        self.inv_add_btn = ttk.Button(b, text=t("tab_add"), style="Accent.TButton", command=lambda: self.show_catalog())
+        self.inv_add_btn.pack(side="left")
+        self.inv_lvl_btn = ttk.Button(b, text=t("level_btn"), command=self.inv_level)
+        self.inv_lvl_btn.pack(side="left", padx=(18, 6))
         ttk.Button(b, text=t("inv_max_btn"), command=self.inv_max_levels).pack(side="left")
+        ttk.Button(b, text=t("qty_btn"), command=self.inv_qty).pack(side="left", padx=(18, 0))
         ttk.Button(b, text=t("del_btn"), command=self.inv_delete).pack(side="left", padx=(18, 0))
         self.inv_path = ttk.Label(f, text="", style="Muted.TLabel", wraplength=theme.px(1050), justify="left")
         self.inv_path.pack(anchor="w", pady=(6, 0))
@@ -167,7 +169,7 @@ class InventoryTab:
         note = (db().by_path.get((it.path or "").lower()) or {}).get("Note") or ""
         first = [(t("pr_menu"), lambda: self.show_prism(it)), None] if prism.is_prism(it) else []
         return first + [(t("qty_btn"), self.inv_qty, it.instance is not None and it.stackable),
-                (t("level_btn"), self.inv_level, it.levelable),
+                (self._level_text([it]), self.inv_level, it.levelable),
                 (t("menu_max"), lambda: self.inv_max_levels(up), bool(up)), None,
                 (t("menu_where"), lambda: self.show_where(it.name, note), bool(note)),
                 (t("menu_collection"), lambda: self.show_in_collection(it.path), self.in_collection(it.path)),
@@ -234,6 +236,10 @@ class InventoryTab:
     def _inv_sel(self, _e=None):
         """Selected item: where it comes from in the game (same hint as the Add item catalog) and its path."""
         n = len(self.inv_t.selected_all())
+        up = [it for it in (self._inv_items.get(i) for i in self.inv_t.selected_all())
+              if it is not None and (it.levelable or prism.is_prism(it))]
+        self._show_level_btn(self.inv_lvl_btn, up)
+        self.inv_add_btn.config(style="TButton" if up else "Accent.TButton")      # one red button at a time
         if n > 1:
             self.inv_path.config(text=t("inv_n_selected", n))
             return
@@ -244,6 +250,16 @@ class InventoryTab:
         e = db().by_path.get((it.path or "").lower())
         note = (e or {}).get("Note") or ""
         self.inv_path.config(text=self._hint_line(note, it.path))
+
+    @staticmethod
+    def _level_text(items):
+        """What changing the level of these items is called: fragments have a rarity."""
+        return t("rank_btn" if items and all(is_fragment(it.path) for it in items) else "level_btn")
+
+    def _show_level_btn(self, btn, items):
+        """The upgrade button: red as soon as the selection can be upgraded, grey when it cannot."""
+        btn.config(text=self._level_text(items), style="Accent.TButton" if items else "TButton")
+        btn.state(["!disabled" if items else "disabled"])
 
     @staticmethod
     def _english(path):
@@ -319,9 +335,8 @@ class InventoryTab:
     def _level_range(self, it):
         """(lowest, highest, prompt) for the upgrade level of an item."""
         mx = it.max_level
-        if (db().by_path.get((it.path or "").lower()) or {}).get("Type") == "fragment":
-            best = self.char.best_fragment_level()
-            return 1, MAX_LEVEL_FRAGMENT, t("level_prompt_fragment", best, fragment_rank(best))
+        if is_fragment(it.path):                               # see ask_rank
+            return 1, MAX_LEVEL_FRAGMENT, ""
         if mx is None:
             return 0, 20, t("level_prompt")
         return 0, mx, t("level_prompt_special" if it.is_special_weapon else "level_prompt_max", mx)
@@ -330,6 +345,8 @@ class InventoryTab:
         """Ask for the upgrade level of one item and set it."""
         if not it.levelable:
             return messagebox.showinfo(TITLE, t("not_levelable", it.name, it.instance_type))
+        if is_fragment(it.path):
+            return self.ask_rank([it])
         old = it.level or 0
         lo, hi, prompt = self._level_range(it)
         v = _ask_int(self, it.name, prompt, max(lo, min(old, hi)), lo, hi)
@@ -339,6 +356,8 @@ class InventoryTab:
 
     def ask_levels(self, items):
         """One level for several items; each stops at its own limits."""
+        if all(is_fragment(it.path) for it in items):
+            return self.ask_rank(items)
         ranges = [self._level_range(it) for it in items]
         lo, hi = min(r[0] for r in ranges), max(r[1] for r in ranges)
         v = _ask_int(self, TITLE, t("level_prompt_many", len(items)), hi, lo, hi)
@@ -346,6 +365,9 @@ class InventoryTab:
             return
         todo = [(it, max(r[0], min(v, r[1]))) for it, r in zip(items, ranges)]
         todo = [(it, x) for it, x in todo if x != (it.level or 0)]
+        self._set_levels(todo, v)
+
+    def _set_levels(self, todo, v):
         if not todo:
             return
 
@@ -353,6 +375,59 @@ class InventoryTab:
             for it, x in todo:
                 it.set_level(x)
         self._edit(self.pd, t("levels_change", len(todo), v), apply)
+
+    def ask_rank(self, items):
+        """Pick the rarity of relic fragments by its name, with the steps up to the next one."""
+        if self.pd is not None and self.pd.read_only:
+            return messagebox.showinfo(TITLE, t("ro_edit", self.pd.name))
+        now = items[0].level or 1 if len(items) == 1 else max(it.level or 1 for it in items)
+        tier, step = divmod(min(now, MAX_LEVEL_FRAGMENT) - 1, 5)
+        win = DarkWindow(self, items[0].name if len(items) == 1 else t("rank_n", len(items)), "640x250")
+        rank, plus = tk.IntVar(value=tier), tk.IntVar(value=step)
+        lines = ([t("rank_now", "%s (%d)" % (fragment_rank(now), now))] if len(items) == 1 else []) + [
+            t("rank_best", fragment_rank(self.char.best_fragment_level()))]
+        ttk.Label(win.body, text="   ·   ".join(lines), style="Muted.TLabel").pack(anchor="w", pady=(0, 10))
+
+        def level():
+            return min(MAX_LEVEL_FRAGMENT, rank.get() * 5 + 1 + plus.get())
+
+        def row(caption, names, var):
+            ttk.Label(win.body, text=caption).pack(anchor="w", pady=(4, 4))
+            f = ttk.Frame(win.body)
+            f.pack(anchor="w", pady=(0, 6))
+            out = [ttk.Radiobutton(f, text=n, value=i, variable=var, style="Seg.TRadiobutton", command=show)
+                   for i, n in enumerate(names)]
+            for b in out:
+                b.pack(side="left", padx=(0, 4))
+            return out
+
+        def show():
+            top = rank.get() == len(FRAGMENT_RANKS) - 1
+            if top:
+                plus.set(0)                                     # nothing above Mythic
+            for b in steps:
+                b.state(["disabled" if top else "!disabled"])
+            ok.config(text=t("rank_set", fragment_rank(level())))
+            ok.state(["disabled" if all((it.level or 1) == level() for it in items) else "!disabled"])
+
+        def apply():
+            v = level()
+            win.destroy()
+            if len(items) == 1:
+                it, old = items[0], items[0].level or 1
+                return self._edit(self.pd, "%s: %s → %s" % (it.name, fragment_rank(old), fragment_rank(v)),
+                                  lambda: it.set_level(v))
+            self._set_levels([(it, v) for it in items if (it.level or 1) != v], v)
+        row(t("rank_pick"), FRAGMENT_RANKS, rank)
+        steps = row(t("rank_step"), ["+%d" % i for i in range(5)], plus)
+        bar = ttk.Frame(win.body)
+        bar.pack(side="bottom", fill="x")
+        ok = ttk.Button(bar, style="Accent.TButton", command=apply)
+        ok.pack(side="left")
+        ttk.Button(bar, text=t("cancel"), command=win.destroy).pack(side="right")
+        show()
+        self._rank_win = {"win": win, "rank": rank, "plus": plus, "show": show, "ok": ok}
+        return win
 
     def level_menu(self, paths):
         """Right-click entries that change the level of the items the character owns among `paths` (used by the
@@ -366,9 +441,10 @@ class InventoryTab:
             tr = next((x for x in self.char.traits() if (x.path or "").lower() in want), None)
             return [(t("trait_level_btn"), lambda: self.trait_level(tr))] if tr is not None and len(want) == 1 else []
         if len(items) == 1 and len(want) == 1:
-            return [(t("level_btn"), lambda: self.ask_level(items[0])),
+            return [(self._level_text(items), lambda: self.ask_level(items[0])),
                     (t("menu_max"), lambda: self.inv_max_levels(up), bool(up))]
-        return [(t("menu_level_n", len(items)), lambda: self.ask_levels(items)),
+        many = "rank_n" if all(is_fragment(it.path) for it in items) else "menu_level_n"
+        return [(t(many, len(items)), lambda: self.ask_levels(items)),
                 (t("menu_max_n", len(up)), lambda: self.inv_max_levels(up), bool(up))]
 
     def inv_delete(self):
