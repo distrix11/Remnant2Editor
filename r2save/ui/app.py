@@ -867,7 +867,7 @@ class App(CharacterTab, LoadoutTab, PrismTab, ResourcesTab, InventoryTab, Traits
         tm = getattr(self, "tab_motion", None)
         if tm is not None and self.winfo_viewable():
             try:
-                tm.changed(self.nametowidget(self.nb.select()))
+                tm.changed()
             except (KeyError, tk.TclError):
                 tm.snap()
 

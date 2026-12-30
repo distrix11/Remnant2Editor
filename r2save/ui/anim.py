@@ -1,4 +1,4 @@
-"""Small animations for the Tk GUI: startup splash, tab underline that glides, content that slides in, and the
+"""Small animations for the Tk GUI: startup splash, tab underline that glides, pages that dissolve into each other, and the
 answer to a click (buttons, check boxes, cards, tiles, table rows).
 
 Tk has no per-widget transparency, so everything here is drawn on a Canvas or done with geometry / window alpha.
@@ -14,6 +14,7 @@ from tkinter import ttk
 from .. import settings
 from .. import theme
 from ..i18n import t
+from .veil import Veil
 
 FRAME_MS = 12
 
@@ -96,7 +97,7 @@ def next_frame(widget, step):
     _clock.next(widget, step)
 
 
-def animate(widget, ms, step, done=None):
+def animate(widget, ms, step, done=None, ease=ease_out):
     """Call step(eased progress 0..1) every frame for `ms` milliseconds, then done(). A late frame (the click also
     made the page redraw) delays the animation instead of making it jump."""
     state = [time.perf_counter(), 0.0]        # last frame, time spent moving
@@ -111,7 +112,7 @@ def animate(widget, ms, step, done=None):
         state[1] += min(now - state[0], 0.020)
         state[0] = now
         p = state[1] * 1000.0 / ms
-        step(ease_out(p))
+        step(ease(p))
         if p < 1:
             _clock.next(widget, tick)
         elif done is not None:
@@ -482,9 +483,9 @@ class Splash(tk.Toplevel):
 # --- tabs -----------------------------------------------------------------------------------------------------
 
 class TabMotion:
-    """A red underline that glides to the selected tab, and the page content that slides in from the right."""
+    """A red underline that glides to the selected tab, while the old page dissolves into the new one."""
 
-    GLIDE_MS = 240
+    GLIDE_MS, FADE_MS = 320, 280
 
     def __init__(self, nb):
         self.nb = nb
@@ -494,7 +495,63 @@ class TabMotion:
         self.line = self.strip.create_rectangle(0, 0, 0, 0, fill=theme.RED_HI, outline="")
         self._x = None            # (x0, x1) of the underline as drawn now
         self._job = 0
+        self._veil, self._veil_job = None, 0
         nb.bind("<Configure>", lambda e: nb.after_idle(self.snap), add="+")
+        nb.bind("<ButtonPress-1>", self._press, add="+")        # comes before the tab changes
+        choose = nb.select
+
+        def select(tab=None):
+            """The same as before, but with a look at the old page first."""
+            if tab is not None:
+                try:
+                    if nb.index(tab) != nb.index("current"):
+                        self._hold()
+                except tk.TclError:
+                    pass
+            return choose(tab)
+        nb.select = select
+
+    def _press(self, e):
+        try:
+            i = self.nb.index("@%d,%d" % (e.x, e.y))
+            if i != self.nb.index("current") and str(self.nb.tab(i, "state")) == "normal":
+                self._hold()
+        except tk.TclError:             # not on a tab
+            pass
+
+    def _hold(self):
+        """Keep the picture of the page that is about to go."""
+        nb = self.nb
+        if not enabled() or not nb.winfo_viewable():
+            return
+        try:
+            old, self._veil = self._veil, Veil(nb.nametowidget(nb.tabs()[nb.index("current")]))
+        except (OSError, KeyError, IndexError, tk.TclError):
+            old, self._veil = self._veil, None
+        if old is not None:
+            old.close()
+        self._veil_job = job = self._veil_job + 1
+        nb._root().after(1000, lambda: self._drop(job))         # in case the tab does not change after all
+
+    def _drop(self, job):
+        if job == self._veil_job and self._veil is not None:
+            self._veil.close()
+            self._veil = None
+
+    def _dissolve(self):
+        """Fade the old page out once the new one is drawn."""
+        if self._veil is None:
+            return
+        self._veil_job = job = self._veil_job + 1
+        veil, root = self._veil, self.nb._root()                # the root stays when the interface is rebuilt
+        root.update_idletasks()
+
+        def step(p):
+            if job == self._veil_job:
+                veil.fade(1 - p)
+        # two frames for the new page to get onto the screen
+        next_frame(root, lambda: next_frame(root, lambda: animate(
+            root, self.FADE_MS, step, lambda: self._drop(job), ease_in_out)))
 
     def _tab_span(self, index):
         """Pixel range of tab `index` in the tab row (ttk has no bbox for tabs: probe with index('@x,y'))."""
@@ -580,8 +637,8 @@ class TabMotion:
                 pass
         tick()
 
-    def changed(self, page=None):
-        """The selected tab changed: glide the underline, slide the page content in."""
+    def changed(self):
+        """The selected tab changed: glide the underline, dissolve the old page."""
         if not enabled():
             self.snap()
             return
@@ -595,28 +652,4 @@ class TabMotion:
             self.snap()
         else:
             self._glide(span)
-        if page is not None:
-            slide_in(page)
-
-
-def slide_in(page, dist=26, ms=200):
-    """Content of a notebook page moves in from the right by `dist` px (animated left padding)."""
-    try:
-        pad = [int(str(v)) for v in str(page.cget("padding")).split()] or [4, 12, 4, 4]
-    except (tk.TclError, ValueError):
-        return
-    while len(pad) < 4:
-        pad.append(pad[-1])
-    base = pad[0]
-    rest = pad[1:]
-    if getattr(page, "_sliding", False):
-        return
-    page._sliding = True
-
-    def step(p):
-        page.configure(padding=[int(base + dist * (1 - p))] + rest)
-
-    def done():
-        page.configure(padding=[base] + rest)
-        page._sliding = False
-    animate(page, ms, step, done)
+        self._dissolve()
