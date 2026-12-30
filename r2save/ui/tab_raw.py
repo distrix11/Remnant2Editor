@@ -13,6 +13,7 @@ def _raw_editable(p):
 class RawTab:
     def _tab_raw(self):
         f = self._frame(t("tab_raw"), "raw")
+        ttk.Label(f, text=t("raw_warn"), style="Warn.TLabel", wraplength=theme.px(1050)).pack(anchor="w", pady=(0, 6))
         top = ttk.Frame(f)
         top.pack(fill="x", pady=(0, 6))
         ttk.Label(top, text=t("raw_source")).pack(side="left")
@@ -39,7 +40,7 @@ class RawTab:
         raw_edit_btn = ttk.Button(b, text=t("edit"), command=self.raw_edit)
         raw_edit_btn.pack(side="left")
         set_tooltip(raw_edit_btn, t("tip_raw_edit"))
-        ttk.Label(f, style="Muted.TLabel", text=t("raw_note")).pack(anchor="w", pady=(6, 0))
+        help_mark(b, t("raw_note")).pack(side="left", padx=(12, 0))
         self.raw_t.on_activate(self.raw_edit)
         self.raw_t.on_menu(self._raw_menu)
 
@@ -95,6 +96,10 @@ class RawTab:
         path, p = self._raw_rows[int(sel)]
         typ = p.type.name
         title = path.rsplit(".", 1)[-1]
+        if (_raw_editable(p) or typ == "BoolProperty") and not getattr(self, "_raw_agreed", False):  # once per start
+            if not messagebox.askyesno(TITLE, t("raw_first"), safe_default=True):
+                return
+            self._raw_agreed = True
         if typ == "BoolProperty":
             cur = bool(p.value)
             nxt = not cur

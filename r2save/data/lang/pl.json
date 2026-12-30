@@ -295,6 +295,8 @@
 "build_lvl_done": "Ulepszone przedmioty: %d.",
 "build_lvl_only": "Wszystko z tego buildu jest już założone, ale z niższymi poziomami. Aby je podnieść, zaznacz „Podnieś poziomy jak w buildzie”.",
 "toast_saved": "Zapisano, utworzono kopię",
+"raw_warn": "⚠ Dla doświadczonych: błędna wartość może uszkodzić zapis. Oglądanie jest bezpieczne.",
+"raw_first": "Bezpośrednia edycja pól zapisu.\n\nEdytor nie wie, co oznacza każde pole, i nie sprawdza wartości. Błędna może uszkodzić postać lub świat.\n\nPrzed zapisaniem powstaje kopia, którą można przywrócić w oknie kopii zapasowych.\n\nKontynuować? To pytanie nie wróci do ponownego uruchomienia edytora.",
 "itype_ring": "Pierścień",
 "itype_amulet": "Amulet",
 "itype_armor": "Pancerz",

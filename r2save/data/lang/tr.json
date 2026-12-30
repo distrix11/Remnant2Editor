@@ -295,6 +295,8 @@
 "build_lvl_done": "Yükseltilen eşyalar: %d.",
 "build_lvl_only": "Bu build'deki her şey zaten kuşanılmış, ama seviyeleri daha düşük. Yükseltmek için “Seviyeleri build'deki gibi yükselt” kutusunu işaretle.",
 "toast_saved": "Kaydedildi, yedek alındı",
+"raw_warn": "⚠ Deneyimli kullanıcılar için: yanlış bir değer kaydı bozabilir. Bakmak güvenlidir.",
+"raw_first": "Kaydın alanlarını doğrudan düzenleme.\n\nEditör her alanın ne anlama geldiğini bilmez ve değeri denetlemez. Yanlış bir değer karakteri veya dünyayı bozabilir.\n\nKaydetmeden önce yedek alınır; yedekler penceresinden geri yükleyebilirsin.\n\nDevam edilsin mi? Editör yeniden başlatılana kadar bu soru bir daha çıkmaz.",
 "itype_ring": "Yüzük",
 "itype_amulet": "Muska",
 "itype_armor": "Zırh",

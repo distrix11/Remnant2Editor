@@ -295,6 +295,8 @@
 "build_lvl_done": "Itens melhorados: %d.",
 "build_lvl_only": "Tudo desta build já está equipado, mas com níveis mais baixos. Para subi-los, marque “Subir níveis como na build”.",
 "toast_saved": "Salvo, backup criado",
+"raw_warn": "⚠ Para usuários experientes: um valor errado pode danificar o save. Olhar é seguro.",
+"raw_first": "Edição direta dos campos do save.\n\nO editor não sabe o que cada campo significa e não verifica o valor. Um valor errado pode danificar o personagem ou o mundo.\n\nUm backup é feito antes de salvar; você pode restaurá-lo na janela de backups.\n\nContinuar? Esta pergunta não voltará até o editor ser reiniciado.",
 "itype_ring": "Anel",
 "itype_amulet": "Amuleto",
 "itype_armor": "Armadura",

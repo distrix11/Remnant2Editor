@@ -295,6 +295,8 @@
 "build_lvl_done": "Objets améliorés : %d.",
 "build_lvl_only": "Tout ce build est déjà équipé, mais avec des niveaux plus bas. Pour les monter, cochez « Monter les niveaux comme dans le build ».",
 "toast_saved": "Enregistré, copie de sauvegarde faite",
+"raw_warn": "⚠ Pour utilisateurs avertis : une valeur erronée peut endommager la sauvegarde. Regarder est sans danger.",
+"raw_first": "Modification directe des champs de la sauvegarde.\n\nL'éditeur ne connaît pas le sens de chaque champ et ne vérifie pas la valeur. Une valeur erronée peut endommager le personnage ou le monde.\n\nUne copie est faite avant l'enregistrement ; vous pouvez la restaurer dans la fenêtre des copies.\n\nContinuer ? Cette question ne reviendra pas avant le redémarrage de l'éditeur.",
 "itype_ring": "Anneau",
 "itype_amulet": "Amulette",
 "itype_armor": "Armure",

@@ -295,6 +295,8 @@
 "build_lvl_done": "Oggetti potenziati: %d.",
 "build_lvl_only": "Tutto ciò che c'è in questa build è già indossato, ma con livelli più bassi. Per alzarli, spunta «Alza i livelli come nella build».",
 "toast_saved": "Salvato, backup creato",
+"raw_warn": "⚠ Per utenti esperti: un valore errato può danneggiare il salvataggio. Guardare è sicuro.",
+"raw_first": "Modifica diretta dei campi del salvataggio.\n\nL'editor non conosce il significato di ogni campo e non controlla il valore. Uno errato può danneggiare il personaggio o il mondo.\n\nPrima di salvare viene creato un backup, che puoi ripristinare nella finestra dei backup.\n\nContinuare? Questa domanda non tornerà fino al riavvio dell'editor.",
 "itype_ring": "Anello",
 "itype_amulet": "Amuleto",
 "itype_armor": "Armatura",

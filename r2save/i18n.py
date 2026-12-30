@@ -409,6 +409,9 @@ S = {
     "build_lvl_done": ("Повышен уровень у предметов: %d.", "Items upgraded: %d."),
     "build_lvl_only": ("Всё из этой сборки уже надето, но уровни ниже. Чтобы поднять их, поставь галочку «Поднять уровни как в сборке».", "Everything in this build is on already, but with lower levels. To raise them, tick “Raise levels as in the build”."),
     "toast_saved": ("Сохранено, бэкап сделан", "Saved, a backup was made"),
+    # all fields: warnings
+    "raw_warn": ("⚠ Вкладка для опытных: неверное значение может испортить сейв. Смотреть можно спокойно.", "⚠ For experienced users: a wrong value can break the save. Looking around is safe."),
+    "raw_first": ("Прямая правка полей сейва.\n\nРедактор не знает, что значит каждое поле, и не проверит значение. Неверное может испортить персонажа или мир.\n\nПеред сохранением делается бэкап, вернуть его можно в окне «Бэкапы…».\n\nПродолжить? До перезапуска редактора этот вопрос больше не появится.", "Editing the fields of the save directly.\n\nThe editor does not know what every field means and does not check the value. A wrong one can break the character or the world.\n\nA backup is made before saving; you can bring it back in “Backups…”.\n\nContinue? This question will not come again until the editor is restarted."),
     "itype_ring": ("Кольцо", "Ring"), "itype_amulet": ("Амулет", "Amulet"), "itype_armor": ("Броня", "Armor"),
     "itype_relic": ("Реликвия", "Relic"), "itype_engram": ("Энграмма", "Engram"),
     "itype_consumable": ("Расходник", "Consumable"), "itype_concoction": ("Настойка", "Concoction"),

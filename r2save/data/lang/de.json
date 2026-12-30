@@ -295,6 +295,8 @@
 "build_lvl_done": "Verbesserte Gegenstände: %d.",
 "build_lvl_only": "Alles aus diesem Build ist schon angelegt, aber mit niedrigeren Stufen. Um sie anzuheben, setze das Häkchen bei „Stufen wie im Build anheben“.",
 "toast_saved": "Gespeichert, Backup angelegt",
+"raw_warn": "⚠ Für Erfahrene: Ein falscher Wert kann den Spielstand beschädigen. Ansehen ist ungefährlich.",
+"raw_first": "Direktes Bearbeiten der Felder des Spielstands.\n\nDer Editor kennt nicht die Bedeutung jedes Felds und prüft den Wert nicht. Ein falscher kann den Charakter oder die Welt beschädigen.\n\nVor dem Speichern wird ein Backup angelegt, das du unter „Backups…“ zurückholen kannst.\n\nFortfahren? Diese Frage kommt bis zum Neustart des Editors nicht wieder.",
 "itype_ring": "Ring",
 "itype_amulet": "Amulett",
 "itype_armor": "Rüstung",
