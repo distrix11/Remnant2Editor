@@ -97,7 +97,7 @@ def build(char, worlds=()):
         for en in entries:
             for l in en.loot:
                 it = items.get((l.path or "").lower())
-                if it is not None:
+                if it is not None and not l.gone:
                     it.hits.append(Hit(w.slot, w, en))
     order = {t: i for i, t in enumerate(TYPES)}
     return sorted(items.values(), key=lambda x: (order[x.type], x.name.lower()))

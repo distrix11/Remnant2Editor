@@ -298,6 +298,7 @@
 "raw_warn": "⚠ Für Erfahrene: Ein falscher Wert kann den Spielstand beschädigen. Ansehen ist ungefährlich.",
 "raw_first": "Direktes Bearbeiten der Felder des Spielstands.\n\nDer Editor kennt nicht die Bedeutung jedes Felds und prüft den Wert nicht. Ein falscher kann den Charakter oder die Welt beschädigen.\n\nVor dem Speichern wird ein Backup angelegt, das du unter „Backups…“ zurückholen kannst.\n\nFortfahren? Diese Frage kommt bis zum Neustart des Editors nicht wieder.",
 "pick_first": "Wähle zuerst aus, was geändert werden soll.",
+"an_gone": "— hier nicht erhältlich",
 "itype_ring": "Ring",
 "itype_amulet": "Amulett",
 "itype_armor": "Rüstung",

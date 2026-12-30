@@ -298,6 +298,7 @@
 "raw_warn": "⚠ Pour utilisateurs avertis : une valeur erronée peut endommager la sauvegarde. Regarder est sans danger.",
 "raw_first": "Modification directe des champs de la sauvegarde.\n\nL'éditeur ne connaît pas le sens de chaque champ et ne vérifie pas la valeur. Une valeur erronée peut endommager le personnage ou le monde.\n\nUne copie est faite avant l'enregistrement ; vous pouvez la restaurer dans la fenêtre des copies.\n\nContinuer ? Cette question ne reviendra pas avant le redémarrage de l'éditeur.",
 "pick_first": "Sélectionnez d'abord ce que vous voulez modifier.",
+"an_gone": "— indisponible ici",
 "itype_ring": "Anneau",
 "itype_amulet": "Amulette",
 "itype_armor": "Armure",

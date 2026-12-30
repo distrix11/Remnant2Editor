@@ -1,5 +1,6 @@
 """What is in a rolled world and which of its loot the character already owns."""
 from .itemdb import db, localized
+from .roll import Roll
 
 SKIP_PREFIXES = ("Quest_Global", "Quest_GlobalDream", "Quest_Campaign", "Quest_AdventureMode", "Quest_Ward13")
 
@@ -8,10 +9,11 @@ KIND_ORDER = {"boss": 0, "miniboss": 1, "dungeon": 2, "overworld POI": 3, "injec
 
 
 class Loot:
-    __slots__ = ("name", "type", "path", "owned")
+    """`gone`: it cannot be got in this roll (any more), see roll.py."""
+    __slots__ = ("name", "type", "path", "owned", "gone")
 
-    def __init__(self, name, type, path, owned):
-        self.name, self.type, self.path, self.owned = name, type, path, owned
+    def __init__(self, name, type, path, owned, gone=False):
+        self.name, self.type, self.path, self.owned, self.gone = name, type, path, owned, gone
 
 
 class Entry:
@@ -38,23 +40,26 @@ class Entry:
 
     @property
     def missing(self):
-        return [l for l in self.loot if not l.owned]
+        """What the character lacks and can still get here."""
+        return [l for l in self.loot if not l.owned and not l.gone]
 
 
 def analyze(world, owned_paths):
     d = db()
     zones = {z.id: z for z in world.zones()}
     owned = {p.lower() for p in owned_paths if p}
+    roll = Roll(world, owned_paths)
+    facts = {q.id: q for q in roll.quests}
     out = []
     seen_items = set()
 
-    def loot_for(ref):
+    def loot_for(ref, qid):
         res = []
         for e in d.drops.get(ref, []):
             p = e["ProfileId"]
-            if p.lower() in seen_items and ref.startswith("Quest_Event_"):
+            if p.lower() in seen_items and ref.startswith("Quest_Event_") or e.get("Disabled"):
                 continue
-            res.append(Loot(d.item_name(e), e["Type"], p, p.lower() in owned))
+            res.append(Loot(d.item_name(e), e["Type"], p, p.lower() in owned, not roll.open(e, facts.get(qid))))
         return res
 
     for qid, (quest, state, zone_id) in sorted(world.quests().items()):
@@ -66,8 +71,10 @@ def analyze(world, owned_paths):
         if quest.startswith("Quest_Story_"):
             kind, name = "story", localized(quest, (ev.get("Name") if ev else None) or quest[len("Quest_Story_"):])
             out.append(Entry(quest_id=qid, quest=quest, name=name, kind=kind, where=where, zone_id=zone_id,
-                             state=state, loot=loot_for(quest)))
+                             state=state, loot=loot_for(quest, qid)))
             continue
+        if quest.startswith("Quest_Event_") and qid in facts and facts[qid].destroyed:
+            state = "Complete"                              # a book or an item that lay there was picked up
         if quest.startswith("Quest_Event_TraitBook"):
             out.append(Entry(quest_id=qid, quest=quest, name="Trait Book", kind="trait", where=where,
                              zone_id=zone_id, state=state))
@@ -80,13 +87,14 @@ def analyze(world, owned_paths):
                 seen_items.add(p.lower())
                 out.append(Entry(quest_id=qid, quest=quest, name=d.item_name(ie), kind="item", where=where,
                                  zone_id=zone_id, state=state,
-                                 loot=[Loot(d.item_name(ie), ie["Type"], p, p.lower() in owned)]))
+                                 loot=[Loot(d.item_name(ie), ie["Type"], p, p.lower() in owned,
+                                            state == "Complete" or not roll.open(ie, facts.get(qid)))]))
             else:
                 name = item_id.replace("_", " ")
                 if name.lower() == "bloodmoon":
                     name = "Blood Moon"
                 out.append(Entry(quest_id=qid, quest=quest, name=name, kind="event", where=where,
-                                 zone_id=zone_id, state=state, loot=loot_for(quest)))
+                                 zone_id=zone_id, state=state, loot=loot_for(quest, qid)))
             continue
         kind = (ev.get("Subtype") if ev else None) or "event"
         name = (ev.get("Name") if ev else None) or (ev.get("EventLocation") if ev else None) or quest
@@ -94,16 +102,17 @@ def analyze(world, owned_paths):
         if ev and ev.get("EventLocation") and kind in ("dungeon", "boss", "miniboss"):
             where = ev["EventLocation"]
         out.append(Entry(quest_id=qid, quest=quest, name=name, kind=kind, where=where, zone_id=zone_id,
-                         state=state, loot=loot_for(quest)))
+                         state=state, loot=loot_for(quest, qid)))
 
     # items that drop in a specific zone of this world
     labels = {z.label for z in zones.values() if z.id != 1}  # Ward 13 is not part of the roll
     by_loc = {}
     for e in d.entries:
-        if e.get("DropType") == "Location" and e.get("DropReference") in labels and e.get("ProfileId") \
+        if e.get("DropType") == "Location" and e.get("DropReference") in labels and e.get("ProfileId") and not e.get("Disabled") \
                 and e.get("Type") in ("ring", "amulet", "armor", "relic", "mutator", "weapon", "mod", "engram", "trait"):
             by_loc.setdefault(e["DropReference"], []).append(
-                Loot(d.item_name(e), e["Type"], e["ProfileId"], e["ProfileId"].lower() in owned))
+                Loot(d.item_name(e), e["Type"], e["ProfileId"], e["ProfileId"].lower() in owned,
+                     not roll.open(e, label=e["DropReference"])))
     for label, loot in sorted(by_loc.items()):
         out.append(Entry(name=localized(label, label), kind="location", where=label, loot=loot))
 

@@ -61,6 +61,7 @@ jobs:
           python tests/features_test.py
           python tests/finder_test.py
           python tests/logo_test.py
+          python tests/roll_test.py
 
       - name: Install PyInstaller
         run: python -m pip install --disable-pip-version-check pyinstaller==6.22.3

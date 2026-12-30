@@ -298,6 +298,7 @@
 "raw_warn": "⚠ Dla doświadczonych: błędna wartość może uszkodzić zapis. Oglądanie jest bezpieczne.",
 "raw_first": "Bezpośrednia edycja pól zapisu.\n\nEdytor nie wie, co oznacza każde pole, i nie sprawdza wartości. Błędna może uszkodzić postać lub świat.\n\nPrzed zapisaniem powstaje kopia, którą można przywrócić w oknie kopii zapasowych.\n\nKontynuować? To pytanie nie wróci do ponownego uruchomienia edytora.",
 "pick_first": "Najpierw zaznacz, co chcesz zmienić.",
+"an_gone": "— tu niedostępne",
 "itype_ring": "Pierścień",
 "itype_amulet": "Amulet",
 "itype_armor": "Pancerz",

@@ -125,6 +125,10 @@ class Zone:
         return _text(self._v("Label")) or (v.name if v is not None else "?")
 
     @property
+    def quest_id(self):
+        return self._v("QuestID")
+
+    @property
     def level(self):
         return self._v("ZoneLevel", self._v("Level"))
 
@@ -324,6 +328,14 @@ class World:
                     return None
         return None
 
+    def quest_objects(self):
+        """The objects of all quests of this world's roll."""
+        pc = self.save.containers.get("/Game/Quest_%d_Container.Quest_Container:PersistentLevel" % self.quest_id)
+        for _, a in pc.actors if pc is not None else ():
+            o = a.archive.objects[0]
+            if (o.path or "").rsplit(".", 1)[-1].startswith("Quest_") and o.props is not None and "ID" in o.props:
+                yield o
+
     def quests(self):
         """{quest id: (class name without _C, state or None, zone id or None)} of this world's roll."""
         out = {}
@@ -512,6 +524,7 @@ class WorldSave:
         self.sf = savefile
         self.root = savefile.data.objects[0].props
         self.containers = {}
+        self._completed = None
         for o in savefile.data.objects[1:]:
             if o.props is not None and "Key" in o.props and "Blob" in o.props:
                 self.containers[o.props["Key"].value.name] = o.props["Blob"].value.value
@@ -519,6 +532,14 @@ class WorldSave:
     @classmethod
     def load(cls, path):
         return cls(SaveFile.load(path))
+
+    def completed_quests(self):
+        """Names of all quests the character has ever finished, in every roll."""
+        if self._completed is None:
+            from .nav import walk
+            log = next((bag["QuestCompletedLog"] for _, _p, bag, _s in walk(self.sf) if "QuestCompletedLog" in bag), None)
+            self._completed = {x.name for x in log.value.items} if log is not None else set()
+        return self._completed
 
     @property
     def active_slot(self):

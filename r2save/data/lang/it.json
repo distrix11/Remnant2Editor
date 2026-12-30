@@ -298,6 +298,7 @@
 "raw_warn": "⚠ Per utenti esperti: un valore errato può danneggiare il salvataggio. Guardare è sicuro.",
 "raw_first": "Modifica diretta dei campi del salvataggio.\n\nL'editor non conosce il significato di ogni campo e non controlla il valore. Uno errato può danneggiare il personaggio o il mondo.\n\nPrima di salvare viene creato un backup, che puoi ripristinare nella finestra dei backup.\n\nContinuare? Questa domanda non tornerà fino al riavvio dell'editor.",
 "pick_first": "Prima seleziona cosa modificare.",
+"an_gone": "— non ottenibile qui",
 "itype_ring": "Anello",
 "itype_amulet": "Amuleto",
 "itype_armor": "Armatura",

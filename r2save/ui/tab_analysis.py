@@ -48,7 +48,7 @@ class AnalysisTab:
         self.an_live = ttk.Label(f, text="", style="Muted.TLabel")
         self.an_live.pack(anchor="w", pady=(0, 4))
         self.an_t = Table(f, [("kind", t("col_kind")), ("where", t("col_where")), ("state", t("col_state")),
-                              ("loot", t("col_loot"))], [150, 250, 100, -90], tree=(t("col_what"), 360))
+                              ("loot", t("col_loot"))], [140, 230, 90, -175], tree=(t("col_what"), 320))
         self.an_t.pack(fill="both", expand=True)
         b = ttk.Frame(f)
         b.pack(anchor="w", pady=(6, 0))
@@ -228,7 +228,7 @@ class AnalysisTab:
                 continue
             loot_rows = [
                 (j, l) for j, l in enumerate(e.loot)
-                if not (only_missing and l.owned) and not (only_wish and (l.path or "").lower() not in wished)
+                if not (only_missing and (l.owned or l.gone)) and not (only_wish and (l.path or "").lower() not in wished)
             ]
             if q:
                 head_hit = q in ("%s %s %s" % (e.name, e.where or "", e.quest or "")).lower()
@@ -236,7 +236,7 @@ class AnalysisTab:
                     loot_rows = [(j, l) for j, l in loot_rows if q in (l.name + " " + self._english(l.path)).lower()]
                     if not loot_rows:
                         continue
-            loot = "%s%d/%d" % ("◆ " if miss else "", len(e.loot) - len(miss), len(e.loot)) if e.loot else ""
+            loot = "%s%d/%d" % ("◆ " if miss else "", sum(l.owned for l in e.loot), len(e.loot)) if e.loot else ""
             kind = t("an_" + e.kind.replace(" ", "_")) if ("an_" + e.kind.replace(" ", "_")) in i18n.S else e.kind
             tags = () if miss else ("muted",)
             iid = "e%d" % i
@@ -249,8 +249,8 @@ class AnalysisTab:
                 tv.insert(iid, "end", iid="%s_%d" % (iid, j),
                           text=("★ " if (l.path or "").lower() in wished else "") + l.name,
                           values=(t("itype_" + l.type) if ("itype_" + l.type) in i18n.S else l.type, "", "",
-                                  t("owned") if l.owned else t("missing")),
-                          tags=("muted",) if l.owned else ("miss",))
+                                  t("owned") if l.owned else t("an_gone") if l.gone else t("missing")),
+                          tags=("muted",) if l.owned or l.gone else ("miss",))
                 self._an_rows["%s_%d" % (iid, j)] = e
         sum_txt = t("an_summary", shown, n_missing)
         if only_wish and not here:

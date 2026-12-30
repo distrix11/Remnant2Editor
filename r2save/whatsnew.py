@@ -17,6 +17,8 @@ NOTES = {
             "Уровни из сборки: галочка в «Мои сборки» и при вставке кода поднимает надетое до уровней сборки. Понизить "
             "она ничего не может.",
             "Редкость фрагментов реликвий выбирается по названию: Solid, Regal, Mythic…",
+            "Окно в игре (F8) и «Анализ мира» больше не предлагают то, что в этом мире уже не взять: подобранное, "
+            "потерянное из-за выбора в сюжете или требующее предмета, которого здесь нет.",
             "На вкладке «Все поля» появилось предупреждение: неверное значение там может испортить сейв.",
         ],
         [
@@ -29,6 +31,8 @@ NOTES = {
             "Levels of a build: a tick in My builds and when you paste a code raises what you wear to the levels of the "
             "build. It never lowers anything.",
             "Pick the rarity of relic fragments by its name: Solid, Regal, Mythic…",
+            "The window in the game (F8) and World analysis no longer offer what this world cannot give any more: things "
+            "picked up, lost through a story choice, or needing an item that is not here.",
             "The All fields tab now warns you: a wrong value there can break the save.",
         ],
     ),
