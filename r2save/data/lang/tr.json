@@ -297,6 +297,7 @@
 "toast_saved": "Kaydedildi, yedek alındı",
 "raw_warn": "⚠ Deneyimli kullanıcılar için: yanlış bir değer kaydı bozabilir. Bakmak güvenlidir.",
 "raw_first": "Kaydın alanlarını doğrudan düzenleme.\n\nEditör her alanın ne anlama geldiğini bilmez ve değeri denetlemez. Yanlış bir değer karakteri veya dünyayı bozabilir.\n\nKaydetmeden önce yedek alınır; yedekler penceresinden geri yükleyebilirsin.\n\nDevam edilsin mi? Editör yeniden başlatılana kadar bu soru bir daha çıkmaz.",
+"pick_first": "Önce neyi değiştireceğini seç.",
 "itype_ring": "Yüzük",
 "itype_amulet": "Muska",
 "itype_armor": "Zırh",

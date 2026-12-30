@@ -91,7 +91,7 @@ class RawTab:
     def raw_edit(self):
         sel = self.raw_t.selected()
         if sel is None:
-            return
+            return messagebox.showinfo(TITLE, t("pick_first"))
         doc = self._raw_doc()
         path, p = self._raw_rows[int(sel)]
         typ = p.type.name

@@ -297,6 +297,7 @@
 "toast_saved": "Mentve, másolat készült",
 "raw_warn": "⚠ Haladóknak: egy rossz érték tönkreteheti a mentést. Nézelődni biztonságos.",
 "raw_first": "A mentés mezőinek közvetlen szerkesztése.\n\nA szerkesztő nem ismeri minden mező jelentését, és nem ellenőrzi az értéket. Egy rossz érték tönkreteheti a karaktert vagy a világot.\n\nMentés előtt másolat készül, amely a biztonsági másolatok ablakában állítható vissza.\n\nFolytatod? Ez a kérdés a szerkesztő újraindításáig nem jön elő többször.",
+"pick_first": "Előbb jelöld ki, mit szeretnél módosítani.",
 "itype_ring": "Gyűrű",
 "itype_amulet": "Amulett",
 "itype_armor": "Páncél",

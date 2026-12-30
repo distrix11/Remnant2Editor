@@ -34,7 +34,7 @@ class ResourcesTab:
     def cur_edit(self):
         sel = self.cur_t.selected()
         if sel is None:
-            return
+            return messagebox.showinfo(TITLE, t("pick_first"))
         name, path = CURRENCIES[int(sel)]
         name = self._currency_name(name, path)
         it = self.char.find_item(path)

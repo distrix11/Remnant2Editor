@@ -265,7 +265,7 @@ class TraitsTab:
         if tr is None:
             sel = self.tr_t.selected()
             if sel is None:
-                return
+                return messagebox.showinfo(TITLE, t("pick_first"))
             tr = self._traits[int(sel)]
         disp = self._trait_display_name(tr)
         if tr.kind not in self.char.SPENDABLE_KINDS:

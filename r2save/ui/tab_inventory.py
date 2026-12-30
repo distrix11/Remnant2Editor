@@ -332,6 +332,8 @@ class InventoryTab:
         if len(self.inv_t.selected_all()) > 1:
             messagebox.showinfo(TITLE, t("inv_one_only"))
             return None
+        if not self.inv_t.selected_all():
+            messagebox.showinfo(TITLE, t("pick_first"))
         return self._cur_item()
 
     def inv_dbl(self):
@@ -498,7 +500,7 @@ class InventoryTab:
     def inv_delete(self):
         items = [self._inv_items[i] for i in self.inv_t.selected_all() if i in self._inv_items]
         if not items:
-            return
+            return messagebox.showinfo(TITLE, t("pick_first"))
         if len(items) == 1:
             return self.delete_item(items[0])
         self.delete_items(items)
