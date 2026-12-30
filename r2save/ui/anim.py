@@ -278,6 +278,7 @@ def flash(w, ms=FLASH_MS):
     if not enabled():
         return
     w._flash = job = getattr(w, "_flash", 0) + 1       # a new click restarts it
+    w._hover_job = getattr(w, "_hover_job", 0) + 1      # both use the same states: the last one wins
     start = time.perf_counter()
     last = [None]
 
@@ -332,6 +333,7 @@ def _hovered(w, on):
     except tk.TclError:
         return
     n = len(theme.GLOW)
+    w._flash = getattr(w, "_flash", 0) + 1
     w._hover_job = job = getattr(w, "_hover_job", 0) + 1
     state = [getattr(w, "_hover_at", 0.0), time.perf_counter()]
     last = [None]

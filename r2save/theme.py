@@ -229,11 +229,14 @@ def menu(parent):
 
 # Frames of the click flash, brightest first, each a combination of three states: Tk 8.6.9 (Python 3.8 and 3.9) has
 # only user1 to user3 and refuses to build a style that names user4.
-FLASH = tuple(tuple(("" if n >> bit & 1 else "!") + "user%d" % (bit + 1) for bit in range(3)) for n in range(1, 7))
+FLASH = tuple(tuple(("" if n >> bit & 1 else "!") + "user%d" % (bit + 1) for bit in range(3)) + ("!invalid",)
+              for n in range(1, 7))
 NO_FLASH = ("!user1", "!user2", "!user3")
 # the same for the hover colour of a button that comes and goes
-GLOW = tuple(tuple(("" if n >> bit & 1 else "!") + "user%d" % (bit + 4) for bit in range(3)) for n in range(1, 8))
-NO_GLOW = ("!user4", "!user5", "!user6")
+# (Tk 8.6.9 of Python 3.8 has only three free states; "invalid" means nothing to a button and tells the two apart)
+GLOW = tuple(tuple(("" if n >> bit & 1 else "!") + "user%d" % (bit + 1) for bit in range(3)) + ("invalid",)
+             for n in range(1, 8))
+NO_GLOW = NO_FLASH + ("!invalid",)
 
 
 def mix(c1, c2, p):
