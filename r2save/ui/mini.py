@@ -1,11 +1,13 @@
 """The small window above the game: what is left in the current zone, in the whole world, and the wish list. And the
 short hint at the start of the game that tells which key opens it. The last list are the challenges and achievements."""
 import math
+import random
+import re
 
 from .common import *  # noqa: F401,F403
 from . import anim
-from .. import icons, settings, wishlist
-from ..hotkey import DOWN, END, LEFT, RIGHT, UP
+from .. import icons, settings, shapes, wishlist
+from ..hotkey import DOWN, END, KEYS, LEFT, RIGHT, UP
 
 theme = theme.Night()                           # noqa: F405 - above the game it stays dark
 
@@ -27,6 +29,34 @@ def px(n):
 def font(f, points=None):
     """A font of the editor (or its family in `points`) in the size chosen for the game."""
     return (f[0], int(round((points or f[1]) * _size()))) + tuple(f[2:])
+
+
+KEYCAPS = re.compile("(%s)" % "|".join(["↑↓", "←→", r"L3 \+ R3", "L3", "R3", r"(?:Ende|Fine|Fin|End)(?![a-z])"] + sorted(KEYS, key=len, reverse=True)))
+
+
+def hint_parts(line):
+    """The line about the keys, cut up for drawing: [[(text, is it a key)]], one list for each " · " part."""
+    out = []
+    for part in line.split(" · "):
+        atoms = []
+        for n, s in enumerate(KEYCAPS.split(part)):
+            if n % 2:
+                atoms.append((s, True))
+                continue
+            if atoms:                                       # the drawn key needs no dash or colon behind it
+                s = re.sub(r"^\s*[—–:：-]\s*", "", s)
+            atoms += [(w, False) for w in s.split()]
+        if atoms:
+            out.append(atoms)
+    return out
+
+
+def stripe(c, w):
+    """The red line at the upper edge, glowing on the left and fading out to the right."""
+    n = 48
+    for i in range(n):
+        c.create_rectangle(w * i // n, 0, w * (i + 1) // n, px(2), outline="",
+                           fill=theme.mix(theme.RED_HI, theme.PANEL, max(0.0, i / (n - 1.0) * 1.25 - 0.25)))
 
 
 class Row:
@@ -132,6 +162,8 @@ class AboveGame(tk.Toplevel):
             hwnd = ctypes.c_void_p(int(self.wm_frame(), 16))
             get, put = u.GetWindowLongW, u.SetWindowLongW
             put(hwnd, -20, get(hwnd, -20) | 0x08000000 | 0x80)      # no activation, not in Alt+Tab
+            round_ = ctypes.c_int(2)                                # rounded corners; Windows 10 has none
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(round_), 4)
         except (OSError, ValueError, AttributeError, tk.TclError):
             pass
 
@@ -157,10 +189,10 @@ class Toast(AboveGame):
         super().__init__(app)
         k, h = px, px(self.HIGH)
         self._out = False
-        c = self.c = tk.Canvas(self, bg=theme.BG, highlightthickness=0, bd=0, cursor="hand2")
+        c = self.c = tk.Canvas(self, bg=theme.PANEL, highlightthickness=0, bd=0, cursor="hand2")
         c.pack(padx=1, pady=1)
         w = self._fill(c, k(16), h) + k(20)
-        c.create_rectangle(0, 0, w, k(3), fill=theme.RED, outline="")
+        stripe(c, w)
         c.configure(width=w, height=h)
         c.bind("<Button-1>", lambda e: (self.destroy(), clicked()))
         left, top, right, _bottom = rect
@@ -246,7 +278,7 @@ class KeyHint(Toast):
         c.itemconfigure(label, anchor="center")
         # the key: a dark base that stays, and a cap that goes down
         base = theme.rounded(c, x0, h // 2 - k(13), x1, h // 2 + k(18), fill=theme.BORDER, outline="")
-        cap = theme.rounded(c, x0, h // 2 - k(17), x1, h // 2 + k(14), fill=theme.PANEL, outline=theme.GOLD)
+        cap = theme.rounded(c, x0, h // 2 - k(17), x1, h // 2 + k(14), fill=theme.PANEL2, outline=theme.GOLD)
         c.tag_lower(cap)
         c.tag_lower(base)
         self._cap = (cap, label)
@@ -267,7 +299,7 @@ class KeyHint(Toast):
 
 class MiniWindow(AboveGame):
     """The list. Drag to move; the place is remembered."""
-    WIDTH = 450
+    WIDTH, ALPHA = 460, 0.95
     # (lines of the list, letters of the hint): the first pair that fits the screen is used
     FITS = ((7, 11), (6, 11), (5, 11), (5, 10), (4, 10), (4, 9), (3, 9), (3, 8), (2, 7), (2, 6))
 
@@ -277,6 +309,7 @@ class MiniWindow(AboveGame):
         self._state = state                     # {"view", "sel": {view: key}}: kept while the window is hidden
         self._title, self._sub, self._rows, self._foot, self._hint = "", "", {v: [] for v in VIEWS}, "", ""
         self._top, self._hot, self._when = 0, [], ""
+        self._picked, self._card, self._fonts, self._flakes = None, None, {}, []
         self.c = tk.Canvas(self, bg=theme.BG, highlightthickness=0, bd=0, width=px(self.WIDTH), height=10)
         self.c.pack(padx=1, pady=1)
         self.c.bind("<Button-1>", self._press)
@@ -290,9 +323,12 @@ class MiniWindow(AboveGame):
         y = max(vy, min(y, vy + vh - px(80)))
         self._pos = (x, y)
         self.geometry("+%d+%d" % (x, y))
-        self.attributes("-alpha", 0.94)
+        soft = anim.enabled()
+        self.attributes("-alpha", 0.0 if soft else self.ALPHA)
         self.deiconify()
         self.attributes("-topmost", True)
+        if soft:
+            anim.animate(self, 200, lambda p: self.attributes("-alpha", self.ALPHA * p))
 
     # --- contents ------------------------------------------------------------------------------------------------
 
@@ -343,96 +379,225 @@ class MiniWindow(AboveGame):
                     fn()
 
     def _draw(self):
-        room = self.winfo_screenheight() - px(12)
-        for lines, letters in self.FITS:
-            h = self._paint(lines, letters)
+        # a long hint rather takes a few lines from the list than covers the whole game
+        screen = self.winfo_screenheight()
+        for room, fits in ((int(screen * 0.72), self.FITS[:5]), (screen - px(12), self.FITS[4:])):
+            for lines, letters in fits:
+                h = self._paint(lines, letters)
+                if h <= room:
+                    break
             if h <= room:
                 break
         self.c.configure(width=px(self.WIDTH), height=h)
         self._place(h)
         self.raise_above()
+        self._light_up()
+
+    def _light_up(self):
+        """The card that was just picked takes on its colour softly."""
+        rows = self._rows[self.view]
+        now = (self.view, rows[self._index()].key) if rows else None
+        before, self._picked = self._picked, now
+        if now is None or before is None or before == now or not anim.enabled():
+            return
+        card = self._card
+
+        def step(p):                                                # a card drawn anew in between has another number
+            self.c.itemconfigure(card, fill=theme.mix(theme.PANEL2, theme.SEL, p),
+                                 outline=theme.mix(theme.PANEL2, theme.RED_HI, p))
+        step(0.0)
+        anim.animate(self.c, 160, step)
+
+    def _width(self, s, face):
+        from tkinter import font as tkfont
+        if face not in self._fonts:
+            self._fonts[face] = tkfont.Font(root=self, font=face)
+        return self._fonts[face].measure(s)
 
     def _paint(self, lines, letters):
         """Draw everything, return how high it is."""
         c, k = self.c, px
         c.delete("all")
         self._hot = []                                              # [(x0, y0, x1, y1, action)]
-        w, pad, y = k(self.WIDTH), k(12), k(10)
+        w, pad = k(self.WIDTH), k(12)
 
         def text(x, y, s, fill=theme.MUTED, face=font(theme.FONT_SUB), **kw):
             return c.bbox(c.create_text(x, y, text=s, anchor=kw.pop("anchor", "nw"), fill=fill, font=face, **kw))
 
-        c.create_rectangle(0, 0, w, k(3), fill=theme.RED, outline="")
-        c.create_text(w - k(16), y + k(8), text="×", fill=theme.MUTED, font=font(theme.FONT_H))
-        self._hot.append((w - k(30), 0, w, k(34), self._close))
-        y = text(pad, y, self._title, theme.BRIGHT, font(theme.FONT_B), width=w - k(48))[3] + k(1)
-        if self._sub:
-            y = text(pad, y, self._sub, width=w - 2 * pad)[3]
-        y += k(6)
-
-        # the three lists
-        step = (w - 2 * pad) // len(VIEWS)
-        for n, v in enumerate(VIEWS):
-            x, on = pad + n * step, v == self.view
-            box = text(x + step // 2, y, "%s  %d" % (t("mini_v_" + v), len(self._rows[v])),
-                       theme.BRIGHT if on else theme.MUTED, anchor="n")
-            c.create_line(x, box[3] + k(4), x + step, box[3] + k(4), width=k(2) if on else 1,
-                          fill=theme.RED_GLOW if on else theme.BORDER)
-            self._hot.append((x, y - k(4), x + step, box[3] + k(6), lambda v=v: self.set_view(v)))
-        y = box[3] + k(9)
+        y = self._head(text, w, pad)
+        y = self._tabs(y, w, pad) + k(8)
         if self.view == "goal" and self._when:
-            y = text(pad, y, self._when, theme.GOLD, width=w - 2 * pad)[3] + k(7)
+            y = text(pad, y, self._when, theme.GOLD, width=w - 2 * pad)[3] + k(8)
 
         rows, sel = self._rows[self.view], self._index()
         n = min(lines, len(rows))
         self._top = max(0, min(max(sel - n + 1, min(self._top, sel)), len(rows) - n))
-        high = k(38)
+        high, gap, first = k(40), k(4), y
+        end = w - pad - (k(8) if len(rows) > n else 0)
         for i in range(self._top, self._top + n):
-            r = rows[i]
-            if i == sel:
-                c.create_rectangle(k(5), y, w - k(5), y + high, fill=theme.PANEL, outline="")
-                c.create_rectangle(k(5), y, k(7), y + high, fill=theme.RED_GLOW, outline="")
-            c.create_image(pad + k(13), y + high // 2, image=icons.photo(c, r.icon, k(22), light=False))
-            left, right = pad + k(34), w - pad
-            kind = text(right, y + k(5), r.right or t("itype_" + r.type), anchor="ne")
-            self._line(left, y + k(3), ("★ " if r.star else "") + r.name, theme.GOLD if r.star else theme.TEXT,
-                       font(theme.FONT), kind[0] - left - k(8))
-            self._line(left, y + k(18 if r.bar is not None else 20), r.place, theme.MUTED, font(theme.FONT_SUB), right - left)
-            if r.bar is not None:
-                c.create_rectangle(left, y + high - k(4), right, y + high - k(2), fill=theme.PANEL2, outline="")
-                c.create_rectangle(left, y + high - k(4), left + (right - left) * r.bar, y + high - k(2), fill=theme.RED_HI,
-                                   outline="")
+            self._card_of(rows[i], i == sel, pad, y, end, y + high)
             self._hot.append((0, y, w, y + high, lambda i=i: (self._select(i), self._draw())))
-            y += high
+            y += high + gap
         if not rows:
-            y = text(pad, y + k(4), t("mini_none_" + self.view), width=w - 2 * pad)[3] + k(6)
+            em = theme.image("emblem_64")
+            if em is not None:
+                c.create_image(w // 2, y + k(12), image=em, anchor="n")
+                y += k(12) + em.height()
+            y = text(w // 2, y + k(10), t("mini_none_" + self.view), face=font(theme.FONT), anchor="n", justify="center",
+                     width=w - 6 * pad)[3] + k(14)
         if len(rows) > n:                                           # where in the list we are
-            y0, y1 = y - n * high, y
-            c.create_rectangle(w - k(3), y0 + (y1 - y0) * self._top // len(rows), w,
-                               y0 + (y1 - y0) * (self._top + n) // len(rows), fill=theme.MUTED, outline="")
+            y0, y1, x = first, y - gap, w - pad
+            theme.rounded(c, x - k(3), y0, x, y1, r=k(1.5), fill=theme.PANEL, outline="")
+            theme.rounded(c, x - k(3), y0 + (y1 - y0) * self._top // len(rows), x,
+                          y0 + (y1 - y0) * (self._top + n) // len(rows), r=k(1.5), fill=theme.DIM, outline="")
 
         if rows:
-            r = rows[sel]
-            y += k(8)
-            c.create_line(pad, y, w - pad, y, fill=theme.BORDER)
-            y += k(7)
-            wish = r.goal or (self._app.wish_menu([r.path]) if r.path else [])
-            low = text(pad, y + (k(6) if wish else 0), t("mini_goal" if r.goal else "mini_how"), face=font(theme.FONT))[3]
-            if wish:
-                box = text(w - pad - k(12), y + k(5), t(("mini_goal_off" if r.star else "mini_goal_on") if r.goal else
-                                                             "mini_star_off" if r.star else "mini_star_on"),
-                           theme.BG if r.star else theme.GOLD, font(theme.FONT_B), anchor="ne")
-                x0, low = box[0] - k(12), box[3] + k(5)
-                c.tag_lower(theme.rounded(c, x0, y, w - pad, low, fill=theme.GOLD if r.star else theme.PANEL,
-                                          outline=theme.GOLD))
-                self._hot.append((x0, y, w - pad, low, self.star))
-            # read in passing, so in large letters
-            y = text(pad, low + k(5), r.note or t("mini_no_note"), theme.BRIGHT if r.note else theme.MUTED,
-                     font(theme.FONT_M, letters), width=w - 2 * pad)[3]
-        for s, color in ((self._foot, theme.RED_GLOW), (self._hint, theme.MUTED)):
-            if s:
-                y = text(pad, y + k(8), s, color, width=w - 2 * pad)[3]
+            y = self._details(text, rows[sel], y + k(5), w, pad, letters)
+        if self._foot:                                              # what has just been picked up
+            i = c.create_text(pad + k(11), y + k(14), text=self._foot, anchor="nw", fill=theme.OK_GREEN,
+                              font=font(theme.FONT_B), width=w - 2 * pad - k(22))
+            low = c.bbox(i)[3] + k(6)
+            c.tag_lower(theme.rounded(c, pad, y + k(8), w - pad, low, fill=theme.PANEL,
+                                      outline=theme.mix(theme.PANEL, theme.OK_GREEN, 0.45)))
+            y = low
+        y = self._keys(y + k(10), w, pad)
         return y + k(10)
+
+    def _head(self, text, w, pad):
+        """The band at the top: emblem, zone and world, and the cross. Returns where it ends."""
+        c, k = self.c, px
+        em = theme.image("emblem_64" if k(36) >= 58 else "emblem_36")
+        x = pad + (em.width() + k(11) if em is not None else 0)
+        box = text(x, k(11), self._title, theme.BRIGHT, font(theme.FONT_B, theme.FONT_B[1] + 3), width=w - x - k(44))
+        right, low = box[2], box[3]
+        if self._sub:
+            box = text(x, low + k(1), self._sub, width=w - x - k(44))
+            right, low = max(right, box[2]), box[3]
+        low = max(low + k(11), k(54), em.height() + k(14) if em is not None else 0)
+        if em is not None:
+            c.create_image(pad, low // 2 + k(1), image=em, anchor="w")
+        if theme.WINTER:
+            self._snow(right + k(14), w - k(44), low)
+        c.tag_lower(c.create_rectangle(0, 0, w, low, fill=theme.PANEL, outline=""))
+        c.create_line(0, low, w, low, fill=theme.BORDER)
+        stripe(c, w)
+        s, mx, my = k(4), w - pad - k(9), k(24)
+        theme.rounded(c, mx - k(12), my - k(12), mx + k(12), my + k(12), fill=theme.PANEL2, outline=theme.BORDER)
+        for d in (-s, s):
+            c.create_line(mx - s, my - d, mx + s, my + d, fill=theme.TEXT, width=max(1, k(1.5)), capstyle="round")
+        self._hot.append((mx - k(16), my - k(16), w, my + k(16), self._close))
+        return low
+
+    def _snow(self, x0, x1, h):
+        """A few still flakes in the free part of the band, always the same ones."""
+        if x1 - x0 < px(40):
+            return
+        if not self._flakes:
+            self._flakes = [tk.PhotoImage(master=self, data=shapes.flake(px(n), color))
+                            for n, color in ((9, "#55707f"), (13, "#7f9fb4"))]
+        rnd = random.Random(7)
+        n = max(2, int((x1 - x0) / px(26)))
+        for i in range(n):
+            self.c.create_image(x0 + (x1 - x0) * (i + rnd.uniform(0.2, 0.8)) / n, rnd.uniform(px(12), h - px(10)),
+                                image=rnd.choice(self._flakes))
+
+    def _tabs(self, y, w, pad):
+        """The lists to choose from, each with a badge that counts it. Returns where they end."""
+        c, k = self.c, px
+        face, small = font(theme.FONT_SUB), font(theme.FONT_B, theme.FONT_SUB[1])
+        parts = []
+        for v in VIEWS:
+            name, count = t("mini_v_" + v), str(len(self._rows[v]))
+            parts.append((v, name, count, self._width(name, face), max(self._width(count, small) + k(10), k(20))))
+        spare = (w - 2 * pad - sum(p[3] + p[4] + k(5) for p in parts)) / float(len(parts))
+        x, low, mid = float(pad), y + k(33), y + k(17)
+        for v, name, count, wide, badge in parts:
+            on, end = v == self.view, x + wide + badge + k(5) + spare
+            tx = x + spare / 2.0
+            c.create_text(tx, mid, text=name, anchor="w", fill=theme.BRIGHT if on else theme.MUTED, font=face)
+            tx += wide + k(5)
+            theme.rounded(c, tx, mid - k(8), tx + badge, mid + k(9), r=k(8), outline="",
+                          fill=theme.RED if on else theme.PANEL2)
+            c.create_text(tx + badge / 2.0, mid, text=count, fill=theme.ON_RED if on else theme.MUTED, font=small)
+            if on:
+                c.create_line(x, low, end, low, width=k(2), fill=theme.RED_GLOW)
+            self._hot.append((x, y, end, low + k(2), lambda v=v: self.set_view(v)))
+            x = end
+        c.tag_lower(c.create_line(pad, low, w - pad, low, fill=theme.BORDER))
+        return low
+
+    def _card_of(self, r, on, x0, y0, x1, y1):
+        """One thing of the list, drawn like the tiles of the editor."""
+        c, k = self.c, px
+        card = theme.rounded(c, x0, y0, x1, y1, fill=theme.SEL if on else theme.PANEL2,
+                             outline=theme.RED_HI if on else theme.PANEL2)
+        if on:
+            self._card = card
+        mid = (y0 + y1) // 2
+        c.create_image(x0 + k(20), mid, image=icons.photo(c, r.icon, k(24), light=False))
+        left, right = x0 + k(40), x1 - k(10)
+        kind = c.bbox(c.create_text(right, y0 + k(6), text=r.right or t("itype_" + r.type), anchor="ne",
+                                    fill=theme.TEXT if r.right else theme.MUTED, font=font(theme.FONT_SUB)))
+        self._line(left, y0 + k(4), ("★ " if r.star else "") + r.name,
+                   theme.GOLD if r.star else theme.BRIGHT if on else theme.TEXT, font(theme.FONT), kind[0] - left - k(8))
+        self._line(left, y0 + k(19 if r.bar is not None else 21), r.place, theme.TEXT if on else theme.MUTED,
+                   font(theme.FONT_SUB), right - left)
+        if r.bar is not None:
+            y = y1 - k(5)
+            c.create_rectangle(left, y, right, y + k(2), fill=theme.BG, outline="")
+            c.create_rectangle(left, y, left + (right - left) * r.bar, y + k(2), outline="",
+                               fill=theme.RED_GLOW if on else theme.RED_HI)
+
+    def _details(self, text, r, y, w, pad, letters):
+        """The panel that tells how to get the picked thing. Returns where it ends."""
+        c, k, top = self.c, px, y
+        x0, x1 = pad + k(12), w - pad - k(12)
+        y += k(10)
+        wish = r.goal or (self._app.wish_menu([r.path]) if r.path else [])
+        head = text(x0, y + (k(5) if wish else 0), t("mini_goal" if r.goal else "mini_how"), face=font(theme.FONT_B))
+        line, low = x1, head[3]
+        if wish:
+            box = text(x1 - k(11), y + k(5), t(("mini_goal_off" if r.star else "mini_goal_on") if r.goal else
+                                               "mini_star_off" if r.star else "mini_star_on"),
+                       theme.BG if r.star else theme.GOLD, font(theme.FONT_B), anchor="ne")
+            left, low = box[0] - k(11), box[3] + k(5)
+            c.tag_lower(theme.rounded(c, left, y, x1, low, fill=theme.GOLD if r.star else theme.PANEL2,
+                                      outline=theme.GOLD))
+            self._hot.append((left, y, x1, low, self.star))
+            line = left - k(12)
+        if line - head[2] > k(24):
+            c.create_line(head[2] + k(12), (head[1] + head[3]) // 2, line, (head[1] + head[3]) // 2, fill=theme.BORDER)
+        # read in passing, so in large letters
+        y = text(x0, low + k(6), r.note or t("mini_no_note"), theme.BRIGHT if r.note else theme.MUTED,
+                 font(theme.FONT_M, letters), width=x1 - x0)[3] + k(10)
+        c.tag_lower(theme.rounded(c, pad, top, w - pad, y, fill=theme.PANEL, outline=theme.BORDER))
+        return y
+
+    def _keys(self, y, w, pad):
+        """What the keys do, with the keys drawn as caps. Returns where it ends."""
+        c, k, face = self.c, px, font(theme.FONT_SUB)
+        high = k(18)
+        for line in self._hint.split("\n"):
+            x, parts = pad, hint_parts(line)
+            if not parts:
+                continue
+            for n, atoms in enumerate(parts):
+                wide = [self._width(s, face) + (k(10) if key else 0) for s, key in atoms]
+                x += k(12) if x > pad else 0
+                if x > pad and x + sum(wide) + k(5) * (len(wide) - 1) > w - pad:     # keep a key and its meaning together
+                    x, y = pad, y + high + k(5)
+                for i, ((s, key), room) in enumerate(zip(atoms, wide)):
+                    if x > pad and x + room > w - pad:
+                        x, y = pad, y + high + k(5)
+                    if key:
+                        theme.rounded(c, x, y + k(2), x + room, y + high + k(1), r=k(4), fill=theme.BORDER, outline="")
+                        theme.rounded(c, x, y, x + room, y + high - k(1), r=k(4), fill=theme.PANEL2, outline=theme.BORDER)
+                    c.create_text(x + (k(5) if key else 0), y + high // 2, text=s, anchor="w", font=face,
+                                  fill=theme.TEXT if key else theme.MUTED)
+                    near = i + 1 < len(atoms) and not key and not atoms[i + 1][1]       # two words of one text
+                    x += room + (self._width(" ", face) if near else k(5))
+            y += high + k(5)
+        return y
 
     def _line(self, x, y, s, color, face, room):
         """One line of text, cut off with … when it is too long."""

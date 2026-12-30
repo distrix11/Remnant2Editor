@@ -471,6 +471,7 @@ with this changelog as notes.
 - **Levels of a build:** *Raise levels as in the build* in *My builds* and when pasting a code. It never lowers a level.
 - **Relic fragments by rarity:** pick Solid, Regal, Mythic… by name instead of a number.
 - **All fields** has a warning on top and asks once before the first edit.
+- The window in the game has the look of the editor: item cards, counters on the tabs, the hint in a panel of its own.
 - Fixed: World analysis and the window in the game listed items that cannot be got (any more) in the current world. They
   now know what was picked up, what a story choice or the Override Pin has closed, which items need something this world
   does not have, and what was cut from the game. Thanks to LtTaggart for the detailed report.

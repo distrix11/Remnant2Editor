@@ -158,7 +158,7 @@ assert FrontProgram(["no such program.exe"])() is False
 # what the small window lists
 from r2save.analyzer import Loot  # noqa: E402
 from r2save.itemdb import db  # noqa: E402
-from r2save.ui.mini import build_rows, wish_rest  # noqa: E402
+from r2save.ui.mini import build_rows, hint_parts, wish_rest  # noqa: E402
 rings = [e["ProfileId"] for e in db().entries if e["Type"] == "ring" and e.get("ProfileId")][:6]
 
 
@@ -355,4 +355,15 @@ assert not told and h._news == [(150, "new")]
 h._game_front.on = True
 h._news_step(161)
 assert told == ["new"] and h._news == []
+# the line about the keys: every language names all four of them, and no dash or colon is left behind a drawn key
+from r2save import i18n as _i18n  # noqa: E402
+_before = _i18n.get_lang()
+for _code in _i18n.LANGS:
+    _i18n.set_lang(_code, persist=False)
+    _parts = hint_parts(_i18n.t("mini_keys") + " · " + _i18n.t("mini_hide", "F8"))
+    assert [sum(k for _s, k in p) for p in _parts] == [1, 1, 1, 1], (_code, _parts)
+    assert all(s[0] not in ":：—–-" for p in _parts for s, _k in p), (_code, _parts)
+    assert sum(k for p in hint_parts(_i18n.t("mini_pad_keys")) for _s, k in p) == 3, _code
+_i18n.set_lang(_before, persist=False)
+
 print("live OK")
