@@ -2,7 +2,7 @@
 answer to a click (buttons, check boxes, cards, tiles, table rows).
 
 Tk has no per-widget transparency, so everything here is drawn on a Canvas or done with geometry / window alpha.
-All of it can be switched off in the ? window ("animations": false in settings.json); the GUI then behaves exactly
+All of it can be switched off in the settings ("animations": false in settings.json); the GUI then behaves exactly
 as before.
 """
 import math
@@ -28,7 +28,7 @@ def ease_out(p):
     return 1 - (1 - p) ** 3
 
 
-_mix = theme.mix
+_mix = mix = theme.mix
 
 
 def ease_in_out(p):
@@ -91,6 +91,11 @@ class _Clock:
 _clock = _Clock()
 
 
+def next_frame(widget, step):
+    """Call step() once at the next screen refresh."""
+    _clock.next(widget, step)
+
+
 def animate(widget, ms, step, done=None):
     """Call step(eased progress 0..1) every frame for `ms` milliseconds, then done(). A late frame (the click also
     made the page redraw) delays the animation instead of making it jump."""
@@ -120,7 +125,81 @@ def fade_in(win, ms=220):
         win.attributes("-alpha", 0.0)
     except tk.TclError:
         return
-    animate(win, ms, lambda p: win.attributes("-alpha", p))
+    win._fade = job = getattr(win, "_fade", 0) + 1      # only the last one asked for runs
+    animate(win, ms, lambda p: win.attributes("-alpha", p) if win._fade == job else None)
+
+
+def appear(win):
+    """A dialog is about to be shown: let it fade in quickly."""
+    if enabled():
+        fade_in(win, 130)
+
+
+def when_seen(widget, fn):
+    """Call fn() once the widget is on the screen, so that nothing moves behind the splash or on a hidden tab."""
+    widget._seen_job = job = getattr(widget, "_seen_job", 0) + 1
+
+    def look():
+        try:
+            if widget._seen_job != job or not widget.winfo_exists():
+                return
+            if widget.winfo_viewable() and float(widget.winfo_toplevel().attributes("-alpha")) > 0.6:
+                fn()
+            else:
+                widget.after(80, look)
+        except tk.TclError:
+            pass
+    look()
+
+
+class Glide:
+    """Smooth scrolling of a canvas: every turn of the wheel moves the goal, the view follows softly."""
+
+    def __init__(self, canvas, place, moved=None):
+        self.c, self.place, self.moved = canvas, place, moved       # place(y) scrolls there
+        self.goal, self._y, self._last = None, 0.0, 0.0
+
+    def stop(self):
+        self.goal = None
+
+    def by(self, dy, limit):
+        """Scroll on by `dy` px; `limit` is the lowest place there is."""
+        if not enabled():
+            self.place(min(max(0.0, self.c.canvasy(0) + dy), limit))
+            if self.moved:
+                self.moved()
+            return
+        fresh = self.goal is None
+        if fresh:
+            self._y, self._last = self.c.canvasy(0), time.perf_counter()
+        self.goal = min(max(0.0, (self._y if fresh else self.goal) + dy), limit)
+        if fresh:
+            _clock.next(self.c, self._step)
+
+    def _step(self):
+        if self.goal is None or not self.c.winfo_exists():
+            return
+        now = time.perf_counter()
+        dt, self._last = min(0.04, now - self._last), now
+        self._y += (self.goal - self._y) * (1 - math.exp(-16 * dt))
+        end = abs(self.goal - self._y) < 0.7
+        self.place(self.goal if end else self._y)
+        if end:
+            self.goal = None
+            if self.moved:
+                self.moved()
+        else:
+            _clock.next(self.c, self._step)
+
+
+def count(label, start, end, show, ms=650):
+    """Let a number run up (or down) to its new value; show(number) gives the text."""
+    label._count = job = getattr(label, "_count", 0) + 1
+    if not enabled() or start == end:
+        label.configure(text=show(end))
+        return
+    animate(label, ms, lambda p: label.configure(text=show(int(round(start + (end - start) * p))))
+            if label._count == job else None)
 
 
 def reveal(win, rows, first_delay=120, step_ms=70, ms=260):

@@ -23,6 +23,7 @@ from ..doc import Doc, StaleFileError, UnknownFormatError
 from ..itemdb import FRAGMENT_RANKS, MAX_LEVEL_FRAGMENT, fragment_rank, is_fragment, db, ADD_RULES, world_label, localized, archetype_label
 from ..analyzer import analyze
 from . import anim
+from .. import icons
 
 messagebox = theme
 simpledialog = theme
@@ -246,20 +247,24 @@ class Table(ttk.Frame):
     `height` is the number of rows the table asks for; the tables expand anyway, so a small value keeps the notes
     and buttons below them visible in a small window."""
 
-    def __init__(self, master, columns, widths, height=4, tree=None, multi=False):
+    def __init__(self, master, columns, widths, height=4, tree=None, multi=False, icon=False):
         super().__init__(master)
         self._pending = None
         self._sort = None        # (column, reverse) of the last header click, re-applied after a refill
         cols = [c for c, _ in columns]
         self._cols = cols
+        self._icons = icon       # a small picture at the start of each row, see add()
         self._labels = {c: label for c, label in columns}
         self._is_tree = bool(tree)
-        self.tv = ttk.Treeview(self, columns=cols, show="tree headings" if tree else "headings",
+        self.tv = ttk.Treeview(self, columns=cols, show="tree headings" if tree or icon else "headings",
+                               style="Icons.Treeview" if icon else "Treeview",
                                height=height, selectmode="extended" if multi else "browse")
         if tree:
             label, w = tree
             self.tv.heading("#0", text=label, anchor="w")
             self.tv.column("#0", width=theme.px(w), stretch=True)
+        elif icon:
+            self.tv.column("#0", width=theme.px(36), minwidth=theme.px(36), stretch=False)
         for (cid, label), w in zip(columns, widths):
             self.tv.heading(cid, text=label, command=(lambda c=cid: self.sort(c)) if not tree else "")
             anchor = "e" if w < 0 else "w"          # numbers to the right; the header sits over its data
@@ -413,9 +418,13 @@ class Table(ttk.Frame):
         """Hide some columns (e.g. technical ones) without changing the data."""
         self.tv.configure(displaycolumns=[c for c in self._cols if c not in hidden])
 
-    def add(self, iid, values, tags=()):
+    def add(self, iid, values, tags=(), icon=None):
+        """`icon`: name of a picture in icons.ICONS (tables made with icon=True)."""
         odd = len(self.tv.get_children()) % 2
-        self.tv.insert("", "end", iid=str(iid), values=values, tags=(("odd",) if odd else ()) + tuple(tags))
+        pic = {}
+        if self._icons and icon:
+            pic["image"] = icons.photo(self, icon, theme.px(18), theme.PANEL if "muted" in tags else None)
+        self.tv.insert("", "end", iid=str(iid), values=values, tags=(("odd",) if odd else ()) + tuple(tags), **pic)
 
     def selected(self):
         s = self.tv.selection()
@@ -580,6 +589,7 @@ class DarkWindow(tk.Toplevel):
             self.geometry("+%d+%d" % (x, y))
         except Exception:
             pass
+        anim.appear(self)
         self.deiconify()
         theme.dark_titlebar(self)
         self.grab_set()

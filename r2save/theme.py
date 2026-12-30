@@ -440,6 +440,11 @@ def apply(root):
           bordercolor=[("active", RAISED)], lightcolor=[("active", RAISED)], darkcolor=[("active", RAISED)])
     s.layout("Treeview", [("Treeview.treearea", {"sticky": "nswe"})])  # no inner border
 
+    # tables with a picture in each row: no room kept for the triangle of a tree
+    s.layout("Icons.Treeview.Item", [("Treeitem.padding", {"sticky": "nswe", "children": [
+        ("Treeitem.image", {"side": "left", "sticky": ""})]})])
+    s.configure("Icons.Treeview.Item", padding=(px(11), 0, 0, 0))
+
     # inputs
     s.configure("TEntry", foreground=TEXT, insertcolor=TEXT, padding=(px(9), px(5)))
     s.configure("TCombobox", foreground=TEXT, padding=(px(9), px(5), 0, px(5)))
@@ -574,6 +579,8 @@ class _Dialog(tk.Toplevel):
             self.geometry("+%d+%d" % (x, y))
         except Exception:
             pass
+        from .ui import anim
+        anim.appear(self)
         self.deiconify()
         dark_titlebar(self)
         self.grab_set()

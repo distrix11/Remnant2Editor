@@ -53,3 +53,4 @@ jobs:
           python tests/build_test.py
           python tests/features_test.py
           python tests/finder_test.py
+          python tests/logo_test.py

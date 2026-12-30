@@ -169,3 +169,62 @@ def picture(w, h, layers):
     px = [tuple(int(round(v / p[3])) for v in p[:3]) + (int(round(255 * p[3])),) if p[3] > 0.002 else (0, 0, 0, 0)
           for p in buf]
     return _png(w, h, px)
+
+
+def read_png(path):
+    """(width, height, rows of (r, g, b, a)) of an 8-bit RGBA picture of this program."""
+    with open(path, "rb") as f:
+        data = f.read()
+    at, w, h, body = 8, 0, 0, b""
+    while at < len(data):
+        n, tag = struct.unpack(">I4s", data[at:at + 8])
+        part = data[at + 8:at + 8 + n]
+        if tag == b"IHDR":
+            w, h, bits, kind, _, _, lace = struct.unpack(">IIBBBBB", part)
+            if (bits, kind, lace) != (8, 6, 0):
+                raise ValueError("not an 8-bit RGBA picture")
+        elif tag == b"IDAT":
+            body += part
+        at += 12 + n
+    raw, step, prev, rows = zlib.decompress(body), w * 4, bytearray(w * 4), []
+    for y in range(h):
+        how = raw[y * (step + 1)]
+        line = bytearray(raw[y * (step + 1) + 1:(y + 1) * (step + 1)])
+        for x in range(step):
+            a, b, c = line[x - 4] if x > 3 else 0, prev[x], prev[x - 4] if x > 3 else 0
+            if how == 4:
+                p = a + b - c
+                near = min((abs(p - a), 0, a), (abs(p - b), 1, b), (abs(p - c), 2, c))[2]
+            else:
+                near = (0, a, b, (a + b) // 2)[how]
+            line[x] = (line[x] + near) & 255
+        rows.append([tuple(line[i:i + 4]) for i in range(0, step, 4)])
+        prev = line
+    return w, h, rows
+
+
+def _shares(n, m):
+    """For each of m pixels: [(source pixel, share)] of the n it covers."""
+    out = []
+    for i in range(m):
+        a, b = i * n / float(m), (i + 1) * n / float(m)
+        out.append([(j, (min(b, j + 1) - max(a, j)) / (b - a)) for j in range(int(a), min(n, int(math.ceil(b))))])
+    return out
+
+
+def scaled(picture_, w, h):
+    """PNG of a picture of read_png() made smaller; `w` and `h` need not keep its proportions. The size of the
+    result is h x h with the picture in its middle, so that one that turns stays in its place."""
+    sw, sh, rows = picture_
+    across, down = _shares(sw, w), _shares(sh, h)
+
+    def add(pixels):
+        a = sum(p[3] * k for p, k in pixels)
+        return tuple(sum(p[c] * p[3] * k for p, k in pixels) / a if a else 0 for c in range(3)) + (a,)
+    thin = [[add([(row[j], k) for j, k in part]) for part in across] for row in rows]
+    left = (h - w) // 2
+    px = []
+    for part in down:
+        line = [add([(thin[j][x], k) for j, k in part]) for x in range(w)]
+        px += [(0, 0, 0, 0)] * left + [tuple(int(round(v)) for v in p) for p in line] + [(0, 0, 0, 0)] * (h - w - left)
+    return _png(h, h, px)

@@ -47,6 +47,8 @@ ICONS = {
     "trait": [[(5, 12.5), (12, 5.5), (19, 12.5)], [(5, 19), (12, 12), (19, 19)]],
     "trophy": [[(7, 3.5), (17, 3.5), (17, 9), (15.5, 13), (12, 15), (8.5, 13), (7, 9), (7, 3.5)], [(12, 15), (12, 20)],
                [(8, 20.5), (16, 20.5)], [(7, 5.5), (3, 5.5), (3.5, 9), (7.6, 11)], [(17, 5.5), (21, 5.5), (20.5, 9), (16.4, 11)]],
+    "place": [[(12, 21.5), (5.8, 13), (4.8, 9.5), (6, 5.7), (9, 3.2), (12, 2.5), (15, 3.2), (18, 5.7), (19.2, 9.5),
+               (18.2, 13), (12, 21.5)], _arc(12, 9.5, 2.6, n=14)],
     "skill": [[(12, 2), (14.2, 9.8), (22, 12), (14.2, 14.2), (12, 22), (9.8, 14.2), (2, 12), (9.8, 9.8), (12, 2)]],
 }
 
@@ -220,7 +222,7 @@ COLORS = {
     "head": "#8fb4d9", "body": "#8fb4d9", "legs": "#8fb4d9", "gloves": "#8fb4d9", "relic": "#e87a76",
     "fragment": "#ef9f6c", "engram": "#74cdb8", "consumable": "#9ccf7c", "concoction": "#9ccf7c",
     "currency": "#e0c76a", "material": "#c2a98c", "mutator": "#d98bb4", "mod": "#7fc4e6", "trait": "#a9b3f0",
-    "skill": "#ec9a8a", "trophy": "#e0c76a",
+    "skill": "#ec9a8a", "trophy": "#e0c76a", "place": "#8fb4d9",
 }
 for _name, (_color, _lines) in ARCHETYPES.items():
     ICONS["arch_" + _name], COLORS["arch_" + _name] = _lines, _color
@@ -245,6 +247,16 @@ def kind_of(e):
     if typ == "trait":
         return trait_icon(e.get("ProfileId"))
     return typ if typ in ICONS else "material"
+
+
+def item_icon(path):
+    """Icon name for anything in an inventory, by its path."""
+    from .itemdb import db
+    e = db().by_path.get((path or "").lower())
+    if e is not None:
+        return kind_of(e)
+    leaf = (path or "").rsplit(".", 1)[-1].lower()
+    return "skill" if leaf.startswith("skill_") or "/skills/" in (path or "").lower() else "material"
 
 
 def trait_icon(path):

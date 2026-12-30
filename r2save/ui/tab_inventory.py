@@ -43,7 +43,7 @@ class InventoryTab:
         self.inv_count.pack(side="left", padx=12)
         self.inv_t = Table(f, [("name", t("col_item")), ("cat", t("col_cat")), ("type", t("col_type")),
                                ("qty", t("col_qty_s")), ("lvl", t("col_level")), ("id", "ID")],
-                           [300, 150, 200, -80, -100, -60], multi=True)
+                           [300, 150, 200, -80, -100, -60], multi=True, icon=True)
         self.inv_t.pack(fill="both", expand=True)
         # shown over the empty table when a search finds nothing here
         self.inv_empty = ttk.Frame(self.inv_t, style="Panel.TFrame")
@@ -235,7 +235,7 @@ class InventoryTab:
                 lvl_s = "+%d" % lvl
             self._inv_items[str(it.id)] = it
             self.inv_t.add(it.id, (it.name, cat_label(it.category), (it.instance_type or "").rsplit(".", 1)[-1],
-                                   1 if qty is None else qty, lvl_s, it.id))
+                                   1 if qty is None else qty, lvl_s, it.id), icon=icons.item_icon(it.path))
             n += 1
         self.inv_count.config(text=t("count", n))
         self.inv_seg["mine"].config(text="%s (%d)" % (t("inv_mine"), len(all_items)))

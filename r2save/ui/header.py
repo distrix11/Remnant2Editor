@@ -6,6 +6,7 @@ import tkinter as tk
 from .. import shapes
 from .. import theme
 from . import anim
+from .logo import Logo
 
 FRAME_MS = 40          # snow is slow: 25 frames per second are enough
 FLAKES = 40
@@ -23,16 +24,10 @@ class Header(tk.Canvas):
         self._path = ""
         mid = int(26 * k)
         x = int(14 * k)
-        em = theme.image("emblem_36")
-        if em is not None:
-            self.create_image(x, mid, image=em, anchor="w", tags="top")
-            x += em.width() + int(12 * k)
-        for text, color, font, gap in (("REMNANT", theme.RED_GLOW, theme.FONT_H, 8), ("II", theme.TEXT, theme.FONT_H, 20),
-                                       ("S A V E   E D I T O R", theme.MUTED, theme.FONT_SUB, 0)):
-            i = self.create_text(x, mid + (int(3 * k) if font is theme.FONT_SUB else 0), text=text, fill=color,
-                                 font=font, anchor="w", tags="top")
-            x = self.bbox(i)[2] + int(gap * k)
-        self._title_end = x
+        self.logo = Logo(self, x, mid, k)
+        i = self.create_text(self.logo.end, mid + int(3 * k), text="S A V E   E D I T O R", fill=theme.MUTED,
+                             font=theme.FONT_SUB, anchor="w", tags="top")
+        self._title_end = self.bbox(i)[2]
         self.right = make_right(self)
         self._right = self.create_window(0, mid, window=self.right, anchor="e")
         self._label = self.create_text(0, mid + int(3 * k), text="", fill=theme.MUTED, font=theme.FONT_SUB,
@@ -92,7 +87,9 @@ class Header(tk.Canvas):
         moving = anim.enabled()
         if visible:
             x0 = self._title_end + 14 * self.k          # not under the title
-            w, h, margin = max(1, self.winfo_width() - x0), self.winfo_height(), 10 * self.k
+            path = self.bbox(self._label) if self._path else None       # and not behind the path: it has to be read
+            end = path[0] if path else self.coords(self._right)[0] - self.right.winfo_width()
+            w, h, margin = max(1, end - 14 * self.k - x0), self.winfo_height(), 10 * self.k
             for f in self._flakes:
                 if moving:
                     f[1] = (f[1] + f[4] * dt / w) % 1.0

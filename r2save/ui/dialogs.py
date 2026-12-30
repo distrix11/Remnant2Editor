@@ -80,7 +80,7 @@ class DialogsMixin:
         details = ttk.Label(win.body, text="", style="Muted.TLabel", wraplength=theme.px(920), justify="left")
         head = ttk.Label(win.body, text=t("diff_pick"), wraplength=theme.px(920), justify="left")
         dif = Table(win.body, [("what", t("col_type_s")), ("name", t("mb_col_name")), ("now", t("diff_now")),
-                               ("then", t("diff_then"))], [170, 330, 190, 190], height=6)
+                               ("then", t("diff_then"))], [150, 250, 220, 220], height=6, icon=True)
         rows, job = [], [None]
         known = self.__dict__.setdefault("_bk_inside", {})      # what a backup holds; the files never change
 
@@ -177,7 +177,8 @@ class DialogsMixin:
             for i, r in enumerate(sorted(changes, key=lambda r: (r.slot or 0, order[r.kind]))):
                 what, name, now, then = self._diff_cells(r)
                 dif.add(i, (what, ("%s: " % "%s %d" % (t("character").rstrip(": ："), r.slot) if many and r.slot is not None else "") + name,
-                            now, then), tags=("miss",) if r.kind == savediff.LOST else ())
+                            now, then), tags=("miss",) if r.kind == savediff.LOST else (),
+                        icon=self._diff_icon(r))
 
         def do_restore():
             sel = tbl.selected()
@@ -251,6 +252,18 @@ class DialogsMixin:
         ttk.Label(bar, text=t("bk_keep")).pack(side="right")
         if rows:
             tbl.select(0)
+
+    @staticmethod
+    def _diff_icon(r):
+        if isinstance(r.now, savediff.Stack) or isinstance(r.then, savediff.Stack):
+            return icons.item_icon(r.key)
+        if r.group == "worn":
+            return icons.item_icon(r.then or r.now)
+        if r.group == "arch":
+            return icons.arch_icon(r.key)
+        if r.group == "trait":
+            return icons.trait_icon(r.key)
+        return {"rolls": "fragment", "quest_item": "relic"}.get(r.group, "place" if r.slot is None else "trait")
 
     def _diff_cells(self, r):
         """(what, name, now, after) of one line of a comparison."""

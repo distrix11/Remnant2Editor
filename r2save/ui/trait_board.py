@@ -50,6 +50,7 @@ class TraitBoard(ttk.Frame):
         c.bind("<FocusIn>", lambda e: self._paint(self._index(self.focus_key)))
         c.bind("<FocusOut>", lambda e: self._paint(self._index(self.focus_key)))
         bind_wheel(c, self._wheel)
+        self._glide = anim.Glide(c, self._place)
 
     # --- content ------------------------------------------------------------------------------------------------
 
@@ -167,6 +168,10 @@ class TraitBoard(ttk.Frame):
                 self._draw_visible()
 
     def _scroll_to(self, y):
+        self._glide.stop()
+        self._place(y)
+
+    def _place(self, y):
         self.c.yview_moveto(max(0.0, y) / max(self._total, self.c.winfo_height(), 1))
 
     # --- drawing ------------------------------------------------------------------------------------------------
@@ -421,7 +426,8 @@ class TraitBoard(ttk.Frame):
         return min((abs(c.box[0] - x), n) for n, c in enumerate(self.cards) if c.box[1] == row)[1]
 
     def _wheel(self, e):
-        if self._total > self.c.winfo_height():
-            self._scroll_to(self.c.canvasy(0) - wheel_delta(e) * (CARD_H + GAP) * self.k)
+        room = self._total - self.c.winfo_height()
+        if room > 0:
+            self._glide.by(-wheel_delta(e) * (CARD_H + GAP) * self.k, room)
             self._set_hover(None, None)             # another card comes under the cursor
         return "break"

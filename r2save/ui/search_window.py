@@ -56,7 +56,7 @@ class SearchMixin:
         info = ttk.Label(win.body, text="", style="Muted.TLabel", wraplength=theme.px(860), justify="left")
         info.pack(side="bottom", anchor="w", pady=(8, 0))
         tbl = Table(win.body, [("name", t("mb_col_name")), ("type", t("col_type_s")), ("have", t("build_col_state")),
-                               ("where", t("srch_where"))], [300, 120, 150, 290], height=8)
+                               ("where", t("srch_where"))], [270, 110, 150, 270], height=8, icon=True)
         tbl.pack(fill="both", expand=True)
 
         def hits(f):
@@ -78,13 +78,18 @@ class SearchMixin:
                     (t("owned") + ("  " + levels[key] if key in levels else "")) if mine else t("missing"),
                     place(where[0]) + (" (+%d)" % (len(where) - 1) if len(where) > 1 else "") if where else "")
 
+        def icon(f):
+            if f.kind == finder.ITEM:
+                return icons.item_icon(f.path)
+            return "trophy" if f.kind == finder.GOAL else "place"
+
         def fill(keep=None):
             found = finder.search(things, q.get())
             shown[:] = found[:LIMIT]
             tbl.clear()
             for i, f in enumerate(shown):
                 miss = f.kind == finder.ITEM and f.path.lower() not in owned
-                tbl.add(i, cells(f), tags=("miss",) if miss else ())
+                tbl.add(i, cells(f), tags=("miss",) if miss else (), icon=icon(f))
             if shown:
                 tbl.select(keep if keep is not None and keep < len(shown) else 0)
             count.config(text="" if not q.get().strip() else t("srch_none") if not found else

@@ -33,6 +33,8 @@ class TileGrid(ttk.Frame):
         self._on_select, self._on_activate, self._menu = on_select, on_activate, menu
         self._key = self._hover = self._popup = self._job = None
         self._cols, self._tw = 1, TILE_W
+        self._glow, self._glow_last = {}, None        # {tile: 0..1}: how much of the hover colour it shows
+        self._drawn = None                            # (first, last) tile on the canvas
         self._pulse, self._pulse_n = None, 0          # (tile, progress 0..1) of the click animation
         c = self.c = tk.Canvas(self, bg=theme.PANEL, highlightthickness=0, bd=0, takefocus=1)
         self._sb = ttk.Scrollbar(self, orient="vertical", command=c.yview)
@@ -46,6 +48,7 @@ class TileGrid(ttk.Frame):
         c.bind("<Motion>", lambda e: self._set_hover(self.index_at(e.x, e.y)))
         c.bind("<Leave>", self._leave)
         bind_wheel(c, self._wheel)
+        self._glide = anim.Glide(c, self._place, self._look)
         c.bind("<Control-KeyPress>", self._select_all_key)
         c.bind("<Return>", lambda e: self._on_activate())
         c.bind("<Menu>", self._right_key)
@@ -65,6 +68,7 @@ class TileGrid(ttk.Frame):
         top = self.c.canvasy(0) if key is not None and key == self._key else 0
         self.items, self._key = list(items), key
         self.sel, self.focus_i, self._hover, self._pulse = set(), None, None, None
+        self._glow = {}
         self._layout()
         self._scroll_to(top)
 
@@ -121,13 +125,23 @@ class TileGrid(ttk.Frame):
         self._redraw()
 
     def _scroll_to(self, y):
-        total = max(self._height(), self.c.winfo_height(), 1)
-        self.c.yview_moveto(max(0.0, y) / total)
-        self._redraw()
+        self._glide.stop()
+        self._place(y)
+
+    def _place(self, y):
+        self.c.yview_moveto(max(0.0, y) / max(self._height(), self.c.winfo_height(), 1))
 
     def _scrolled(self, a, b):
         self._sb.set(a, b)
-        self._redraw()
+        if self._job is None:
+            self._draw_visible()
+
+    def _look(self):
+        """Another tile may be under the mouse after scrolling."""
+        c = self.c
+        x, y = c.winfo_pointerx() - c.winfo_rootx(), c.winfo_pointery() - c.winfo_rooty()
+        inside = 0 <= x < c.winfo_width() and 0 <= y < c.winfo_height()
+        self._set_hover(self.index_at(x, y) if inside else None)
 
     # --- drawing ------------------------------------------------------------------------------------------------
 
@@ -178,20 +192,32 @@ class TileGrid(ttk.Frame):
         if i in self.sel:
             return theme.SEL, theme.RED_HI
         fill = theme.PANEL2 if it.bright else theme.BG
-        return (theme.RAISED if i == self._hover else fill), theme.PANEL2 if it.bright else theme.BORDER
+        return theme.mix(fill, theme.RAISED, self._glow.get(i, 0.0)), theme.PANEL2 if it.bright else theme.BORDER
 
     def _draw(self):
-        self._job = None
+        self._job = self._drawn = None
+        self.c.delete("all")
+        self._draw_visible()
+
+    def _draw_visible(self):
+        """Draw the tiles that came into view and drop those that left it."""
         c, k = self.c, self.k
-        c.delete("all")
         if c.winfo_width() < 50 or not self.items:
             return
         step = (TILE_H + GAP) * k
         top = c.canvasy(0)
         first = max(0, int(top // step)) * self._cols
         last = min(len(self.items), (int((top + c.winfo_height()) // step) + 1) * self._cols)
+        old = range(*self._drawn) if self._drawn else ()
+        if self._drawn == (first, last):
+            return
+        self._drawn = (first, last)
+        for i in old:
+            if not first <= i < last:
+                c.delete("g%d" % i)
         for i in range(first, last):
-            self._draw_tile(i)
+            if i not in old:
+                self._draw_tile(i)
 
     def _draw_tile(self, i):
         """Draw one tile; everything in it carries the tag g<i>."""
@@ -266,16 +292,40 @@ class TileGrid(ttk.Frame):
             return
         old, self._hover = self._hover, i
         for n in (old, i):
-            if n is not None and n < len(self.items):
+            if n is not None:
+                self._glow.setdefault(n, 0.0)
+        if self._glow_last is None:
+            self._glow_last = time.perf_counter()
+            self._glow_step()
+
+    def _glow_step(self):
+        """The hover colour comes and goes softly."""
+        now = time.perf_counter()
+        d = max(0.004, min(0.04, now - self._glow_last)) / 0.11 if anim.enabled() else 1.0
+        self._glow_last = now
+        moving = False
+        for n, v in list(self._glow.items()):
+            want = 1.0 if n == self._hover else 0.0
+            v = min(want, v + d) if want > v else max(want, v - d)
+            moving |= v != want
+            if v == want == 0.0:
+                del self._glow[n]
+            else:
+                self._glow[n] = v
+            if n < len(self.items):
                 self.c.itemconfigure("t%d" % n, fill=self._colors(n)[0])
+        if moving:
+            anim.next_frame(self.c, self._glow_step)
+        else:
+            self._glow_last = None
 
     def _leave(self, _e):
         self._set_hover(None)
 
     def _wheel(self, e):
-        if self._height() <= self.c.winfo_height():
-            return "break"
-        self._scroll_to(self.c.canvasy(0) - wheel_delta(e) * (TILE_H + GAP) * self.k)
+        room = self._height() - self.c.winfo_height()
+        if room > 0:
+            self._glide.by(-wheel_delta(e) * (TILE_H + GAP) * self.k, room)
         return "break"
 
     def _choose(self, sel, focus):

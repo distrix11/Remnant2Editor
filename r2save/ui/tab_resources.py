@@ -6,7 +6,7 @@ from .common import _ask_int, _fmt_local, _INT_TYPES, _ask_int as ask_int  # noq
 class ResourcesTab:
     def _tab_currency(self):
         f = self._frame(t("tab_res"), "resources")
-        self.cur_t = Table(f, [("name", t("col_res")), ("qty", t("col_qty"))], [320, -140])
+        self.cur_t = Table(f, [("name", t("col_res")), ("qty", t("col_qty"))], [320, -140], icon=True)
         self.cur_t.pack(fill="both", expand=True)
         b = ttk.Frame(f)
         b.pack(anchor="w", pady=(6, 0))
@@ -22,7 +22,8 @@ class ResourcesTab:
         fmt = lambda v: "{:,}".format(v).replace(",", " ")
         for i, (n, p) in enumerate(CURRENCIES):
             it = self.char.find_item(p)
-            self.cur_t.add(i, (self._currency_name(n, p), fmt(it.quantity) if it and it.quantity is not None else "—"))
+            self.cur_t.add(i, (self._currency_name(n, p), fmt(it.quantity) if it and it.quantity is not None else "—"),
+                           icon=icons.item_icon(p))
 
     def _currency_name(self, n, p):
         name = db().name_for_path(p) or n

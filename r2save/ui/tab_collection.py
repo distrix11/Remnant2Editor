@@ -158,6 +158,14 @@ class CollectionTab:
         if self._col_sel is not None:
             path = self._col_sel.path.lower()
             self._col_sel = next((it for it in self._col_items if it.path.lower() == path), None)
+        who = (self.main_doc.path, self.char.slot) if self.char is not None and self.main_doc is not None else None
+        if who != getattr(self, "_col_grown", None) and who is not None and anim.enabled():
+            self._col_grown, self._col_grow = who, 0.0              # the ring and the bars fill up once per character
+
+            def step(p):
+                self._col_grow = p
+                self._col_draw_dash()
+            anim.when_seen(self.col_dash, lambda: anim.animate(self.col_dash, 700, step))
         self._col_draw_dash()
         self._col_fill_view()
 
@@ -220,15 +228,16 @@ class CollectionTab:
         have = sum(it.owned for it in self._col_items)
         total = len(self._col_items) or 1
         pct = have * 100.0 / total
+        grow = getattr(self, "_col_grow", 1.0)
         # ring
         r, th = 54 * k, 11 * k
         cx, cy = 72 * k, h / 2
         self._col_ring = (cx, cy, r + th / 2)
         c.create_oval(cx - r, cy - r, cx + r, cy + r, outline=theme.PANEL2, width=th)
         if have:
-            c.create_arc(cx - r, cy - r, cx + r, cy + r, start=90, extent=-359.9 * have / total, style="arc",
+            c.create_arc(cx - r, cy - r, cx + r, cy + r, start=90, extent=-359.9 * have / total * grow, style="arc",
                          outline=theme.RED_HI, width=th)
-        c.create_text(cx, cy - 7 * k, text="%d%%" % round(pct), fill=theme.RED_GLOW, font=(theme.FONT_H[0], 18, "bold"))
+        c.create_text(cx, cy - 7 * k, text="%d%%" % round(pct * grow), fill=theme.RED_GLOW, font=(theme.FONT_H[0], 18, "bold"))
         c.create_text(cx, cy + 16 * k, text="%d / %d" % (have, len(self._col_items)), fill=theme.MUTED,
                       font=theme.FONT_SUB)
         # cards
@@ -257,7 +266,7 @@ class CollectionTab:
             by = y + ch - 11 * k
             c.create_rectangle(x + 10 * k, by, x + cw - 10 * k, by + 4 * k, fill=theme.BG, outline="")
             if gn:
-                c.create_rectangle(x + 10 * k, by, x + 10 * k + (cw - 20 * k) * gh / gn, by + 4 * k,
+                c.create_rectangle(x + 10 * k, by, x + 10 * k + (cw - 20 * k) * gh / gn * grow, by + 4 * k,
                                    fill=theme.RED_HI, outline="")
             self._col_cards.append((x, y, x + cw, y + ch, key))
 
