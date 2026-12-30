@@ -5,6 +5,33 @@ lists of lines.
 """
 
 NOTES = {
+    "1.15.0": (
+        [
+            "Новый дизайн: мягкая подсветка и плавные переходы, «Мои предметы» плитками, а логотип слева вверху отвечает на "
+            "клики. Анимации можно выключить в настройках.",
+            "После каждой правки в углу появляется сообщение с кнопкой «Отменить», а то, что изменилось, на секунду "
+            "подсвечивается.",
+            "Поиск по всему редактору: Ctrl+K. Находит предметы, трейты, испытания и места, показывает, где это взять, и "
+            "открывает нужную вкладку.",
+            "«Бэкапы…» показывают, что изменит восстановление: предметы, уровни, трейты, призму и мир.",
+            "Уровни из сборки: галочка в «Мои сборки» и при вставке кода поднимает надетое до уровней сборки. Понизить "
+            "она ничего не может.",
+            "Редкость фрагментов реликвий выбирается по названию: Solid, Regal, Mythic…",
+            "На вкладке «Все поля» появилось предупреждение: неверное значение там может испортить сейв.",
+        ],
+        [
+            "New design: soft highlights and smooth transitions, \"My items\" as tiles, and the logo in the top left "
+            "corner answers to clicks. Animations can be switched off in the settings.",
+            "After every change a message in the corner offers Undo, and what has changed lights up for a second.",
+            "Search across the whole editor: Ctrl+K. It finds items, traits, challenges and places, shows where to get "
+            "them and opens the right tab.",
+            "\"Backups…\" shows what restoring a backup would change: items, levels, traits, the prism and the world.",
+            "Levels of a build: a tick in My builds and when you paste a code raises what you wear to the levels of the "
+            "build. It never lowers anything.",
+            "Pick the rarity of relic fragments by its name: Solid, Regal, Mythic…",
+            "The All fields tab now warns you: a wrong value there can break the save.",
+        ],
+    ),
     "1.14.0": (
         [
             "Новая вкладка «Призма», похожая на экран призмы в игре: меняй бонусы и их уровни, ставь слитые и легендарные "

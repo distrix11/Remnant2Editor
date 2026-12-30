@@ -131,6 +131,9 @@ class TeleportMap(ttk.Frame):
         self._legend = t("map_legend")
         self._view_key = None      # world shown last: a new one is centred on the current spawn point
         self._cur_box = None
+        self._to_center = False
+        c.bind("<Configure>", lambda e: self.after_idle(self._center_new), add="+")
+        c.bind("<Map>", lambda e: self.after_idle(self._center_new), add="+")
 
     def _set_zoom(self, z):
         z = round(max(0.65, min(1.5, z)), 2)
@@ -265,7 +268,14 @@ class TeleportMap(ttk.Frame):
         key = (world.slot, world.class_name)
         if key != self._view_key:
             self._view_key = key
-            self.after(60, self._center_current)       # once the canvas has its size
+            self._to_center = True
+            self.after(60, self._center_new)           # once the canvas has its size
+
+    def _center_new(self):
+        """Centre a world shown for the first time; a map that is hidden or has no size yet does it when it gets one."""
+        if self._to_center and self.c.winfo_ismapped() and self.c.winfo_width() > 1:
+            self._to_center = False
+            self._center_current()
 
     def _center_current(self):
         if self._cur_box is None or not self.c.winfo_exists() or self.c.winfo_width() <= 1:

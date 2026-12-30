@@ -27,7 +27,7 @@ Pure Python · no dependencies · dark Remnant-style GUI + CLI · 14 languages
 | **Search** | One field for the whole editor (**Ctrl+K**): items, traits, challenges and places, in your language or in English. Shows whether the character has it, where to get it and where it is in the current world, and takes you there |
 | **Prism** | Laid out like the prism screen of the game: change the bonuses and their levels, choose **fused and legendary** ones, set the experience. Only prisms the game itself could make: up to five bonuses of +10, a legendary one next to five at +10 |
 | **Resources** | Scrap, Lumenite, Relic Dust, irons, Blood Moon Essence, DLC alloys… Creates missing resources; **Set all** gives every resource one quantity at once |
-| **Inventory** | Searchable list with categories; stack quantity and upgrade level of weapons, mutators and relic fragments — capped at the game's maximum (**+10 for special / boss weapons**, +20 for standard weapons, 10 for mutators, 31 = Mythic for relic fragments), shown as `+7 / 10`; relic fragments are set by **rarity** (Solid, Regal, Mythic…); **Upgrade to max…** for the selected items or the whole list at once; **delete** weapons, mods, mutators, rings, amulets, armor, consumables and materials (refuses anything equipped or bound to the radial menu; what is in a deleted weapon goes back to the inventory) |
+| **Inventory** | Your items as tiles or as a table, with search and categories; stack quantity and upgrade level of weapons, mutators and relic fragments — capped at the game's maximum (**+10 for special / boss weapons**, +20 for standard weapons, 10 for mutators, 31 = Mythic for relic fragments), shown as `+7 / 10`; relic fragments are set by **rarity** (Solid, Regal, Mythic…); **Upgrade to max…** for the selected items or the whole list at once; **delete** weapons, mods, mutators, rings, amulets, armor, consumables and materials (refuses anything equipped or bound to the radial menu; what is in a deleted weapon goes back to the inventory) |
 | **Quest items** | List the quest items each world keeps in `save_N.sav` (keys, coins…); duplicate Crimson King Coins; add the **Override Pin** (N'Erud) to a world that lacks it |
 | **Traits** | Every trait as a card with an icon and ten dots (or as a list): change levels with − and +, **Reset all** gives the points back. Shows the free points of your archetype and keeps to the game's limits and your budget. **Add trait** unlocks traits you don't have yet (e.g. the co-op trait Leech), with where to get them in game. **Trait points…** sets how many points you have, also above the game's 85 |
 | **Add item** (Inventory → *All items*) | Catalog of ~880 weapons, mods, relic fragments, rings, amulets, armor, relics, engrams, mutators, consumables and materials by name, with "where to get it in game" |
@@ -40,7 +40,7 @@ Pure Python · no dependencies · dark Remnant-style GUI + CLI · 14 languages
 | **Wish list** | Mark the items you want with a star in the Collection, in the catalog, in World analysis or right in the game |
 | **Collection** | Everything collectable (784 items: weapons, mods, mutators, rings, amulets, relics, fragments, armor, traits, engrams) against what you own: overall percentage, progress per type or world, tiles or a list; where to get each item and whether the current roll has it; add it or teleport to its zone |
 | **Themes** | Winter, dark and light, in the settings (the gear). The first start follows the light theme of Windows |
-| **All fields** | Raw editor for any number / bool / string in `profile.sav` and `save_N.sav` |
+| **All fields** | Raw editor for any number / bool / string in `profile.sav` and `save_N.sav`, for experienced users: values are not checked, so it asks before the first edit |
 | **Safety** | Every file is checked on load: if writing it back unchanged would not give the same bytes (e.g. a game update changed the format) it opens **read-only**. Automatic backups (the newest 20 per file are kept — configurable), a backup browser that shows what is inside each backup, **what restoring it would change** (items, levels, traits, prism, world), and restores it, undo and redo (Ctrl+Z / Ctrl+Y), change list, protection against overwriting progress the game saved in the meantime |
 
 <table>
@@ -91,6 +91,14 @@ Pure Python · no dependencies · dark Remnant-style GUI + CLI · 14 languages
 <tr>
 <td align="center">Challenges</td>
 <td align="center">Wearing a build from a code</td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/inventory.png" alt="My items as tiles"></td>
+<td><img src="docs/screenshots/backups.png" alt="What restoring a backup would change"></td>
+</tr>
+<tr>
+<td align="center">My items</td>
+<td align="center">What restoring a backup would change</td>
 </tr>
 <tr>
 <td><img src="docs/screenshots/light.png" alt="Light theme"></td>
@@ -306,7 +314,9 @@ python -m venv .venv
 | Changing archetypes and skills | ✅ *Hunter* → *Challenger* (level 8): the game accepted it and added the right perks itself. Archetypes at **level 0** have to be started in the game first |
 | Wearing a build from a code | ✅ the earlier gear was put back by its code |
 | Wearing a build from *My builds* | ✅ weapons, armor, rings, the amulet and all trait levels came back as saved |
-| The prism of a build | ⏳ checked on copies of a real save, not in the game yet |
+| The prism of a build | ✅ a build from a code raised four of the five bonuses (+27 → +43); all of them stayed after the game saved |
+| The levels of a build | ✅ two mutators (+0 → +10) and three socketed relic fragments (→ Regal) were raised from a code and kept by the game |
+| Relic fragment rarity | ✅ *Health Bonus* set to Mythic and *Melee Speed* to Regal +2, both kept by the game |
 | Trait levels | ✅ changed on the cards and in the list; *Reset all* gave all 85 points back; the limits matched for Gunslinger and Medic (the free points of the other archetypes come from the wiki) |
 | More than 85 trait points | ✅ 100 points were set and spent; they stayed after saving, restarting and changing an archetype (not tried by us over a longer time or in co-op). A player reported two days with up to 295 points, set with another editor: they stayed after changing archetypes and worked when hosting and joining co-op |
 | Upgrading a mutator that is on a weapon | ✅ *Kill Switch* went from +0 to +5 |
@@ -449,6 +459,20 @@ on Windows, zips it, builds the script package (`tools/make_script_package.py`, 
 with this changelog as notes.
 
 ## Changelog
+
+**1.15.0**
+- **New design:** buttons, tabs, slots and cards light up softly, tabs dissolve into each other, tiles scroll smoothly
+  and the logo answers to clicks. *My items* and the archetypes are tiles (the inventory still has its table). Undo and
+  Redo are icons, long notes sit behind a **?** sign. All animations follow the switch in the settings.
+- **Messages with Undo:** a note in the corner says what has just happened and can take it back; what changed glows for
+  a moment.
+- **Search** across the editor (Ctrl+K): items, traits, challenges and places, with where to get them.
+- **Backups… compares** a backup with the current save: items, levels, traits, prism and world, before you restore it.
+- **Levels of a build:** *Raise levels as in the build* in *My builds* and when pasting a code. It never lowers a level.
+- **Relic fragments by rarity:** pick Solid, Regal, Mythic… by name instead of a number.
+- **All fields** has a warning on top and asks once before the first edit.
+- Fixed: edit buttons did nothing when no row was selected; now they say so. The teleport map sometimes opened away from
+  the zone you load into.
 
 **1.14.0**
 - **Prism tab**, arranged like the prism screen of the game: 45 bonuses, 23 fused and 42 legendary ones, their levels and
