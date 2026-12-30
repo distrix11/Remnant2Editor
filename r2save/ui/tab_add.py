@@ -38,7 +38,7 @@ class AddItemTab:
         self.cat_note = ttk.Label(f, text="", style="Muted.TLabel", wraplength=theme.px(1050), justify="left")
         self.cat_note.pack(anchor="w", pady=(4, 0))
         r = ttk.Frame(f)
-        r.pack(anchor="w", pady=6)
+        r.pack(fill="x", pady=6)
         ttk.Label(r, text=t("quantity")).pack(side="left")
         self.cat_qty = tk.StringVar(value="1")
         self.cat_qty_entry = ttk.Entry(r, textvariable=self.cat_qty, width=8)
@@ -51,7 +51,7 @@ class AddItemTab:
         self.cat_set_btn = ttk.Button(r, text=t("add_set"), command=self.add_set_from_catalog)   # shown for armor only
         self.cat_rem_btn = ttk.Button(r, text=t("remove_selected"), command=self.remove_from_catalog)
         self.cat_rem_btn.pack(side="left", padx=(18, 0))
-        ttk.Label(f, text=t("catalog_note"), style="Muted.TLabel", wraplength=theme.px(1050)).pack(anchor="w")
+        help_mark(r, t("catalog_note")).pack(side="right", padx=(12, 0))
         self.cat_t.tv.bind("<<TreeviewSelect>>", self._cat_table_sel)
         self.cat_t.on_activate(self._cat_dbl)
         self.cat_t.tv.bind("<Delete>", lambda e: self.remove_from_catalog())
@@ -132,7 +132,8 @@ class AddItemTab:
                 lvl = levels.get(e["ProfileId"].lower())
                 return "%s · %s" % (t("itype_" + e["Type"]), lvl or world_label(e.get("World")))
             self.cat_grid.set_items([Tile(d.item_name(e), sub(e), icons.kind_of(e),
-                                          e["ProfileId"].lower() in owned, bright=e["ProfileId"].lower() not in owned)
+                                          e["ProfileId"].lower() in owned, bright=e["ProfileId"].lower() not in owned,
+                                          id=e["ProfileId"])
                                      for e in self._cat_rows],
                                     key=(q, typ, hide))
             if self._cat_sel_idx:

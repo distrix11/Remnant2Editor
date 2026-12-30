@@ -294,6 +294,7 @@
 "build_lvl": "빌드와 같은 레벨로 올리기",
 "build_lvl_done": "강화한 아이템: %d.",
 "build_lvl_only": "이 빌드의 모든 것을 이미 장착했지만 레벨이 더 낮습니다. 올리려면 “빌드와 같은 레벨로 올리기”를 선택하세요.",
+"toast_saved": "저장했습니다. 백업도 만들었습니다",
 "itype_ring": "반지",
 "itype_amulet": "목걸이",
 "itype_armor": "방어구",

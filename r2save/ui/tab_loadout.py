@@ -45,6 +45,7 @@ class LoadoutView(ttk.Frame):
         c.bind("<Motion>", self._on_motion)
         c.bind("<Leave>", self._on_leave)
         bind_wheel(c, self._wheel)
+        self._glow = anim.Glow(c, self._paint)
         c.bind("<Button-1>", self._click)
         c.bind("<Button-3>", self._right)
         c.bind("<Destroy>", lambda e: self._hide_tip())
@@ -52,6 +53,7 @@ class LoadoutView(ttk.Frame):
     def show(self, cells, info):
         """`info`: {"power", "traits": [(name, own level, free points from the archetype)], "points", "arch": [icon, icon], "figure": names}."""
         self.cells, self.info, self._hover, self._pulse = cells, info, None, None
+        self._glow.clear()
         self.redraw()
 
     def at(self, x, y):
@@ -205,8 +207,9 @@ class LoadoutView(ttk.Frame):
         fill, line = theme.PANEL2 if cell.kind == "small" else theme.PANEL, theme.BORDER
         if cell.kind == "round":
             line = theme.DIM
-        if n == self._hover:
-            fill, line = theme.RAISED, theme.mix(theme.BORDER, theme.RED_HI, 0.6)
+        p = self._glow.level(n)
+        if p:
+            fill, line = theme.mix(fill, theme.RAISED, p), theme.mix(line, theme.mix(theme.BORDER, theme.RED_HI, 0.6), p)
         if self._pulse is not None and self._pulse[0] == n:
             p = self._pulse[1]
             return theme.mix(theme.mix(fill, theme.RED_HI, 0.45), fill, p), theme.mix(theme.RED_GLOW, line, p)
@@ -335,9 +338,8 @@ class LoadoutView(ttk.Frame):
             n = None
         changed = False
         if n != self._hover:
-            old, self._hover = self._hover, n
-            self._paint(old)
-            self._paint(n)
+            self._hover = n
+            self._glow.set(n)
             changed = True
         if over_tr != self._hover_traits:
             self._hover_traits = over_tr

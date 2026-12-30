@@ -65,7 +65,7 @@ class TeleportTab:
         self.stone_open_btn = ttk.Button(b, text=t("stone_open_btn"), command=self.open_stone)
         self.stone_open_btn.pack(side="left", padx=(18, 0))
         ttk.Button(b, text=t("stone_open_all_btn"), command=self.open_all_stones).pack(side="left", padx=(6, 0))
-        ttk.Label(foot, style="Muted.TLabel", text=t("tp_note")).pack(anchor="w", pady=(8, 0))
+        help_mark(b, t("tp_note")).pack(side="left", padx=(12, 0))
         ttk.Label(foot, style="Warn.TLabel", text=t("tp_warn"), wraplength=theme.px(1050)).pack(anchor="w", pady=(4, 0))
         self.tp_t.on_activate(self.teleport)
         self.tp_t.on_menu(self._tp_menu)

@@ -23,7 +23,7 @@ from ..doc import Doc, StaleFileError, UnknownFormatError
 from ..itemdb import FRAGMENT_RANKS, MAX_LEVEL_FRAGMENT, fragment_rank, is_fragment, db, ADD_RULES, world_label, localized, archetype_label
 from ..analyzer import analyze
 from . import anim
-from .. import icons
+from .. import icons, shapes
 
 messagebox = theme
 simpledialog = theme
@@ -300,6 +300,8 @@ class Table(ttk.Frame):
         self.tv.tag_configure("miss", foreground=theme.GOLD)
         self.tv.tag_configure("cur", foreground=theme.BRIGHT)
         self.tv.tag_configure("hover", background=theme.HOVER)
+        self.tv.tag_configure("news", background=theme.PANEL)
+        self._before, self._news_n = {}, 0
         self._rev = {}
         self._hover = None
         self._menu = None
@@ -382,7 +384,9 @@ class Table(ttk.Frame):
                 it = tv.item(iid)
                 keys.append((iid, it.get("text"), tuple(it.get("values") or ())[:1]))
             opened = [i for i in tv.get_children() if tv.item(i, "open")]
-            self._pending = (keys, tv.yview()[0], len(tv.get_children()), opened)
+            rows = tv.get_children()
+            self._before = {i: tuple(str(v) for v in tv.item(i, "values")) for i in rows} if len(rows) <= 600 else {}
+            self._pending = (keys, tv.yview()[0], len(rows), opened)
             self.after_idle(self._restore)
         tv.delete(*tv.get_children())
 
@@ -398,6 +402,7 @@ class Table(ttk.Frame):
         for i in opened:
             if tv.exists(i):
                 tv.item(i, open=True)
+        self._find_news()
         if tv.selection():          # the tab selected a row itself (e.g. "Teleport to this zone")
             return
         keep = []
@@ -413,6 +418,29 @@ class Table(ttk.Frame):
             tv.yview_moveto(top)
         elif tv.selection():
             tv.see(tv.selection()[0])
+
+    def _find_news(self):
+        """Light up the few rows an edit has changed: the same row and name, another value beside it."""
+        old, self._before, tv = self._before, {}, self.tv
+        if not old or not anim.enabled():
+            return
+        news = [i for i in tv.get_children() if i in old and old[i][:1] == tuple(map(str, tv.item(i, "values")[:1]))
+                and old[i] != tuple(str(v) for v in tv.item(i, "values"))]
+        if not news or len(news) > 20:
+            return
+        self._news_n = n = self._news_n + 1
+        for i in news:
+            tv.item(i, tags=("news",) + tuple(x for x in tv.item(i, "tags") if x != "odd"))
+
+        def done():
+            if n == self._news_n:
+                for i, row in enumerate(tv.get_children()):
+                    tags = tuple(x for x in tv.item(row, "tags"))
+                    if "news" in tags:
+                        tv.item(row, tags=(("odd",) if i % 2 else ()) + tuple(x for x in tags if x != "news"))
+        start = theme.mix(theme.PANEL, theme.GOLD, 0.35)
+        anim.animate(tv, 1300, lambda p: tv.tag_configure("news", background=theme.mix(start, theme.PANEL, p)), done,
+                     anim.ease_in_out)
 
     def show_columns(self, hidden=()):
         """Hide some columns (e.g. technical ones) without changing the data."""
@@ -464,8 +492,9 @@ class Tooltip:
 
     DELAY_MS = 550
 
-    def __init__(self, widget, text):
+    def __init__(self, widget, text, delay=DELAY_MS, wrap=360):
         self.widget, self.text, self.tip, self.job = widget, text, None, None
+        self.delay, self.wrap = delay, wrap
         widget.bind("<Enter>", self._schedule, add="+")
         widget.bind("<Leave>", self._hide, add="+")
         widget.bind("<ButtonPress>", self._hide, add="+")
@@ -474,7 +503,7 @@ class Tooltip:
 
     def _schedule(self, _e=None):
         self._cancel()
-        self.job = self.widget.after(self.DELAY_MS, self._show)
+        self.job = self.widget.after(self.delay, self._show)
 
     def _cancel(self):
         if self.job is not None:
@@ -491,6 +520,7 @@ class Tooltip:
         x = self.widget.winfo_pointerx() + 14
         y = self.widget.winfo_rooty() + self.widget.winfo_height() + 6
         tw = tk.Toplevel(self.widget)
+        anim.appear(tw)
         tw.wm_overrideredirect(True)
         try:
             tw.attributes("-topmost", True)
@@ -499,7 +529,7 @@ class Tooltip:
         frame = tk.Frame(tw, bg=theme.BORDER, bd=0)
         frame.pack()
         tk.Label(frame, text=self.text, justify="left", bg=theme.PANEL2, fg=theme.TEXT, font=theme.FONT_SUB,
-                 wraplength=theme.px(360), padx=10, pady=6).pack(padx=1, pady=1)
+                 wraplength=theme.px(self.wrap), padx=10, pady=6).pack(padx=1, pady=1)
         tw.update_idletasks()
         rw, rh = tw.winfo_reqwidth(), tw.winfo_reqheight()
         sw, sh = tw.winfo_screenwidth(), tw.winfo_screenheight()
@@ -523,6 +553,22 @@ def set_tooltip(widget, text):
     """Attach an explicit tooltip to `widget`, taking precedence over label-based TOOLTIPS."""
     widget._has_tip = True
     return Tooltip(widget, text)
+
+
+def help_mark(parent, text):
+    """A round ? that shows a longer explanation when the mouse is on it or it is clicked."""
+    n = theme.px(20)
+    pics = [tk.PhotoImage(master=parent, data=shapes.box(n, n, n / 2.0, fill, line, max(1.0, theme.SCALE)))
+            for fill, line in ((theme.PANEL2, theme.BORDER), (theme.RAISED, theme.DIM))]
+    w = tk.Label(parent, text="?", image=pics[0], compound="center", bg=theme.BG, fg=theme.MUTED, font=theme.FONT_B,
+                 bd=0, cursor="question_arrow")
+    w._pictures = pics
+    w._has_tip = True
+    tip = Tooltip(w, text, delay=120, wrap=460)
+    w.bind("<Enter>", lambda e: w.configure(image=pics[1], fg=theme.BRIGHT), add="+")
+    w.bind("<Leave>", lambda e: w.configure(image=pics[0], fg=theme.MUTED), add="+")
+    w.bind("<ButtonRelease-1>", lambda e: tip._show(), add="+")
+    return w
 
 
 # hints for buttons and checkboxes, matched by their (translated) label: label key -> hint key

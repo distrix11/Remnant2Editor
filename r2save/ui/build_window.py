@@ -16,6 +16,7 @@ class BuildMixin:
         self.clipboard_clear()
         self.clipboard_append(code)
         self.set_status(t("build_copied", code[:28] + "…"), dirty=self.dirty)
+        self.toast(t("build_copied", code[:28] + "…"), ok=True)
         btn = self.build_copy_btn
         btn.config(text=t("build_copied_btn"))
 
@@ -261,6 +262,7 @@ class BuildMixin:
         if not self._store_builds(saved, win):
             return None
         self.set_status(t("mb_saved", name), dirty=self.dirty)
+        self.toast(t("mb_saved", name), ok=True)
         return name
 
     def show_my_builds(self):

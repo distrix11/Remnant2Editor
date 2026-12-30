@@ -56,7 +56,7 @@ class CharacterTab:
         ttk.Button(b, text=t("max_level"), command=lambda: self.arch_set_xp(ARCHETYPE_MAX_XP)).pack(
             side="left", padx=6)
         ttk.Button(b, text=t("max_all_arch"), command=self.arch_max_all).pack(side="left")
-        ttk.Label(f, style="Muted.TLabel", text=t("arch_note")).pack(anchor="w", pady=(8, 0))
+        help_mark(b, t("arch_note")).pack(side="left", padx=(12, 0))
 
     def _arch_pick(self, rows, focus):
         self._arch_sel = focus if focus in rows else min(rows) if rows else None
@@ -155,7 +155,7 @@ class CharacterTab:
             slot = {0: t("primary"), 1: t("secondary")}.get(a.slot, "")
             sub = " · ".join(x for x in (t("tile_level", a.level or 0), num(a.xp) + " XP", slot) if x)
             tiles.append(Tile(archetype_label(a.name), sub, icons.arch_icon(a.name), bright=bool(a.xp),
-                              bar=min(1.0, (a.xp or 0) / float(ARCHETYPE_MAX_XP))))
+                              bar=min(1.0, (a.xp or 0) / float(ARCHETYPE_MAX_XP)), id=a.name))
         self.arch_g.set_items(tiles, key=c.slot)
         if self._arch_sel is not None and self._arch_sel < len(tiles):
             self.arch_g.select([self._arch_sel])

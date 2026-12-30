@@ -69,6 +69,8 @@ def _rays(r0, r1, n, turn=0):
 
 # one emblem per archetype, drawn for this editor: (colour, lines)
 GEAR = [_gear(), _arc(12, 12, 3)]                          # the settings button
+UNDO = [[(9, 5), (4.5, 9.5), (9, 14)], [(4.5, 9.5), (15, 9.5), (18, 10.8), (19.5, 14), (18, 17.2), (15, 18.5), (10, 18.5)]]
+REDO = [[(24 - x, y) for x, y in ln] for ln in UNDO]
 LENS = [_arc(10.5, 10.5, 6.5), [(15.4, 15.4), (21, 21)]]    # search
 ARCHETYPES = {
     "hunter": ("#e08a6d", [_arc(12, 12, 7), _arc(12, 12, 1.2, n=8)] + _rays(4.5, 10.3, 4)),

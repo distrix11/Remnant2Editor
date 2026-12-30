@@ -294,6 +294,7 @@
 "build_lvl": "Subir níveis como na build",
 "build_lvl_done": "Itens melhorados: %d.",
 "build_lvl_only": "Tudo desta build já está equipado, mas com níveis mais baixos. Para subi-los, marque “Subir níveis como na build”.",
+"toast_saved": "Salvo, backup criado",
 "itype_ring": "Anel",
 "itype_amulet": "Amuleto",
 "itype_armor": "Armadura",

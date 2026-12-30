@@ -13,7 +13,7 @@ class ResourcesTab:
         ttk.Button(b, text=t("edit"), command=self.cur_edit).pack(side="left")
         self.cur_all_btn = ttk.Button(b, text=t("res_all_btn"), command=self.cur_set_all)
         self.cur_all_btn.pack(side="left", padx=(6, 0))
-        ttk.Label(f, style="Muted.TLabel", text=t("res_note")).pack(anchor="w", pady=(8, 0))
+        help_mark(b, t("res_note")).pack(side="left", padx=(12, 0))
         self.cur_t.on_activate(self.cur_edit)
         self.cur_t.on_menu(lambda: [(t("edit"), self.cur_edit)])
 

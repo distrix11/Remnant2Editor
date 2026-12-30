@@ -88,7 +88,7 @@ class AnalysisTab:
         self.an_bm_btn = ttk.Button(b, text=t("bm_btn"), command=self._an_blood_moon)
         self.an_t.on_activate(self._an_activate)
         self.an_t.on_menu(self._an_menu)
-        ttk.Label(f, style="Muted.TLabel", text=t("an_note"), wraplength=theme.px(1050)).pack(anchor="w", pady=(8, 0))
+        help_mark(b, t("an_note")).pack(side="right", padx=(12, 0))
 
     def _an_expand_all(self, opened):
         tv = self.an_t.tv
@@ -313,3 +313,4 @@ class AnalysisTab:
         self.clipboard_clear()
         self.clipboard_append(text)
         self.set_status(t("an_copy_done", total))
+        self.toast(t("an_copy_done", total), ok=True)

@@ -206,6 +206,9 @@ class CollectionTab:
         self._col_marked &= vis
         if self._col_sel is not None and self._col_sel.path.lower() not in vis:
             self._col_sel = None
+        if self._col_sel is None and self._col_view_items:              # never an empty panel
+            self._col_sel = self._col_view_items[0]
+            self._col_marked = {self._col_sel.path.lower()}
         if self.col_view.get() == "tiles":
             self._col_draw_tiles()
         else:
@@ -322,7 +325,7 @@ class CollectionTab:
             return self._col_label(it.type) + (" · " + lvl if lvl else "")
         self.col_grid.set_items(
             [Tile(it.name, sub(it), icons.kind_of(it.e), it.owned, bool(it.hits), bright=it.owned,
-                  star=it.path.lower() in self._wishes)
+                  star=it.path.lower() in self._wishes, id=it.path)
              for it in self._col_view_items],
             key=(self._col_type, self._col_world, self.col_q.get(), self.col_missing.get(), self.col_roll.get(),
                  self.col_wish.get()))
@@ -434,6 +437,8 @@ class CollectionTab:
                 roll = "%s · %s" % (self._world_name(h.world), h.entry.where or h.entry.name)
             tbl.add(i, (("★ " if it.path.lower() in self._wishes else "") + it.name, self._col_label(it.type), it.world, t("owned") if it.owned else t("missing"), roll),
                     tags=("muted",) if it.owned else (("miss",) if it.hits else ()))
+        for i in self._col_marked_rows()[:1]:
+            tbl.select(i)
 
     def _col_list_sel(self, _e=None):
         sel = self.col_t.selected()
@@ -525,8 +530,9 @@ class CollectionTab:
         except OSError as e:
             return messagebox.showerror(TITLE, t("wl_no_write", e))
         names = [db().name_for_path(p) or p for p in paths]
-        self.set_status(t("wl_added" if on else "wl_removed", ", ".join(names[:3]) + (" …" if len(names) > 3 else "")),
-                        dirty=self.dirty)
+        text = t("wl_added" if on else "wl_removed", ", ".join(names[:3]) + (" …" if len(names) > 3 else ""))
+        self.set_status(text, dirty=self.dirty)
+        self.toast(text, ok=on)
         if self._col_items:
             self._col_fill_view()
         self._an_refilter()

@@ -107,7 +107,8 @@ class ChallengesTab:
         self.ch_grid.set_items([self._ch_tile(g) for g in self._ch_shown], key=(view, q, self.ch_hide.get()))
         at = next((i for i, g in enumerate(self._ch_shown) if g.key == self._ch_sel), None)
         if at is None:
-            self._ch_sel = None
+            at = 0 if self._ch_shown else None                  # never an empty panel
+            self._ch_sel = self._ch_shown[0].key if self._ch_shown else None
         self.ch_grid.select([] if at is None else [at])
         self._ch_show()
 
@@ -118,7 +119,7 @@ class ChallengesTab:
             sub += " · " + db().item_name(g.rewards[0]) + (" +%d" % (len(g.rewards) - 1) if len(g.rewards) > 1 else "")
         elif g.title:
             sub += " · " + g.title
-        return Tile(g.text, sub, icon, g.done, bright=not g.done, star=not g.done and g.key in self._ch_pins, bar=None if g.done else g.share)
+        return Tile(g.text, sub, icon, g.done, bright=not g.done, star=not g.done and g.key in self._ch_pins, bar=None if g.done else g.share, id=g.key)
 
     def _ch_goal(self):
         return next((g for g in self._ch_shown if g.key == self._ch_sel), None)

@@ -294,6 +294,7 @@
 "build_lvl": "Seviyeleri build'deki gibi yükselt",
 "build_lvl_done": "Yükseltilen eşyalar: %d.",
 "build_lvl_only": "Bu build'deki her şey zaten kuşanılmış, ama seviyeleri daha düşük. Yükseltmek için “Seviyeleri build'deki gibi yükselt” kutusunu işaretle.",
+"toast_saved": "Kaydedildi, yedek alındı",
 "itype_ring": "Yüzük",
 "itype_amulet": "Muska",
 "itype_armor": "Zırh",

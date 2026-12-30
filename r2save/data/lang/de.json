@@ -294,6 +294,7 @@
 "build_lvl": "Stufen wie im Build anheben",
 "build_lvl_done": "Verbesserte Gegenstände: %d.",
 "build_lvl_only": "Alles aus diesem Build ist schon angelegt, aber mit niedrigeren Stufen. Um sie anzuheben, setze das Häkchen bei „Stufen wie im Build anheben“.",
+"toast_saved": "Gespeichert, Backup angelegt",
 "itype_ring": "Ring",
 "itype_amulet": "Amulett",
 "itype_armor": "Rüstung",

@@ -294,6 +294,7 @@
 "build_lvl": "Podnieś poziomy jak w buildzie",
 "build_lvl_done": "Ulepszone przedmioty: %d.",
 "build_lvl_only": "Wszystko z tego buildu jest już założone, ale z niższymi poziomami. Aby je podnieść, zaznacz „Podnieś poziomy jak w buildzie”.",
+"toast_saved": "Zapisano, utworzono kopię",
 "itype_ring": "Pierścień",
 "itype_amulet": "Amulet",
 "itype_armor": "Pancerz",

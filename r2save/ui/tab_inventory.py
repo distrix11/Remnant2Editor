@@ -2,6 +2,7 @@
 items to add from (tab_add.py). Both share the search box."""
 from .common import *  # noqa: F401,F403
 from .. import collection as coll, prism
+from .tiles import Tile, TileGrid
 from .common import _ask_int, _fmt_local, _INT_TYPES, _ask_int as ask_int  # noqa: F401
 
 
@@ -41,12 +42,22 @@ class InventoryTab:
         self.inv_cat.bind("<<ComboboxSelected>>", self._on_cat)
         self.inv_count = ttk.Label(top, text="", style="Muted.TLabel")
         self.inv_count.pack(side="left", padx=12)
-        self.inv_t = Table(f, [("name", t("col_item")), ("cat", t("col_cat")), ("type", t("col_type")),
+        self.inv_look = tk.StringVar(value=settings.get("inventory_view") or "tiles")
+        for val, key in (("table", "tp_view_table"), ("tiles", "col_view_tiles")):
+            ttk.Radiobutton(top, text=t(key), value=val, variable=self.inv_look,
+                            command=self._inv_switch_look).pack(side="right", padx=(8, 14 if val == "table" else 0))
+        # the table keeps the rows and the selection; the tiles show the same rows
+        holder = ttk.Frame(f)
+        holder.pack(fill="both", expand=True)
+        self._inv_order = []
+        self.inv_g = TileGrid(holder, self._inv_grid_sel, self.inv_dbl, self._inv_menu)
+        self.inv_g.c.bind("<Delete>", lambda e: self.inv_delete())
+        self.inv_t = Table(holder, [("name", t("col_item")), ("cat", t("col_cat")), ("type", t("col_type")),
                                ("qty", t("col_qty_s")), ("lvl", t("col_level")), ("id", "ID")],
                            [300, 150, 200, -80, -100, -60], multi=True, icon=True)
-        self.inv_t.pack(fill="both", expand=True)
+        self._inv_switch_look(save=False)
         # shown over the empty table when a search finds nothing here
-        self.inv_empty = ttk.Frame(self.inv_t, style="Panel.TFrame")
+        self.inv_empty = ttk.Frame(holder, style="Panel.TFrame")
         self.inv_empty_lbl = ttk.Label(self.inv_empty, text="", style="CardText.TLabel")
         self.inv_empty_lbl.pack()
         self.inv_empty_btn = ttk.Button(self.inv_empty, text="", style="Panel.Accent.TButton",
@@ -66,6 +77,19 @@ class InventoryTab:
         self.inv_t.on_activate(self.inv_dbl)
         self.inv_t.tv.bind("<Delete>", lambda e: self.inv_delete())
         self.inv_t.on_menu(self._inv_menu)
+
+    def _inv_switch_look(self, save=True):
+        tiles = self.inv_look.get() == "tiles"
+        (self.inv_t if tiles else self.inv_g).pack_forget()
+        (self.inv_g if tiles else self.inv_t).pack(fill="both", expand=True)
+        if save:
+            settings.set("inventory_view", self.inv_look.get())
+
+    def _inv_grid_sel(self, rows, focus):
+        ids = [self._inv_order[i] for i in sorted(rows) if i < len(self._inv_order)]
+        self.inv_t.tv.selection_set(ids)
+        if focus is not None and focus < len(self._inv_order):
+            self.inv_t.tv.focus(self._inv_order[focus])
 
     # --- my items / all items -----------------------------------------------------------------------------------
 
@@ -130,6 +154,8 @@ class InventoryTab:
         iid = next((i for i, it in self._inv_items.items() if (it.path or "").lower() == (path or "").lower()), None)
         if iid is not None:
             self.inv_t.select(iid)
+            self.inv_g.update_idletasks()
+            self.inv_g.select([self._inv_order.index(iid)], see=True)
 
     def _inv_reset_cat(self):
         self._cat_value = ALL
@@ -153,6 +179,7 @@ class InventoryTab:
             if n:
                 self.inv_empty_btn.config(text=t("inv_empty_btn"), command=self.show_catalog)
                 self.inv_empty_btn.pack(pady=(10, 0))
+        self.inv_empty.lift()
         self.inv_empty.place(relx=0.5, rely=0.4, anchor="center")
 
     def owned_levels(self):
@@ -213,7 +240,7 @@ class InventoryTab:
         q = self.inv_q.get().lower().strip()
         cat = self._cat_value
         self.inv_t.clear()
-        self._inv_items = {}
+        self._inv_items, tiles = {}, []
         all_items = self.char.items()
         kinds = db().by_path
         n = 0
@@ -236,7 +263,12 @@ class InventoryTab:
             self._inv_items[str(it.id)] = it
             self.inv_t.add(it.id, (it.name, cat_label(it.category), (it.instance_type or "").rsplit(".", 1)[-1],
                                    1 if qty is None else qty, lvl_s, it.id), icon=icons.item_icon(it.path))
+            sub = [cat_label(it.category)] + (["×%d" % qty] if qty is not None and qty != 1 else []) + (
+                [lvl_s] if lvl_s else [])
+            tiles.append(Tile(it.name, " · ".join(sub), icons.item_icon(it.path), id=it.id))
             n += 1
+        self._inv_order = list(self._inv_items)
+        self.inv_g.set_items(tiles, key=(q, cat, self.char.slot))
         self.inv_count.config(text=t("count", n))
         self.inv_seg["mine"].config(text="%s (%d)" % (t("inv_mine"), len(all_items)))
         self.inv_seg["all"].config(text="%s (%d)" % (t("inv_all"), len(db().catalog())))
@@ -248,7 +280,10 @@ class InventoryTab:
 
     def _inv_sel(self, _e=None):
         """Selected item: where it comes from in the game (same hint as the Add item catalog) and its path."""
-        n = len(self.inv_t.selected_all())
+        ids = set(self.inv_t.selected_all())
+        n, rows = len(ids), {i for i, iid in enumerate(self._inv_order) if iid in ids}
+        if rows != self.inv_g.sel:
+            self.inv_g.select(rows)
         up = [it for it in (self._inv_items.get(i) for i in self.inv_t.selected_all())
               if it is not None and (it.levelable or prism.is_prism(it))]
         self._show_level_btn(self.inv_lvl_btn, up)

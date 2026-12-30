@@ -20,6 +20,7 @@ from .live import LiveMixin
 from . import anim
 from .. import icons, shapes
 from .header import Header
+from .toast import Toast
 
 
 def _geometry_on_screen(geo):
@@ -385,6 +386,7 @@ class App(CharacterTab, LoadoutTab, PrismTab, ResourcesTab, InventoryTab, Traits
         self.redo_log.clear()
         self.refresh()
         self.set_status("● %s — %s" % (text, t("unsaved")), dirty=True)
+        self.toast(text, undo=self.undo_last)
         return res
 
     def undo_last(self):
@@ -397,6 +399,7 @@ class App(CharacterTab, LoadoutTab, PrismTab, ResourcesTab, InventoryTab, Traits
         self._rewrap()
         self.refresh()
         self.set_status(t("undone", text), dirty=self.dirty)
+        self.toast(t("undone", text))
 
     def redo_last(self):
         if not self.redo_log:
@@ -408,6 +411,7 @@ class App(CharacterTab, LoadoutTab, PrismTab, ResourcesTab, InventoryTab, Traits
         self._rewrap()
         self.refresh()
         self.set_status(t("redone", text), dirty=self.dirty)
+        self.toast(t("redone", text), undo=self.undo_last)
 
     def undo_all(self):
         while self.log:
@@ -437,19 +441,19 @@ class App(CharacterTab, LoadoutTab, PrismTab, ResourcesTab, InventoryTab, Traits
         self.reload_btn = ttk.Button(bar, text=t("reload"), width=-1, command=self.reload)
         self.reload_btn.pack(side="left", padx=(6, 0))
         self.save_btn = ttk.Button(bar, text=t("save"), style="Accent.TButton", width=-1, command=self.save)
-        self.save_btn.pack(side="left", padx=(6, 0))
+        self.save_btn.pack(side="left", padx=(18, 0))
         self.changes_btn = ttk.Button(bar, text=t("changes", 0), width=-1, command=self.show_changes)
         self.changes_btn.pack(side="left", padx=(6, 0))
-        self.undo_btn = ttk.Button(bar, text=t("undo"), width=-1, command=self.undo_last)
-        self.undo_btn.pack(side="left", padx=(6, 0))
-        self.redo_btn = ttk.Button(bar, text=t("redo"), width=-1, command=self.redo_last)
-        self.redo_btn.pack(side="left", padx=(6, 0))
+        self.undo_btn = self._icon_button(bar, icons.UNDO, self.undo_last, t("tip_undo"))
+        self.undo_btn.pack(side="left", padx=(6, 0), fill="y")
+        self.redo_btn = self._icon_button(bar, icons.REDO, self.redo_last, t("tip_redo"))
+        self.redo_btn.pack(side="left", padx=(6, 0), fill="y")
         self.backups_btn = ttk.Button(bar, text=t("backups"), width=-1, command=self.show_backups)
-        self.backups_btn.pack(side="left", padx=(6, 0))
+        self.backups_btn.pack(side="left", padx=(18, 0))
         self.launch_btn = ttk.Button(bar, command=self.launch)
         self._show_launch_state()
         self.launch_btn.pack(side="right", padx=(12, 0))
-        ttk.Label(bar, text=t("character")).pack(side="left", padx=(14, 4))
+        ttk.Label(bar, text=t("character")).pack(side="left", padx=(18, 4))
         self.char_cb = ttk.Combobox(bar, state="readonly", width=30)
         self.char_cb.pack(side="left")
         self.char_cb.bind("<<ComboboxSelected>>", self._on_char)
@@ -480,8 +484,20 @@ class App(CharacterTab, LoadoutTab, PrismTab, ResourcesTab, InventoryTab, Traits
         self._apply_tech()
         attach_tooltips(self)
         self._update_actions()
+        self._toast = Toast(self)
         self.tab_motion = anim.TabMotion(self.nb)
         self.after(60, self.tab_motion.snap)
+
+    def _icon_button(self, master, lines, command, tip):
+        """A button with a line drawing, pale while it is off."""
+        size = theme.px(19)
+        pen = [[(x * size / 24.0, y * size / 24.0) for x, y in ln] for ln in lines]
+        on, off = (tk.PhotoImage(master=self, data=shapes.strokes(size, pen, c, 1.7 * size / 24.0))
+                   for c in (theme.TEXT, theme.mix(theme.PANEL, theme.DIM, 0.6)))
+        b = ttk.Button(master, image=(on, "disabled", off), command=command)
+        b._pictures = on, off
+        set_tooltip(b, tip)
+        return b
 
     def _header_buttons(self, master):
         """Search, language and settings at the right end of the header."""
@@ -950,6 +966,12 @@ class App(CharacterTab, LoadoutTab, PrismTab, ResourcesTab, InventoryTab, Traits
         except tk.TclError:
             pass
         self.set_status("✓  " + t("saved_status", bak), ok=True)
+        self.toast(t("toast_saved"), ok=True)
+
+    def toast(self, text, ok=False, undo=None):
+        """Say in the corner what has just happened; the status line keeps it for later."""
+        if self.winfo_viewable():
+            self._toast.show(text, ok, undo)
 
     def set_status(self, s, dirty=False, ok=False):
         if s and not s.startswith(("●", "⚠", "◆", "✓")):
@@ -961,7 +983,10 @@ class App(CharacterTab, LoadoutTab, PrismTab, ResourcesTab, InventoryTab, Traits
         """Save lights up only when there is something to save; Changes, Undo and Redo follow the logs."""
         has_doc = self.main_doc is not None
         self.changes_btn.config(text=t("changes", len(self.log)))
+        fresh = self.dirty and self.save_btn.instate(["disabled"])
         self.save_btn.state(["!disabled" if self.dirty else "disabled"])
+        if fresh:
+            anim.flash(self.save_btn, 600)          # now there is something to save
         self.undo_btn.state(["!disabled" if self.log else "disabled"])
         self.redo_btn.state(["!disabled" if self.redo_log else "disabled"])
         self.changes_btn.state(["!disabled" if (self.log or self.redo_log) else "disabled"])
@@ -972,7 +997,9 @@ class App(CharacterTab, LoadoutTab, PrismTab, ResourcesTab, InventoryTab, Traits
     def copy_text(self, text):
         self.clipboard_clear()
         self.clipboard_append(text)
-        self.set_status(t("copied", text if len(text) <= 90 else text[:89] + "…"))
+        text = t("copied", text if len(text) <= 90 else text[:89] + "…")
+        self.set_status(text)
+        self.toast(text, ok=True)
 
     def show_where(self, name, note):
         messagebox.showinfo(name, t("where_get", note))

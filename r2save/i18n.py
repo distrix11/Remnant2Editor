@@ -408,6 +408,7 @@ S = {
     "build_lvl": ("Поднять уровни как в сборке", "Raise levels as in the build"),
     "build_lvl_done": ("Повышен уровень у предметов: %d.", "Items upgraded: %d."),
     "build_lvl_only": ("Всё из этой сборки уже надето, но уровни ниже. Чтобы поднять их, поставь галочку «Поднять уровни как в сборке».", "Everything in this build is on already, but with lower levels. To raise them, tick “Raise levels as in the build”."),
+    "toast_saved": ("Сохранено, бэкап сделан", "Saved, a backup was made"),
     "itype_ring": ("Кольцо", "Ring"), "itype_amulet": ("Амулет", "Amulet"), "itype_armor": ("Броня", "Armor"),
     "itype_relic": ("Реликвия", "Relic"), "itype_engram": ("Энграмма", "Engram"),
     "itype_consumable": ("Расходник", "Consumable"), "itype_concoction": ("Настойка", "Concoction"),

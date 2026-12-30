@@ -231,6 +231,9 @@ def menu(parent):
 # only user1 to user3 and refuses to build a style that names user4.
 FLASH = tuple(tuple(("" if n >> bit & 1 else "!") + "user%d" % (bit + 1) for bit in range(3)) for n in range(1, 7))
 NO_FLASH = ("!user1", "!user2", "!user3")
+# the same for the hover colour of a button that comes and goes
+GLOW = tuple(tuple(("" if n >> bit & 1 else "!") + "user%d" % (bit + 4) for bit in range(3)) for n in range(1, 8))
+NO_GLOW = ("!user4", "!user5", "!user6")
 
 
 def mix(c1, c2, p):
@@ -264,6 +267,11 @@ def _rounded_elements(root, s):
         return [st + (box(mix(fill, to_fill, i / 6.0), mix(border, to_border, i / 6.0), **size),)
                 for i, st in enumerate(FLASH)]
 
+    def glow(a, b):
+        """From the colours at rest `a` to those under the mouse `b`."""
+        n = len(GLOW) + 1.0
+        return [st + (box(mix(a[0], b[0], (i + 1) / n), mix(a[1], b[1], (i + 1) / n)),) for i, st in enumerate(GLOW)]
+
     def element(name, default, *states, **kw):
         if "border" in kw:      # stretched images: the corners are the smallest size, not the whole picture
             kw.update(width=2 * r + 2, height=2 * r + 2, padding=0)
@@ -271,7 +279,7 @@ def _rounded_elements(root, s):
 
     def button(name, normal, hover, pressed, off, focus, lit):
         element(name, box(*normal), ("disabled", box(*off)), ("pressed", box(*pressed)), *flash(*(lit + hover)),
-                ("active", box(*hover)), ("focus", box(*focus)), border=r + 1, sticky="nswe")
+                *glow(normal, hover), ("active", box(*hover)), ("focus", box(*focus)), border=r + 1, sticky="nswe")
     button(pre + "button", (PANEL2, BORDER), (RAISED, DIM), (RED_DK, RED), (PANEL, PANEL2), (PANEL2, RED_HI),
            (RED, RED_GLOW))
     button(pre + "accent", (RED, RED_HI), (RED_HI, RED_GLOW), (RED_PRESS, RED), (PANEL, PANEL2), (RED, RED_GLOW),
@@ -304,7 +312,7 @@ def _rounded_elements(root, s):
 
     # two buttons that switch between views, the chosen one is lit
     element(pre + "seg", box(PANEL, PANEL2), *flash(RED, RED_GLOW, SEL, RED_HI), ("selected", box(SEL, RED_HI)),
-            ("active", box(RAISED, DIM)),
+            *glow((PANEL, PANEL2), (RAISED, DIM)), ("active", box(RAISED, DIM)),
             border=r + 1, sticky="nswe")
     s.layout("Seg.TRadiobutton", [(pre + "seg", {"sticky": "nswe", "children": [
         ("Radiobutton.padding", {"sticky": "nswe", "children": [("Radiobutton.label", {"sticky": "nswe"})]})]})])
@@ -424,7 +432,7 @@ def apply(root):
     s.configure("TNotebook.Tab", background=BG, foreground=MUTED, padding=tab_pad, bordercolor=BG,
                 lightcolor=BG, darkcolor=BG, font=FONT_TAB)
     s.map("TNotebook.Tab",
-          background=[("selected", BG), ("active", PANEL)],
+          background=[],                  # under the mouse: a line, see TabMotion
           foreground=[("disabled", DIM), ("selected", BRIGHT), ("active", TEXT)],
           lightcolor=[("selected", BG)], bordercolor=[("selected", BG)],
           padding=[("selected", tab_pad)], expand=[("selected", (0, 0, 0, 0))])   # no jump when selected

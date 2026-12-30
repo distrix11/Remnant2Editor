@@ -10,15 +10,16 @@ TILE_W, TILE_H, GAP = 214, 58, 8         # at 100 % display scaling
 
 
 class Tile:
-    __slots__ = ("name", "sub", "icon", "owned", "mark", "bright", "star", "bar")
+    __slots__ = ("name", "sub", "icon", "owned", "mark", "bright", "star", "bar", "id")
 
-    def __init__(self, name, sub, icon, owned=False, mark=False, bright=True, star=False, bar=None):
+    def __init__(self, name, sub, icon, owned=False, mark=False, bright=True, star=False, bar=None, id=None):
         self.name, self.sub, self.icon = name, sub, icon
         self.owned = owned        # check mark
         self.mark = mark          # gold diamond: can be found in the current roll
         self.bright = bright      # faded otherwise
         self.star = star          # on the wish list
         self.bar = bar            # a progress bar, 0..1
+        self.id = id              # tells the same thing before and after an edit: what changed lights up
 
 
 class TileGrid(ttk.Frame):
@@ -33,10 +34,9 @@ class TileGrid(ttk.Frame):
         self._on_select, self._on_activate, self._menu = on_select, on_activate, menu
         self._key = self._hover = self._popup = self._job = None
         self._cols, self._tw = 1, TILE_W
-        self._glow, self._glow_last = {}, None        # {tile: 0..1}: how much of the hover colour it shows
         self._drawn = None                            # (first, last) tile on the canvas
         self._pulse, self._pulse_n = None, 0          # (tile, progress 0..1) of the click animation
-        c = self.c = tk.Canvas(self, bg=theme.PANEL, highlightthickness=0, bd=0, takefocus=1)
+        c = self.c = tk.Canvas(self, bg=theme.PANEL, highlightthickness=0, bd=0, takefocus=1, height=theme.px(120))
         self._sb = ttk.Scrollbar(self, orient="vertical", command=c.yview)
         c.configure(yscrollcommand=self._scrolled)
         self._sb.pack(side="right", fill="y")
@@ -49,6 +49,8 @@ class TileGrid(ttk.Frame):
         c.bind("<Leave>", self._leave)
         bind_wheel(c, self._wheel)
         self._glide = anim.Glide(c, self._place, self._look)
+        self._glow = anim.Glow(c, self._paint_fill)
+        self._news, self._news_n = {}, 0             # {tile: 0..1}: something changed there just now
         c.bind("<Control-KeyPress>", self._select_all_key)
         c.bind("<Return>", lambda e: self._on_activate())
         c.bind("<Menu>", self._right_key)
@@ -66,9 +68,11 @@ class TileGrid(ttk.Frame):
     def set_items(self, items, key=None):
         """Show these tiles. With the same `key` (search and filters) as before the scroll position stays."""
         top = self.c.canvasy(0) if key is not None and key == self._key else 0
+        before = {x.id: x for x in self.items if x.id is not None} if key is not None and key == self._key else {}
         self.items, self._key = list(items), key
         self.sel, self.focus_i, self._hover, self._pulse = set(), None, None, None
-        self._glow = {}
+        self._glow.clear()
+        self._find_news(before)
         self._layout()
         self._scroll_to(top)
 
@@ -180,8 +184,31 @@ class TileGrid(ttk.Frame):
             return x0 + d, y0 + d, x1 - d, y1 - d
         return x0, y0, x1, y1
 
+    def _find_news(self, before):
+        """Light up the tiles that an edit has changed or added, unless the whole grid is another one."""
+        self._news, self._news_n = {}, self._news_n + 1
+        if not before or not anim.enabled():
+            return
+        def look(x):
+            return x.name, x.sub, x.owned, x.star, x.bar
+        news = [i for i, x in enumerate(self.items) if x.id is not None and (
+            x.id not in before or look(before[x.id]) != look(x))]
+        if not news or len(news) > 60 or len(news) == len(self.items):
+            return
+        n, self._news = self._news_n, dict.fromkeys(news, 0.0)
+
+        def step(p, end=False):
+            if n == self._news_n:
+                self._news = {} if end else dict.fromkeys(news, p)
+                for i in news:
+                    self._paint(i)
+        anim.animate(self.c, 1300, step, lambda: step(1, True), anim.ease_in_out)
+
     def _colors(self, i):
         fill, line = self._rest_colors(i)
+        if i in self._news:
+            p = self._news[i]
+            fill, line = theme.mix(theme.mix(fill, theme.GOLD, 0.35), fill, p), theme.mix(theme.GOLD, line, p)
         if self._pulse is not None and self._pulse[0] == i:
             p = self._pulse[1]
             return theme.mix(theme.mix(fill, theme.RED_HI, 0.45), fill, p), theme.mix(theme.RED_GLOW, line, p)
@@ -192,7 +219,7 @@ class TileGrid(ttk.Frame):
         if i in self.sel:
             return theme.SEL, theme.RED_HI
         fill = theme.PANEL2 if it.bright else theme.BG
-        return theme.mix(fill, theme.RAISED, self._glow.get(i, 0.0)), theme.PANEL2 if it.bright else theme.BORDER
+        return theme.mix(fill, theme.RAISED, self._glow.level(i)), theme.PANEL2 if it.bright else theme.BORDER
 
     def _draw(self):
         self._job = self._drawn = None
@@ -290,34 +317,12 @@ class TileGrid(ttk.Frame):
     def _set_hover(self, i):
         if i == self._hover:
             return
-        old, self._hover = self._hover, i
-        for n in (old, i):
-            if n is not None:
-                self._glow.setdefault(n, 0.0)
-        if self._glow_last is None:
-            self._glow_last = time.perf_counter()
-            self._glow_step()
+        self._hover = i
+        self._glow.set(i)
 
-    def _glow_step(self):
-        """The hover colour comes and goes softly."""
-        now = time.perf_counter()
-        d = max(0.004, min(0.04, now - self._glow_last)) / 0.11 if anim.enabled() else 1.0
-        self._glow_last = now
-        moving = False
-        for n, v in list(self._glow.items()):
-            want = 1.0 if n == self._hover else 0.0
-            v = min(want, v + d) if want > v else max(want, v - d)
-            moving |= v != want
-            if v == want == 0.0:
-                del self._glow[n]
-            else:
-                self._glow[n] = v
-            if n < len(self.items):
-                self.c.itemconfigure("t%d" % n, fill=self._colors(n)[0])
-        if moving:
-            anim.next_frame(self.c, self._glow_step)
-        else:
-            self._glow_last = None
+    def _paint_fill(self, i):
+        if i < len(self.items):
+            self.c.itemconfigure("t%d" % i, fill=self._colors(i)[0])
 
     def _leave(self, _e):
         self._set_hover(None)

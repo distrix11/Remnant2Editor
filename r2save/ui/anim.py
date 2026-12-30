@@ -319,11 +319,90 @@ def _pressed(w, mouse):
         pass
 
 
+HOVER_IN, HOVER_OUT = 130, 220
+
+
+def _hovered(w, on):
+    """The hover colour of a button comes up and dies away in the steps of theme.GLOW."""
+    if not enabled():
+        return
+    try:
+        if on and w.instate(["disabled"]):
+            return
+    except tk.TclError:
+        return
+    n = len(theme.GLOW)
+    w._hover_job = job = getattr(w, "_hover_job", 0) + 1
+    state = [getattr(w, "_hover_at", 0.0), time.perf_counter()]
+    last = [None]
+
+    def tick():
+        try:
+            if w._hover_job != job or not w.winfo_exists():
+                return
+            now = time.perf_counter()
+            d, state[1] = min(0.03, now - state[1]) * 1000.0, now
+            state[0] = min(1.0, state[0] + d / HOVER_IN) if on else max(0.0, state[0] - d / HOVER_OUT)
+            w._hover_at = state[0]
+            i = None if state[0] in (0.0, 1.0) else min(n - 1, int(state[0] * n))
+            if i != last[0] or last[0] is None:
+                last[0] = i
+                w.state(theme.NO_GLOW if i is None else theme.GLOW[i])
+            if state[0] != (1.0 if on else 0.0):
+                _clock.next(w, tick)
+        except tk.TclError:             # closed in the meantime
+            pass
+    state[0] = max(state[0], 0.01) if on else min(state[0], 0.99)
+    tick()
+
+
+class Glow:
+    """How much of the hover colour each thing on a canvas shows: it comes and goes softly. paint(key) draws one."""
+
+    def __init__(self, canvas, paint):
+        self.c, self.paint, self.levels, self.hot, self._last = canvas, paint, {}, None, None
+
+    def level(self, key):
+        return self.levels.get(key, 0.0)
+
+    def clear(self):
+        self.levels, self.hot = {}, None
+
+    def set(self, key):
+        old, self.hot = self.hot, key
+        for k in (old, key):
+            if k is not None:
+                self.levels.setdefault(k, 0.0)
+        if self._last is None:
+            self._last = time.perf_counter()
+            self._step()
+
+    def _step(self):
+        now = time.perf_counter()
+        d = max(0.004, min(0.04, now - self._last)) / 0.12 if enabled() else 1.0
+        self._last, moving = now, False
+        for k, v in list(self.levels.items()):
+            want = 1.0 if k == self.hot else 0.0
+            v = min(want, v + d) if want > v else max(want, v - d)
+            moving |= v != want
+            if v == want == 0.0:
+                del self.levels[k]
+            else:
+                self.levels[k] = v
+            self.paint(k)
+        self._last = now if moving else None
+        if moving:
+            _clock.next(self.c, self._step)
+
+
 def install_clicks(root):
     """Click feedback for every ttk button, check box and radio button of the application, dialogs included."""
     for cls in ("TButton", "TCheckbutton", "TRadiobutton"):
         root.bind_class(cls, "<ButtonPress-1>", lambda e: _pressed(e.widget, True), add="+")
         root.bind_class(cls, "<KeyPress-space>", lambda e: _pressed(e.widget, False), add="+")
+        if cls != "TCheckbutton":
+            root.bind_class(cls, "<Enter>", lambda e: _hovered(e.widget, True), add="+")
+            root.bind_class(cls, "<Leave>", lambda e: _hovered(e.widget, False), add="+")
 
 
 def flash_box(canvas, x0, y0, x1, y1, end, ms=CLICK_MS):
@@ -495,6 +574,13 @@ class TabMotion:
         self.line = self.strip.create_rectangle(0, 0, 0, 0, fill=theme.RED_HI, outline="")
         self._x = None            # (x0, x1) of the underline as drawn now
         self._job = 0
+        # a paler line grows under the tab the mouse is on
+        self.hint = self.strip.create_rectangle(0, 0, 0, 0, fill=theme.DIM, outline="")
+        self.strip.tag_lower(self.hint)
+        self._over, self._spans = None, {}
+        self._glow = Glow(self.strip, self._draw_hint)
+        nb.bind("<Motion>", self._moved, add="+")
+        nb.bind("<Leave>", lambda e: self._point(None), add="+")
         self._veil, self._veil_job = None, 0
         nb.bind("<Configure>", lambda e: nb.after_idle(self.snap), add="+")
         nb.bind("<ButtonPress-1>", self._press, add="+")        # comes before the tab changes
@@ -511,7 +597,32 @@ class TabMotion:
             return choose(tab)
         nb.select = select
 
+    def _moved(self, e):
+        try:
+            i = self.nb.index("@%d,%d" % (e.x, e.y))
+            i = None if i == self.nb.index("current") or str(self.nb.tab(i, "state")) != "normal" else i
+        except tk.TclError:             # not on a tab
+            i = None
+        self._point(i)
+
+    def _point(self, i):
+        if i == self._over or not enabled():
+            return
+        self._over = i
+        if i is not None:
+            self._spans[i] = self._tab_span(i)
+        self._glow.set(i)
+
+    def _draw_hint(self, i):
+        """Only the line of the tab under the mouse is drawn, or of the one it has just left."""
+        span, p = self._spans.get(i), self._glow.level(i)
+        if not span or i != (self._over if self._over is not None else i):
+            return
+        mid, half = (span[0] + span[1]) / 2.0, (span[1] - span[0]) / 2.0 * ease_out(p)
+        self.strip.coords(self.hint, round(mid - half), 0, round(mid + half), 2 if half >= 1 else 0)
+
     def _press(self, e):
+        self._point(None)
         try:
             i = self.nb.index("@%d,%d" % (e.x, e.y))
             if i != self.nb.index("current") and str(self.nb.tab(i, "state")) == "normal":

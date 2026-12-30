@@ -294,6 +294,7 @@
 "build_lvl": "Szintek emelése a build szerint",
 "build_lvl_done": "Fejlesztett tárgyak: %d.",
 "build_lvl_only": "A build minden darabja rajtad van már, de alacsonyabb szinten. Az emeléshez jelöld be ezt: „Szintek emelése a build szerint”.",
+"toast_saved": "Mentve, másolat készült",
 "itype_ring": "Gyűrű",
 "itype_amulet": "Amulett",
 "itype_armor": "Páncél",

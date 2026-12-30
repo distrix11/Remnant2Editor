@@ -45,7 +45,7 @@ class TraitsTab:
         points = ttk.Button(b, text=t("tr_points_btn"), command=self.trait_points)
         points.pack(side="left", padx=(6, 0))
         set_tooltip(points, t("tip_tr_points"))
-        ttk.Label(f, style="Muted.TLabel", text=t("traits_note"), wraplength=theme.px(1000)).pack(anchor="w", pady=(8, 0))
+        help_mark(bar, t("traits_note")).pack(side="left", padx=(12, 0))
         self.tr_t.on_activate(self.trait_level)
         self.tr_t.on_menu(lambda: [(t("trait_level_btn"), self.trait_level),
                                    ("+1", lambda: self.trait_step(1)),

@@ -51,6 +51,7 @@ class TraitBoard(ttk.Frame):
         c.bind("<FocusOut>", lambda e: self._paint(self._index(self.focus_key)))
         bind_wheel(c, self._wheel)
         self._glide = anim.Glide(c, self._place)
+        self._glow = anim.Glow(c, self._paint)
 
     # --- content ------------------------------------------------------------------------------------------------
 
@@ -207,8 +208,7 @@ class TraitBoard(ttk.Frame):
         card = self.cards[i]
         bright = card.state == "edit"
         fill, line = (theme.PANEL2, theme.PANEL2) if bright else (theme.BG, theme.BORDER)
-        if i == self._hover:
-            fill = theme.RAISED
+        fill = theme.mix(fill, theme.RAISED, self._glow.level(i))
         if card.key == self.focus_key and self.c.focus_displayof() is self.c:
             line = theme.RED_HI
         if self._pulse is not None and self._pulse[0] == card.key:
@@ -320,11 +320,11 @@ class TraitBoard(ttk.Frame):
             return
         old, old_part = self._hover, self._part
         self._hover, self._part = i, part
+        if old != i:
+            self._glow.set(i)
         if self._job is None:                       # else everything is about to be drawn anyway
             for n, changed in ((old, old_part is not None), (i, part is not None or old == i)):
                 if n is not None and n < len(self.cards):
-                    if old != i:
-                        self._paint(n)
                     if changed:
                         self._draw_controls(n)
         if (part is None) != (old_part is None):

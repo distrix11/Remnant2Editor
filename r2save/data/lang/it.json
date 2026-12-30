@@ -294,6 +294,7 @@
 "build_lvl": "Alza i livelli come nella build",
 "build_lvl_done": "Oggetti potenziati: %d.",
 "build_lvl_only": "Tutto ciò che c'è in questa build è già indossato, ma con livelli più bassi. Per alzarli, spunta «Alza i livelli come nella build».",
+"toast_saved": "Salvato, backup creato",
 "itype_ring": "Anello",
 "itype_amulet": "Amuleto",
 "itype_armor": "Armatura",
