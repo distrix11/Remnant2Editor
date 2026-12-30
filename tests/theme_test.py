@@ -15,7 +15,9 @@ settings.PATH = os.path.join(tmp, "settings.json")
 from r2save import theme  # noqa: E402
 
 # Tk 8.6.9 (Python 3.8 and 3.9) knows no user4 to user6: the whole program would not start there
-assert len(theme.FLASH) == 6 and {s.lstrip("!") for f in theme.FLASH for s in f} == {"user1", "user2", "user3"}
+assert len(theme.FLASH) == 6 and {s.lstrip("!") for f in theme.FLASH for s in f} == {"user1", "user2", "user3", "invalid"}
+# Tk 8.6.9 knows no user4; the steps of the hover and of the flash must not be mistaken for each other
+assert len(theme.GLOW) == 7 and {s.lstrip("!") for f in theme.GLOW for s in f} == {"user1", "user2", "user3", "invalid"}
 def day(month):
     return datetime.date(2027, month, 15)
 
@@ -78,6 +80,11 @@ for name in ("dark", "winter", "light", "dark"):
             assert [n for n, f2 in enumerate(theme.FLASH) if w.instate(f2)] == [theme.FLASH.index(frame)]
         w.state(theme.NO_FLASH)
         assert not any(w.instate(f2) for f2 in theme.FLASH)
+        for frame in theme.GLOW:            # and those of the hover colour
+            w.state(frame)
+            assert [f2 for f2 in theme.FLASH + theme.GLOW if w.instate(f2)] == [frame]
+        w.state(theme.NO_GLOW)
+        assert not any(w.instate(f2) for f2 in theme.FLASH + theme.GLOW)
     root.update_idletasks()
     f.destroy()
 assert seen[0] == seen[3] and len(set(seen)) == 3, seen
