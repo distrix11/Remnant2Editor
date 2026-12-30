@@ -283,6 +283,10 @@ class AnalysisTab:
             z = next((z for z in w.zones() if z.label == e.where_key), None)
             if z is not None:
                 zone_id = z.id
+        self._teleport_to_zone(world_slot, zone_id)
+
+    def _teleport_to_zone(self, world_slot, zone_id):
+        """Open the Teleport tab on a zone."""
         # clear the Teleport search first: setting it redraws the tab at once, which would use up the focus zone
         self.tp_srch.set("")
         self._tp_world = world_slot

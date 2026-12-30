@@ -436,6 +436,31 @@ def wear(build, char):
     return n, left
 
 
+def raise_levels(build, char, apply=True):
+    """Upgrade what the character wears to the levels of the build, never lower and never above the game's maximum.
+    Returns the number of items changed (apply=False: that would change)."""
+    lo, n = Loadout(char), 0
+
+    def up(item, part):
+        want = min(part.level or 0, item.max_level or 0) if item is not None and item.levelable else 0
+        if item is None or (item.path or "").lower() != ((part.entry or {}).get("ProfileId") or "?").lower() \
+                or want <= (item.level or 0):
+            return 0
+        if apply:
+            item.set_level(want)
+        return 1
+    for slot, part in build.items.items():
+        host = lo.worn.get(slot)
+        n += up(host, part)
+        if host is None:
+            continue
+        on = [s.item for s in lo.subs(host) if s.item is not None and s.type != "prism"]
+        for p in part.parts:
+            path = ((p.entry or {}).get("ProfileId") or "?").lower()
+            n += up(next((i for i in on if (i.path or "").lower() == path), None), p)
+    return n
+
+
 def set_prism(build, char):
     """Give the prism in the worn relic the bonuses of the build. Its experience stays. A build without a prism changes
     nothing. Returns (0 or 1, [(Part, why not)])."""

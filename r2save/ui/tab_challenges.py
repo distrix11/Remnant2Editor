@@ -18,7 +18,7 @@ class ChallengesTab:
         top.pack(fill="x", pady=(0, 6))
         ttk.Label(top, text=t("search")).pack(side="left")
         self.ch_q = tk.StringVar()
-        srch = SearchEntry(top, self.ch_q, width=24, on_change=self._ch_fill)
+        srch = self.ch_srch = SearchEntry(top, self.ch_q, width=24, on_change=self._ch_fill)
         srch.pack(side="left", padx=4)
         self.ch_q_entry = srch.entry
         self.ch_view = tk.StringVar(value="all")
@@ -77,6 +77,19 @@ class ChallengesTab:
         self.ch_when.config(text=t("ch_when", _fmt_local(at[0] / 1e9)) if at else "")
         self._ch_owned = coll.owned_paths(self.char) if self.char is not None else set()
         self._ch_fill()
+
+    def show_in_challenges(self, key):
+        """Open the Challenges tab on one of them."""
+        self.open_tab(TAB_CH)
+        self.ch_srch.set("")
+        self.ch_view.set("all")
+        self.ch_hide.set(False)
+        self._ch_sel = key
+        self._ch_fill()
+        at = next((i for i, g in enumerate(self._ch_shown) if g.key == key), None)
+        if at is not None:
+            self.ch_grid.update_idletasks()
+            self.ch_grid.see(at)
 
     def _ch_fill(self):
         view, q = self.ch_view.get(), self.ch_q.get().strip().lower()

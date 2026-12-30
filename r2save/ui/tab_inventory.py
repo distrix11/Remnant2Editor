@@ -102,6 +102,19 @@ class InventoryTab:
         self.fill_catalog()
         self.inv_q_entry.focus_set()
 
+    def show_in_catalog(self, path, name):
+        """Open All items on one of them."""
+        self.open_tab(TAB_INV)
+        self.inv_srch.set(name)
+        self.cat_hide.set(False)
+        self.show_catalog()
+        at = next((i for i, e in enumerate(self._cat_rows) if e["ProfileId"].lower() == path.lower()), None)
+        if at is not None:
+            if self.cat_view.get() == "tiles":
+                self.cat_grid._choose({at}, at)
+            else:
+                self.cat_t.select(at)
+
     def show_in_inventory(self, path):
         """Open the Inventory tab on the character's items and select the one with this path."""
         self.open_tab(TAB_INV)

@@ -75,6 +75,7 @@ class BuildMixin:
                 add_var.set(False)
             prism_var.set(False)                                # a stranger's prism goes on only when asked for
             prism_box.state(["disabled"])
+            level_box.state(["disabled"])
             keep_btn.state(["disabled" if bad else "!disabled"])
             if bad:
                 note.config(text=t("build_" + bad) if text else t("build_waiting"),
@@ -83,10 +84,11 @@ class BuildMixin:
             arch = self._build_archs(b)
             have, total = self._build_owned(now["rows"])
             prism_box.state(["!disabled" if b.rolls else "disabled"])
-            same = self._is_worn(b)
+            same = self._is_worn(b) and not loadout.raise_levels(b, self.char, apply=False)
             note.config(style="Muted.TLabel", text=now["from"] + t("build_good", b.name or arch, have, total)
                         + (" " + t("build_wear_same") if same else ""))
             wear_btn.state(["!disabled" if b.items and not same else "disabled"])
+            level_box.state(["!disabled"])
 
         def put(text, origin):
             now["from"] = origin
@@ -122,7 +124,7 @@ class BuildMixin:
 
         def wear():
             n = self._wear_build(now["build"], win, missing() if add_var.get() else [],
-                                 rolls=prism_var.get())
+                                 rolls=prism_var.get(), levels=level_var.get())
             if n:
                 win.destroy()
             elif n == 0:
@@ -139,7 +141,10 @@ class BuildMixin:
         opts = ttk.Frame(win.body)
         opts.pack(side="bottom", fill="x", pady=(10, 0))
         add_box = ttk.Checkbutton(opts, text="", variable=add_var)
-        add_box.pack(side="left")
+        add_box.pack(anchor="w", pady=(0, 6))
+        level_var = tk.BooleanVar(value=False)
+        level_box = ttk.Checkbutton(opts, text=t("build_lvl"), variable=level_var)
+        level_box.pack(side="left")
         prism_var = tk.BooleanVar(value=False)
         prism_box = ttk.Checkbutton(opts, text=t("build_prism"), variable=prism_var)
         prism_box.pack(side="left", padx=(18, 0))
@@ -158,11 +163,12 @@ class BuildMixin:
             read()
         field.focus_set()
         self._build_win, self._build_field, self._build_prism, self._build_do = win, field, prism_var, wear
+        self._build_level_var, self._build_wear_btn = level_var, wear_btn
         return win
 
-    def _wear_build(self, b, win, extra=(), traits=False, rolls=False):
+    def _wear_build(self, b, win, extra=(), traits=False, rolls=False, levels=False):
         """Put a build on as one change; `extra`: items to add first, `traits`: spend the points as in the build too,
-        `rolls`: give the prism its bonuses too. Says what was left out. Returns the number of changes, None if nothing could be edited."""
+        `rolls`: give the prism its bonuses too, `levels`: upgrade to the levels of the build too. Says what was left out. Returns the number of changes, None if nothing could be edited."""
         def change():
             for e in extra:
                 inst, has_qty = ADD_RULES[e["Type"]]
@@ -172,17 +178,24 @@ class BuildMixin:
             k, odd = loadout.set_prism(b, self.char) if rolls else (0, [])          # of the traits depend on them
             if k:                                               # its bonuses are in: which prism it is does not matter
                 left = [x for x in left if (x[0].entry or {}).get("Type") != "prism"]
-            return n + m + k, left + less + odd, k
+            up = loadout.raise_levels(b, self.char) if levels else 0
+            return n + m + k + up, left + less + odd, k, m, up
         res = self._edit(self.pd, t("build_worn"), change)
         if res is None:
             return None
-        n, left, k = res
+        n, left, k, m, up = res
         if not n and not extra:
             self.undo_last()                                    # nothing changed: leave no entry behind
-        text = t("mb_wear_done" if traits else "build_wear_done") if n else t("build_wear_none" if left else
-                                                                               "build_wear_same")
+        text = t("build_on") if n else t("build_wear_none" if left else
+                                         "build_wear_same")
+        if m:
+            text += "\n\n" + t("build_traits_done")
+        if up:
+            text += "\n\n" + t("build_lvl_done", up)
         if k:
             text += "\n\n" + t("build_prism_done")
+        elif not n and not left and not levels and loadout.raise_levels(b, self.char, apply=False):
+            text = t("build_lvl_only")
         elif not n and not left and not rolls and b.rolls and not self._is_worn(b):
             text = t("build_prism_only")
         if left:
@@ -269,6 +282,7 @@ class BuildMixin:
         tbl = self._build_table(win.body)
         spread = tk.BooleanVar(value=settings.get("build_traits") is not False)
         rolls = tk.BooleanVar(value=settings.get("build_prism") is True)
+        lift = tk.BooleanVar(value=settings.get("build_levels") is True)
 
         def fill(pick=None):
             """Read the file again and show it; `pick`: the name to select."""
@@ -311,7 +325,9 @@ class BuildMixin:
                 return
             settings.set("build_traits", bool(spread.get()))
             settings.set("build_prism", bool(rolls.get()))
-            if self._wear_build(s.build, win, traits=spread.get(), rolls=rolls.get()):
+            settings.set("build_levels", bool(lift.get()))
+            if self._wear_build(s.build, win, traits=spread.get(), rolls=rolls.get(),
+                                levels=lift.get()):
                 win.destroy()
 
         def rename():
@@ -346,6 +362,7 @@ class BuildMixin:
         opts = ttk.Frame(win.body)
         opts.pack(side="bottom", fill="x", pady=(10, 0), before=lst)
         ttk.Checkbutton(opts, text=t("mb_spread"), variable=spread).pack(side="left")
+        ttk.Checkbutton(opts, text=t("build_lvl"), variable=lift).pack(side="left", padx=(18, 0))
         ttk.Checkbutton(opts, text=t("build_prism"), variable=rolls).pack(side="left", padx=(18, 0))
         ttk.Button(bar, text=t("close"), command=win.destroy).pack(side="right")
         del_btn = ttk.Button(bar, text=t("mb_delete"), command=delete, width=-1)
@@ -360,6 +377,7 @@ class BuildMixin:
             (t("build_wear"), wear), (t("mb_copy"), copy), (t("mb_rename"), rename), None, (t("mb_delete"), delete)])
         fill()
         self._mb_win, self._mb_list, self._mb_spread, self._mb_prism = win, lst, spread, rolls
+        self._mb_levels = lift
         self._mb_do = {"keep": keep, "wear": wear, "rename": rename, "delete": delete, "copy": copy}
         return win
 

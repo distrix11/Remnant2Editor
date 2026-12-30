@@ -3,7 +3,9 @@ from .common import *  # noqa: F401,F403
 from .. import settings, shortcut
 from .. import __version__, APP_NAME, AUTHOR, REPO_URL
 from ..storage import prune_backups
-from .. import updates
+from .. import updates, savediff, prism
+from ..doc import file_stamp
+from ..profile import pretty_name
 try:
     from .. import selfupdate
 except ImportError:         # the script package comes without it
@@ -71,13 +73,14 @@ class DialogsMixin:
         if doc is None:
             return
         sdir = save_dir_of(doc.path)
-        win = DarkWindow(self, t("bk_title"), "900x520")
+        win = DarkWindow(self, t("bk_title"), "960x760")
         tbl = Table(win.body, [("file", t("col_file")), ("src", t("col_source")), ("date", t("col_date")),
                                ("inside", t("col_inside")), ("size", t("col_size"))], [130, 110, 190, 330, -90],
-                    height=13)
-        tbl.pack(fill="both", expand=True)
-        details = ttk.Label(win.body, text="", style="Muted.TLabel", wraplength=860, justify="left")
-        details.pack(anchor="w", pady=(6, 0))
+                    height=7)
+        details = ttk.Label(win.body, text="", style="Muted.TLabel", wraplength=theme.px(920), justify="left")
+        head = ttk.Label(win.body, text=t("diff_pick"), wraplength=theme.px(920), justify="left")
+        dif = Table(win.body, [("what", t("col_type_s")), ("name", t("mb_col_name")), ("now", t("diff_now")),
+                               ("then", t("diff_then"))], [170, 330, 190, 190], height=6)
         rows, job = [], [None]
         known = self.__dict__.setdefault("_bk_inside", {})      # what a backup holds; the files never change
 
@@ -143,6 +146,38 @@ class DialogsMixin:
                 except Exception as ex:
                     dcache[dkey] = str(ex)
             details.config(text="%s\n%s" % (b["path"], dcache[dkey]))
+            show_diff(b)
+
+        def diff_of(b):
+            """[Row] against the file on the disk: that is what restoring replaces. None if it cannot be told."""
+            target = os.path.join(sdir, b["target"])
+            cache = self.__dict__.setdefault("_bk_diff", {})
+            try:
+                key = (b["path"], b["mtime"], file_stamp(target), i18n.get_lang())
+                if key not in cache:
+                    cache.clear()
+                    cache[key] = None                           # also what stays when it cannot be read
+                    cache[key] = savediff.compare(SaveFile.load(target), SaveFile.load(b["path"]), **(
+                        {} if b["target"].startswith("profile") else {"describe": self._describe}))
+                return cache[key]
+            except (OSError, SaveFormatError):                  # missing or damaged file
+                return None
+            except Exception:  # noqa: BLE001 - only information, restoring has to go on working
+                traceback.print_exc()
+                return None
+
+        def show_diff(b):
+            dif.clear()
+            changes = diff_of(b)
+            if changes is None:
+                return head.config(text=t("diff_unknown"))
+            head.config(text=t("diff_sum", *savediff.counts(changes)) if changes else t("diff_none"))
+            many = len({r.slot for r in changes}) > 1
+            order = {savediff.LOST: 0, savediff.CHANGED: 1, savediff.BACK: 2}
+            for i, r in enumerate(sorted(changes, key=lambda r: (r.slot or 0, order[r.kind]))):
+                what, name, now, then = self._diff_cells(r)
+                dif.add(i, (what, ("%s: " % "%s %d" % (t("character").rstrip(": ："), r.slot) if many and r.slot is not None else "") + name,
+                            now, then), tags=("miss",) if r.kind == savediff.LOST else ())
 
         def do_restore():
             sel = tbl.selected()
@@ -150,6 +185,9 @@ class DialogsMixin:
                 return
             b = rows[int(sel)]
             msg = t("bk_restore_confirm", b["target"], _fmt_local(b["mtime"]))
+            changes = diff_of(b)
+            if changes is not None:
+                msg += "\n\n" + (t("diff_sum", *savediff.counts(changes)) if changes else t("diff_none"))
             if self.dirty:
                 msg += t("bk_unsaved_note", len(self.log))
             if not messagebox.askyesno(TITLE, msg, parent=win):
@@ -176,8 +214,16 @@ class DialogsMixin:
         fill()
         tbl.tv.bind("<<TreeviewSelect>>", on_sel)
         tbl.tv.bind("<Double-1>", lambda e: do_restore())
+        # from the bottom up, so the two tables give way in a small window and the buttons do not
+        ttk.Label(win.body, text=t("bk_note"), style="Muted.TLabel", wraplength=theme.px(920)).pack(
+            side="bottom", anchor="w", pady=(8, 0))
         bar = ttk.Frame(win.body)
-        bar.pack(fill="x", pady=(10, 0))
+        bar.pack(side="bottom", fill="x", pady=(10, 0))
+        tbl.pack(fill="both", expand=True)
+        details.pack(anchor="w", pady=(6, 0))
+        head.pack(anchor="w", pady=(10, 4))
+        dif.pack(fill="both", expand=True)
+        self._bk = {"win": win, "tbl": tbl, "dif": dif, "head": head, "rows": rows, "restore": do_restore}
         ttk.Button(bar, text=t("restore_btn"), style="Accent.TButton", command=do_restore).pack(side="left")
         ttk.Button(bar, text=t("open_folder"), command=open_dir).pack(side="left", padx=6)
         ttk.Button(bar, text=t("close"), command=win.destroy).pack(side="right")
@@ -203,7 +249,55 @@ class DialogsMixin:
         keep_cb.bind("<<ComboboxSelected>>", on_keep)
         keep_cb.pack(side="right", padx=(4, 14))
         ttk.Label(bar, text=t("bk_keep")).pack(side="right")
-        ttk.Label(win.body, text=t("bk_note"), style="Muted.TLabel", wraplength=860).pack(anchor="w", pady=(8, 0))
+        if rows:
+            tbl.select(0)
+
+    def _diff_cells(self, r):
+        """(what, name, now, after) of one line of a comparison."""
+        d = db()
+
+        def amount(v):
+            if v is None:
+                return "—"
+            if isinstance(v, savediff.Stack):
+                out = []
+                if v.level is not None:
+                    out.append("%s (%d)" % (fragment_rank(v.level), v.level) if is_fragment(r.key) else "+%d" % v.level)
+                if v.quantity is not None:
+                    out.append("×%s" % v.quantity)
+                if v.count > 1:
+                    out.append("×%d" % v.count)
+                return " ".join(out) or "✓"
+            if r.group == "worn":
+                return d.name_for_path(v) or v.rsplit(".", 1)[-1]
+            if r.group == "world":
+                return "✓"
+            if r.group == "played":
+                return t("diff_hours", v)
+            if r.group == "roll":
+                return self._world_name(v)
+            return "+%d" % v if r.group == "rolls" else str(v)
+        now, then = amount(r.now), amount(r.then)
+        if r.group == "roll":
+            now, then = (now, then) if now != then else (now, t("diff_other"))
+        if r.group == "char":
+            return t("character").rstrip(": ："), " / ".join(archetype_label(a) for a in r.key if a), now, then
+        fixed = {"power": "ov_power", "points": "ov_traits", "played": "diff_played"}.get(r.group)
+        if fixed:
+            return t("character").rstrip(": ：") if r.slot is not None else t("diff_world"), t(fixed), now, then
+        if r.group in ("world", "roll", "zones", "place"):
+            label = {"world": "diff_world", "roll": "diff_roll", "zones": "diff_zones", "place": "diff_place"}[r.group]
+            return t("diff_world"), "%s · %s" % (self._world_name(r.key), t(label)), now, then
+        if r.group == "arch":
+            return t("diff_arch"), archetype_label(r.key), now, then
+        if r.group == "rolls":
+            return t("pr_bonuses"), prism.bonus_name(r.key), now, then
+        if r.group == "worn":
+            return t("diff_worn"), t("build_slot_" + r.key), now, then
+        if r.group == "quest_item":
+            return t("itype_quest_item"), r.key, now, then
+        what = t("itype_" + r.group) if "itype_" + r.group in i18n.S else t("cat_Other")
+        return what, d.name_for_path(r.key) or pretty_name(r.key), now, then
 
     def show_settings(self):
         """Settings on top, below them version, author and credits."""

@@ -52,3 +52,4 @@ jobs:
           python tests/theme_test.py
           python tests/build_test.py
           python tests/features_test.py
+          python tests/finder_test.py

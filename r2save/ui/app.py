@@ -15,6 +15,7 @@ from .dialogs import DialogsMixin
 from .tab_loadout import LoadoutTab
 from .tab_prism import PrismTab
 from .build_window import BuildMixin
+from .search_window import SearchMixin
 from .live import LiveMixin
 from . import anim
 from .. import icons, shapes
@@ -42,7 +43,7 @@ def _geometry_on_screen(geo):
 
 
 class App(CharacterTab, LoadoutTab, PrismTab, ResourcesTab, InventoryTab, TraitsTab, AddItemTab, TeleportTab, AnalysisTab, CollectionTab, ChallengesTab,
-          RawTab, DialogsMixin, BuildMixin, LiveMixin, tk.Tk):
+          RawTab, DialogsMixin, BuildMixin, SearchMixin, LiveMixin, tk.Tk):
     def __init__(self, path=None, splash=False):
         theme.register_fonts()
         # no settings.json yet = a fresh install (no "What's new" then); read before anything writes the file
@@ -242,7 +243,7 @@ class App(CharacterTab, LoadoutTab, PrismTab, ResourcesTab, InventoryTab, Traits
     def _on_ctrl_key(self, e):
         k = (e.keysym or "").lower()
         if sys.platform == "win32":     # Windows virtual-key codes do not depend on the layout
-            k = {90: "z", 89: "y", 83: "s", 70: "f", 79: "o"}.get(e.keycode, k)
+            k = {90: "z", 89: "y", 83: "s", 70: "f", 79: "o", 75: "k"}.get(e.keycode, k)
             if 49 <= e.keycode <= 57:
                 k = chr(e.keycode)
         in_text = self._typing()
@@ -265,6 +266,9 @@ class App(CharacterTab, LoadoutTab, PrismTab, ResourcesTab, InventoryTab, Traits
             return "break"
         if k == "o":
             self.open_dialog()
+            return "break"
+        if k == "k":
+            self.show_search()
             return "break"
         if k == "f":
             self.focus_search()
@@ -480,7 +484,7 @@ class App(CharacterTab, LoadoutTab, PrismTab, ResourcesTab, InventoryTab, Traits
         self.after(60, self.tab_motion.snap)
 
     def _header_buttons(self, master):
-        """Language and ? buttons at the right end of the header."""
+        """Search, language and settings at the right end of the header."""
         langs = ttk.Frame(master)
         size = theme.px(19)
         self._gear = tk.PhotoImage(master=self, data=shapes.strokes(size, [
@@ -492,6 +496,12 @@ class App(CharacterTab, LoadoutTab, PrismTab, ResourcesTab, InventoryTab, Traits
         self.lang_btn = ttk.Button(langs, text=i18n.get_lang().upper() + "  ▾", width=6,
                                    command=self._lang_menu)
         self.lang_btn.pack(side="right")
+        self._lens = tk.PhotoImage(master=self, data=shapes.strokes(size, [
+            [(x * size / 24.0, y * size / 24.0) for x, y in ln] for ln in icons.LENS], theme.TEXT, 1.7 * size / 24.0))
+        self.search_btn = ttk.Button(langs, text=" " + t("srch_btn"), image=self._lens, compound="left", width=-1,
+                                     command=self.show_search)
+        self.search_btn.pack(side="right", padx=(0, 10), fill="y")
+        set_tooltip(self.search_btn, t("tip_srch"))
         return langs
 
     def _frame(self, title, icon=None):
