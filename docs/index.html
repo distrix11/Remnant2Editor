@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Remnant 2 Save Editor: loadouts, prisms, items and an in-game tracker</title>
+<meta name="description" content="Free, open-source save editor for Remnant 2 on Steam. Change gear, prisms, traits and resources, share builds, and see what is left to collect right above the game. Automatic backups.">
+<link rel="canonical" href="https://distrix11.github.io/Remnant2Editor/">
+<link rel="icon" type="image/png" href="site/icon.png">
+<meta name="theme-color" content="#131110">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Remnant 2 Save Editor">
+<meta property="og:description" content="Gear, builds, prisms, traits and resources in one window, and a list of everything you are still missing, right above the game.">
+<meta property="og:url" content="https://distrix11.github.io/Remnant2Editor/">
+<meta property="og:image" content="https://distrix11.github.io/Remnant2Editor/header.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Remnant 2 Save Editor","operatingSystem":"Windows","applicationCategory":"UtilitiesApplication","url":"https://distrix11.github.io/Remnant2Editor/","downloadUrl":"https://github.com/distrix11/Remnant2Editor/releases/latest","license":"https://opensource.org/licenses/MIT","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+</script>
+<style>
+@font-face{font-family:Montserrat;font-weight:400 600;font-display:swap;src:url(site/Montserrat-Medium.ttf)}
+@font-face{font-family:Montserrat;font-weight:700 800;font-display:swap;src:url(site/Montserrat-Bold.ttf)}
+:root{--bg:#131110;--panel:#1b1816;--panel2:#26211f;--border:#372f2c;--text:#e6ddd1;--bright:#fff6ee;--muted:#a4988d;
+--red:#a3281f;--red-hi:#c73a2e;--glow:#ec6655;--gold:#dcb16c;--ok:#7fc48c;--halo:rgba(163,40,31,.30);color-scheme:dark}
+[data-theme=winter]{--bg:#0f1419;--panel:#161d24;--panel2:#212b35;--border:#2d3a47;--text:#dbe4ea;--bright:#f4fafd;--muted:#93a5b2;--halo:rgba(62,110,146,.30)}
+[data-theme=light]{--bg:#f3efe9;--panel:#fcfaf7;--panel2:#e7e0d7;--border:#cfc4b7;--text:#3a322c;--bright:#1d1714;--muted:#6e6259;
+--red:#b02d23;--red-hi:#b02d23;--glow:#b02d23;--gold:#85601c;--ok:#2f7a40;--halo:rgba(176,45,35,.13);color-scheme:light}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;background:var(--bg);color:var(--text);font:400 17px/1.65 Montserrat,"Segoe UI",system-ui,sans-serif;transition:background .4s,color .4s}
+a{color:var(--glow);text-underline-offset:3px}
+img{display:block;max-width:100%;height:auto}
+h1,h2,h3{color:var(--bright);line-height:1.2;margin:0;text-wrap:balance}
+p{margin:0}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px;border-radius:4px}
+.wrap{width:min(1160px,100% - 40px);margin-inline:auto}
+section{padding:72px 0}
+#features{padding:28px 0 48px}
+
+header{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--border);border-top:2px solid var(--red-hi);transition:background .4s}
+header .wrap{display:flex;align-items:center;gap:26px;min-height:62px}
+.brand{display:flex;align-items:center;gap:11px;font-weight:700;color:var(--bright);text-decoration:none;margin-right:auto;white-space:nowrap}
+.brand svg{width:32px;height:32px}
+nav{display:flex;gap:24px}
+nav a{color:var(--muted);text-decoration:none;font-size:15px;padding:8px 0}
+nav a:hover{color:var(--bright)}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:14px 26px;border-radius:7px;border:1px solid var(--border);background:var(--panel2);color:var(--bright);font-weight:600;text-decoration:none;transition:transform .15s,background .2s,border-color .2s}
+.btn:hover{border-color:var(--red-hi);transform:translateY(-1px)}
+.btn:active{transform:scale(.98)}
+.btn.main{background:var(--red);border-color:var(--red-hi);color:#fff6ee}
+.btn.main:hover{background:var(--red-hi)}
+.btn.small{padding:8px 16px;font-size:15px}
+.btn svg{width:20px;height:20px;flex:none}
+
+.hero{text-align:center;padding:52px 0 64px;position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:-180px 0 auto;height:720px;background:radial-gradient(closest-side,var(--halo),transparent);pointer-events:none}
+.hero>*{position:relative}
+.emblem{width:148px;height:148px;display:block;margin:0 auto 22px;padding:0;border:0;background:none;cursor:pointer}
+.emblem svg{width:100%;height:100%;overflow:visible}
+.ring{transform-origin:50px 50px;fill:none;stroke:var(--red-hi);transition:transform 1.4s cubic-bezier(.2,.8,.2,1)}
+.r1{transform:rotate(calc(8deg + var(--turn,0)*90deg));stroke-width:.9;opacity:.9}
+.r2{transform:rotate(calc(-14deg - var(--turn,0)*90deg));stroke-width:.9;opacity:.65}
+.r3{transform:rotate(calc(24deg + var(--turn,0)*90deg));stroke-width:.7;opacity:.4}
+h1{font-size:clamp(34px,6vw,62px);font-weight:800;letter-spacing:-.02em}
+.lead{font-size:clamp(18px,2.1vw,21px);max-width:680px;margin:18px auto 30px}
+.actions{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}
+.fine{color:var(--muted);font-size:15px;margin-top:16px}
+.stage{margin-top:46px}
+.themes{display:inline-flex;gap:4px;padding:4px;margin-bottom:16px;background:var(--panel);border:1px solid var(--border);border-radius:9px}
+.themes button{font:inherit;font-size:15px;color:var(--muted);background:none;border:0;border-radius:6px;padding:7px 18px;cursor:pointer}
+.themes button:hover{color:var(--bright)}
+.themes button[aria-pressed=true]{background:var(--red);color:#fff6ee}
+
+.shot{display:block;width:100%;padding:0;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--panel);cursor:zoom-in;transition:border-color .2s}
+.shot:hover{border-color:var(--red-hi)}
+.shot img{width:100%}
+
+.facts{display:grid;grid-template-columns:repeat(4,1fr);gap:28px;border-block:1px solid var(--border);padding:30px 0}
+.facts b{display:block;color:var(--bright);font-weight:700}
+.facts span{color:var(--muted);font-size:15px;line-height:1.5;display:block;margin-top:4px}
+
+.feature{display:grid;grid-template-columns:5fr 7fr;gap:52px;align-items:center;padding:48px 0}
+.feature:nth-child(even) .text{order:2}
+.feature:nth-child(even){grid-template-columns:7fr 5fr}
+.feature h2,.head h2{font-size:clamp(26px,3.4vw,36px);font-weight:700;letter-spacing:-.01em}
+.feature p{margin-top:14px}
+.feature ul{margin:18px 0 0;padding:0;list-style:none}
+.feature li{padding-left:24px;position:relative;margin-top:9px}
+.feature li::before{content:"";position:absolute;left:3px;top:.62em;width:8px;height:8px;background:var(--red-hi);transform:rotate(45deg)}
+kbd{font:inherit;font-size:.88em;font-weight:600;color:var(--bright);background:var(--panel2);border:1px solid var(--border);border-bottom-width:3px;border-radius:5px;padding:1px 8px}
+
+.band{background:var(--panel);border-block:1px solid var(--border);transition:background .4s}
+.head{max-width:720px;margin-bottom:34px}
+.head p{margin-top:12px;color:var(--muted)}
+.more{display:grid;grid-template-columns:repeat(3,1fr);gap:0 40px;margin:0}
+.more div{border-top:1px solid var(--border);padding:18px 0 22px}
+.more dt{color:var(--bright);font-weight:700}
+.more dd{margin:4px 0 0;color:var(--muted);font-size:16px;line-height:1.55}
+.pics{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:26px}
+.langs{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:34px;padding:0;list-style:none;color:var(--text)}
+
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:56px}
+.cols h3{font-size:20px;margin-bottom:6px}
+ol{margin:14px 0 0;padding-left:24px}
+ol li{margin-top:10px;padding-left:4px}
+ol li::marker{color:var(--glow);font-weight:700}
+code{font-family:Consolas,ui-monospace,monospace;font-size:.92em;background:var(--panel2);border-radius:4px;padding:2px 6px;overflow-wrap:anywhere}
+.note{margin-top:34px;border:1px solid var(--gold);border-radius:8px;padding:16px 20px}
+.note b{color:var(--gold)}
+details{border-top:1px solid var(--border)}
+details:last-of-type{border-bottom:1px solid var(--border)}
+summary{cursor:pointer;padding:18px 36px 18px 0;color:var(--bright);font-weight:600;list-style:none;position:relative}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";position:absolute;right:8px;top:24px;width:9px;height:9px;border:solid var(--glow);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}
+details[open] summary::after{transform:translateY(5px) rotate(225deg)}
+details p{padding:0 36px 20px 0;max-width:800px}
+.end{text-align:center}
+.end h2{font-size:clamp(26px,3.4vw,36px);margin-bottom:24px}
+footer{border-top:1px solid var(--border);padding:34px 0 46px;color:var(--muted);font-size:14px;line-height:1.7}
+footer p+p{margin-top:10px}
+
+dialog{border:0;padding:0;background:none;max-width:96vw;max-height:94vh;margin:auto}
+dialog::backdrop{background:rgba(0,0,0,.86)}
+dialog img{max-width:96vw;max-height:94vh;border-radius:8px;cursor:zoom-out}
+
+@media(max-width:900px){
+ .feature,.feature:nth-child(even){grid-template-columns:1fr;gap:24px;padding:34px 0}
+ .feature:nth-child(even) .text{order:0}
+ .facts{grid-template-columns:1fr 1fr}.more{grid-template-columns:1fr 1fr}.cols{grid-template-columns:1fr;gap:38px}
+ nav{display:none}section{padding:54px 0}
+}
+@media(max-width:560px){
+ body{font-size:16px}.facts,.more,.pics{grid-template-columns:1fr}.facts{gap:20px}
+ .hero{padding-top:34px}.hero .btn{width:100%}.emblem{width:116px;height:116px}
+ header .wrap{gap:12px}header .brand{gap:8px}header .brand span{font-size:14px}header .brand svg{width:28px;height:28px}header .btn{padding:7px 12px;font-size:14px}
+}
+@media(max-width:350px){header .brand svg{display:none}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="gem" viewBox="0 0 36 36"><path d="M18 1.5 34.5 18 18 34.5 1.5 18Z" fill="none" stroke="#c73a2e" stroke-width="1.6"/><path d="M18 6.5 29.5 18 18 29.5 6.5 18Z" fill="#482019"/><path d="M18 9 27 18 18 27 9 18Z" fill="#c73a2e"/><path d="M18 9 27 18H18Z" fill="#ec6655"/><path d="M18 13.5 22.5 18 18 22.5 13.5 18Z" fill="#ffd9cc"/></symbol>
+ <symbol id="down" viewBox="0 0 24 24"><path d="M12 4v11m-5-4.5 5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<header><div class="wrap">
+ <a class="brand" href="#top"><svg aria-hidden="true"><use href="#gem"/></svg><span>Remnant 2 Save Editor</span></a>
+ <nav aria-label="Page"><a href="#features">Features</a><a href="#install">Install</a><a href="#safety">Safety</a><a href="#faq">FAQ</a><a href="https://github.com/distrix11/Remnant2Editor">GitHub</a></nav>
+ <a class="btn main small" href="https://github.com/distrix11/Remnant2Editor/releases/latest">Download</a>
+</div></header>
+
+<main id="top">
+<section class="hero"><div class="wrap">
+ <button class="emblem" id="emblem" type="button" aria-label="Turn the emblem"><svg viewBox="0 0 100 100" aria-hidden="true"><rect class="ring r1" x="21" y="21" width="58" height="58"/><rect class="ring r2" x="15" y="15" width="70" height="70"/><rect class="ring r3" x="8" y="8" width="84" height="84"/><use href="#gem" x="26" y="26" width="48" height="48"/></svg></button>
+ <h1>Remnant 2 Save Editor</h1>
+ <p class="lead">Gear, builds, prisms, traits and resources in one window. And a list of everything you are still missing, right above the game.</p>
+ <div class="actions">
+  <a class="btn main" href="https://github.com/distrix11/Remnant2Editor/releases/latest"><svg aria-hidden="true"><use href="#down"/></svg>Download for Windows</a>
+  <a class="btn" href="https://www.nexusmods.com/remnant2/mods/254">Nexus Mods page</a>
+ </div>
+ <p class="fine">Free and open source. No installer: unzip and run.</p>
+ <div class="stage">
+  <div class="themes" role="group" aria-label="Theme of the editor and of this page">
+   <button type="button" data-set="dark" aria-pressed="true">Dark</button><button type="button" data-set="winter" aria-pressed="false">Winter</button><button type="button" data-set="light" aria-pressed="false">Light</button>
+  </div>
+  <button class="shot" type="button"><img id="stage" src="screenshots/loadout.png" width="1474" height="949" alt="Loadout tab: the character with every equipment slot around it"></button>
+ </div>
+</div></section>
+
+<div class="wrap"><div class="facts">
+ <div><b>A backup with every save</b><span>See what restoring one would change before you do it.</span></div>
+ <div><b>Undo for every edit</b><span>Nothing reaches your save until you press Save.</span></div>
+ <div><b>Nothing injected</b><span>It works with save files only and never touches the game's memory.</span></div>
+ <div><b>14 languages</b><span>Switch at any time, no restart.</span></div>
+</div></div>
+
+<section id="features"><div class="wrap">
+ <div class="feature"><div class="text">
+  <h2>See what is left, without leaving the game</h2>
+  <p>Press <kbd>F8</kbd> while you play. A small window lists what you can still collect in the zone you are standing in, and how to get it.</p>
+  <ul><li>Four lists: this zone, the whole world, your wish list and your goals</li><li>Short messages when you enter a zone, get a new roll or find something</li><li>Arrow keys, mouse or gamepad</li><li>Needs borderless or windowed mode</li></ul>
+ </div><button class="shot" type="button"><img src="screenshots/in_game.png" width="1474" height="949" loading="lazy" alt="The window above the game and the short messages it shows"></button></div>
+
+ <div class="feature"><div class="text">
+  <h2>Share a build as a short code</h2>
+  <p>Your character with every slot around it, like in the game. Click a slot, pick an item you own, done.</p>
+  <ul><li>Copy your whole build as a code, or wear someone else's in one click</li><li>The prism and the item levels travel with it</li><li>Keep your own builds under a name and switch between them</li></ul>
+ </div><button class="shot" type="button"><img src="screenshots/build_code.png" width="1024" height="799" loading="lazy" alt="Pasting a build code"></button></div>
+
+ <div class="feature"><div class="text">
+  <h2>Fix a bad prism roll</h2>
+  <p>The tab looks like the prism screen of the game, so you already know your way around.</p>
+  <ul><li>Swap any bonus and set its level</li><li>Pick fused and legendary bonuses from a list</li><li>Add experience</li><li>Only prisms the game itself could make</li></ul>
+ </div><button class="shot" type="button"><img src="screenshots/prism.png" width="1474" height="949" loading="lazy" alt="Prism tab"></button></div>
+
+ <div class="feature"><div class="text">
+  <h2>Finish your collection</h2>
+  <p>784 collectable items against what you own, with where to find each one and whether your current world has it.</p>
+  <ul><li>World analysis lists bosses, dungeons, events and loot of your roll</li><li>98 challenges with your progress and what they unlock</li></ul>
+ </div><button class="shot" type="button"><img src="screenshots/collection.png" width="1474" height="949" loading="lazy" alt="Collection tab"></button></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+ <div class="head"><h2>Everything else you can change</h2></div>
+ <dl class="more">
+  <div><dt>Items</dt><dd>Add around 880 weapons, mods, rings, armor pieces, relics and more, or delete what you don't need.</dd></div>
+  <div><dt>Upgrades</dt><dd>Any level up to the game's own maximum, one by one or all at once.</dd></div>
+  <div><dt>Relic fragments</dt><dd>Pick the rarity by name: Solid, Regal, Mythic.</dd></div>
+  <div><dt>Resources</dt><dd>Scrap, Lumenite, Relic Dust, irons, Blood Moon Essence and DLC alloys.</dd></div>
+  <div><dt>Archetypes</dt><dd>Levels 0 to 10, for one or for all.</dd></div>
+  <div><dt>Traits</dt><dd>Change levels, reset them all, unlock new ones, set how many points you have.</dd></div>
+  <div><dt>Teleport</dt><dd>Choose the world stone or checkpoint you load into, from a list or on a map.</dd></div>
+  <div><dt>World</dt><dd>Open world stones, summon a Blood Moon, duplicate Crimson King Coins.</dd></div>
+  <div><dt>Search</dt><dd><kbd>Ctrl</kbd> <kbd>K</kbd> finds any item, trait, challenge or place.</dd></div>
+ </dl>
+ <div class="pics">
+  <button class="shot" type="button"><img src="screenshots/inventory.png" width="1474" height="949" loading="lazy" alt="Inventory tab"></button>
+  <button class="shot" type="button"><img src="screenshots/traits.png" width="1474" height="949" loading="lazy" alt="Traits tab"></button>
+  <button class="shot" type="button"><img src="screenshots/teleport_map.png" width="1474" height="949" loading="lazy" alt="Teleport map"></button>
+ </div>
+ <ul class="langs" aria-label="Languages"><li lang="en">English</li><li lang="de">Deutsch</li><li lang="es">Español</li><li lang="fr">Français</li><li lang="it">Italiano</li><li lang="hu">Magyar</li><li lang="pl">Polski</li><li lang="pt-BR">Português (Brasil)</li><li lang="tr">Türkçe</li><li lang="ru">Русский</li><li lang="uk">Українська</li><li lang="zh-Hans">简体中文</li><li lang="ja">日本語</li><li lang="ko">한국어</li></ul>
+</div></section>
+
+<section id="install"><div class="wrap">
+ <div class="head"><h2>Up and running in three steps</h2></div>
+ <div class="cols">
+  <div><h3>Ready-to-run .exe</h3><p>For most players. Windows 64-bit, no Python needed.</p>
+   <ol><li>Download the file ending in <code>win64.zip</code> from <a href="https://github.com/distrix11/Remnant2Editor/releases/latest">the latest release</a>.</li><li>Extract the whole archive anywhere.</li><li>Run <code>Remnant2SaveEditor.exe</code> and keep it inside its folder. It finds your saves by itself.</li></ol></div>
+  <div><h3>Script package</h3><p>Plain Python files, no .exe inside.</p>
+   <ol><li>Install <a href="https://www.python.org/downloads/">Python 3.8 or newer</a> with the default options.</li><li>Download the file ending in <code>scripts.zip</code> from GitHub or <a href="https://www.nexusmods.com/remnant2/mods/254?tab=files">Nexus Mods</a> and extract it.</li><li>Double-click <code>Remnant2SaveEditor.pyw</code>.</li></ol></div>
+ </div>
+ <p class="note"><b>Close the game completely before saving,</b> not just to the main menu. While it runs, the editor refuses to save.</p>
+</div></section>
+
+<section class="band" id="safety"><div class="wrap">
+ <div class="head"><h2>What to know before you edit</h2></div>
+ <dl class="more">
+  <div><dt>Your save is checked first</dt><dd>If the editor cannot write your file back byte for byte, it opens it read-only. The same goes for saves changed by a game update.</dd></div>
+  <div><dt>No bans known</dt><dd>Remnant 2 has no anti-cheat and saves are local files. This is community knowledge, not a statement from Gunfire Games.</dd></div>
+  <div><dt>Tested on Steam, solo</dt><dd>Co-op and Epic are untested. Xbox and Game Pass saves are not supported.</dd></div>
+  <div><dt>Your own copy</dt><dd>The editor is shared as is. Keep a copy of your save before bigger changes.</dd></div>
+  <div><dt>Hardly any internet</dt><dd>One update check a day against GitHub. You can switch it off.</dd></div>
+  <div><dt>What was tried in the game</dt><dd>The <a href="https://github.com/distrix11/Remnant2Editor#readme">README</a> lists what works and what nobody has checked yet.</dd></div>
+ </dl>
+</div></section>
+
+<section id="faq"><div class="wrap">
+ <div class="head"><h2>Questions</h2></div>
+ <details><summary>Windows says "Windows protected your PC"</summary><p>SmartScreen shows this for new programs without a paid code-signing certificate. Click <b>More info</b>, then <b>Run anyway</b>. The .exe is built by GitHub Actions straight from the public source. If you would rather not run it, take the script package.</p></details>
+ <details><summary>My antivirus or Firefox complains about the download</summary><p>Unsigned programs packed with PyInstaller and rarely downloaded files often cause false positives. The notes of every release give the SHA-256 sums, so you can check the files yourself, for example on VirusTotal.</p></details>
+ <details><summary>The game shows a black screen after teleporting</summary><p>Close the game fully, with the Task Manager if needed, and start it again. If it still happens, the world stone may be undiscovered: use <b>Open stone</b> first, or restore a backup from <b>Backups…</b></p></details>
+ <details><summary>I can't see the window in the game</summary><p>Switch the game to borderless or windowed mode. In exclusive fullscreen nothing can be drawn above it. The key can be changed on the World analysis tab.</p></details>
+ <details><summary>Can I start it from Vortex?</summary><p>Yes, add it as a tool: Dashboard, Tools, Add Tool, then choose <code>Remnant2SaveEditor.exe</code>. Don't install it as a mod, it doesn't belong in the game folder.</p></details>
+ <details><summary>I found a bug</summary><p>Please report it on <a href="https://github.com/distrix11/Remnant2Editor/issues">GitHub Issues</a> or Nexus Mods: what you did, what happened, and the log file from <b>Open log folder</b> in the settings.</p></details>
+</div></section>
+
+<section class="band end"><div class="wrap">
+ <h2>Your save, your rules</h2>
+ <div class="actions"><a class="btn main" href="https://github.com/distrix11/Remnant2Editor/releases/latest"><svg aria-hidden="true"><use href="#down"/></svg>Download for Windows</a><a class="btn" href="https://github.com/distrix11/Remnant2Editor">Source on GitHub</a></div>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+ <p>MIT licensed. Built on <a href="https://github.com/AndrewSav/lib.remnant2.analyzer">lib.remnant2.analyzer</a>, <a href="https://github.com/AndrewSav/lib.remnant2.saves">lib.remnant2.saves</a> and <a href="https://github.com/AndrewSav/remnant-two-prism-planner">remnant-two-prism-planner</a> by Andrew Savinykh, item names from <a href="https://github.com/Angelore/remnant-two-overseer">RemnantOverseer</a> by Angelore, font <a href="https://github.com/JulietaUla/Montserrat">Montserrat</a> (<a href="site/OFL.txt">OFL</a>).</p>
+ <p>The code was written largely by Claude (Anthropic). Direction, design decisions and in-game testing by the author.</p>
+ <p>A fan project, not affiliated with Gunfire Games or Gearbox Publishing. Remnant and Remnant II are trademarks of their owners. Contains no game files. This page has no cookies and no tracking.</p>
+</div></footer>
+
+<dialog id="zoom" aria-label="Screenshot"><img alt=""></dialog>
+<script>
+(function(){
+ var root=document.documentElement,stage=document.getElementById("stage"),zoom=document.getElementById("zoom"),turn=0;
+ var pics={dark:"loadout",winter:"winter",light:"light"};
+ document.querySelectorAll("[data-set]").forEach(function(b){b.addEventListener("click",function(){
+  var n=b.dataset.set;root.dataset.theme=n;stage.src="screenshots/"+pics[n]+".png";
+  document.querySelectorAll("[data-set]").forEach(function(x){x.setAttribute("aria-pressed",x===b)});
+  document.querySelector("meta[name=theme-color]").content=getComputedStyle(root).getPropertyValue("--bg").trim();
+ })});
+ document.getElementById("emblem").addEventListener("click",function(){this.style.setProperty("--turn",++turn)});
+ document.querySelectorAll(".shot").forEach(function(s){s.addEventListener("click",function(){
+  var i=s.querySelector("img"),z=zoom.querySelector("img");z.src=i.src;z.alt=i.alt;zoom.showModal()})});
+ zoom.addEventListener("click",function(){zoom.close()});
+})();
+</script>
+</body>
+</html>

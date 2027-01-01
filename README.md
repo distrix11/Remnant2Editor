@@ -6,7 +6,7 @@
 
 Pure Python · no dependencies · dark Remnant-style GUI + CLI · 14 languages
 
-**Download:** [GitHub Releases](https://github.com/distrix11/Remnant2Editor/releases/latest) · [Nexus Mods](https://www.nexusmods.com/remnant2/mods/254)
+**Download:** [GitHub Releases](https://github.com/distrix11/Remnant2Editor/releases/latest) · [Nexus Mods](https://www.nexusmods.com/remnant2/mods/254) · [Website](https://distrix11.github.io/Remnant2Editor/)
 
 ![Collection tab](docs/screenshots/collection.png)
 
@@ -402,6 +402,7 @@ re-serializes everything, so lengths, offsets, names tables, chunks and the CRC 
 ```
 Remnant2SaveEditor.pyw   GUI entry point (Start Editor.bat runs it)
 docs/nexus_description.bbcode  page text for Nexus Mods
+docs/index.html, docs/site  the website (GitHub Pages serves the docs folder of main)
 build.bat, *.spec        PyInstaller build of dist\Remnant2SaveEditor\ (see "Build a standalone .exe")
 .github/workflows/      release.yml: builds and publishes a release on a v* tag; test-build.yml: manual trial builds
 tools/release_notes.py  release notes from the changelog below
